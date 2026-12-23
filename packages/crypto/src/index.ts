@@ -4,3 +4,4 @@ export { type Bytes, SealError } from "./bytes.ts";
 export { newRecoveryKey, type RecoveryKey, writeRecoveryKey } from "./recoveryKey.ts";
 export { openRecord, recordId, type SealedRecord, sealRecord } from "./records.ts";
 export { type Kdf, type KdfParams, newDeviceKey, newVault, openSlot, openSlotBytes, openWith, passphraseSlot, recoverySlot, type Slot, type Vault, wrapKey } from "./vaultKey.ts";
+export { decodeJson, encodeJson } from "./rows.ts";

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Grant, isGrants } from "../notes/note";
+import { conflictMark } from "../i18n/i18n";
 import { type Fields, recordType } from "../storage/records";
 import { type Spot, spotNames } from "../theme/spots";
 
@@ -75,7 +76,11 @@ const fields: Fields<Persona> = {
   createdAt: [0, (v) => typeof v === "number"],
 };
 
-export const personaType = recordType<Persona>("personas", fields);
+export const personaType = recordType<Persona>("personas", fields, {
+  texts: ["instructions", "greetingInstructions", "memoryInstructions", "aboutMe"],
+  needs: ({ portrait }) => (portrait ? [{ collection: "portraits", id: portrait }] : []),
+  copy: (persona, id) => ({ ...persona, id, name: `${persona.name} (${conflictMark()})` }),
+});
 /** A persona still being made, kept while the app is locked. */
 export const draftType = recordType<Persona>("drafts", fields);
 
@@ -89,7 +94,7 @@ export interface Portrait {
 export const portraitType = recordType<Portrait>("portraits", {
   type: ["image/webp", oneOf(["image/webp", "image/png", "image/jpeg"])],
   bytes: [new Uint8Array(), (v) => v instanceof Uint8Array],
-});
+}, {});
 
 export function newPersona(others: readonly Persona[] = []): Persona {
   // The colour used least, so that personas are easy to tell apart without choosing one.

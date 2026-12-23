@@ -8,9 +8,30 @@ export interface Kept {
 /** Each field's value where none is kept, and what a kept value has to be. */
 export type Fields<T extends Kept> = { [K in keyof Omit<T, "id">]-?: [otherwise: T[K], valid: (value: unknown) => boolean] };
 
+/** Where a record is kept. */
+export interface Place {
+  collection: string;
+  id: string;
+}
+
+/** How a kind of record behaves when two devices change it. A type without one stays on its device. */
+export interface SyncRule<T extends Kept> {
+  /** Only these ids; the others of the collection stay on the device. */
+  only?: readonly string[];
+  /** Fields somebody writes at length. Where two devices changed one, both texts are kept; elsewhere the last change holds. */
+  texts?: readonly (keyof T & string)[];
+  /** The time the texts were written, if there is one: the later text stays in the record. */
+  writtenAt?: keyof T & string;
+  /** The record that takes the other text. Without it both stand in the field, one below the other. */
+  copy?(row: T, id: string): T;
+  /** What this record can't do without: it isn't deleted as long as the record is there. */
+  needs?(row: T): Place[];
+}
+
 /** A kind of record: its collection and its fields, declared once. */
 export interface RecordType<T extends Kept> {
   collection: string;
+  sync?: SyncRule<T>;
   /** One with nothing chosen yet. */
   fresh(id: string): T;
   /**
@@ -20,11 +41,12 @@ export interface RecordType<T extends Kept> {
   read(kept: unknown): T;
 }
 
-export function recordType<T extends Kept>(collection: string, fields: Fields<T>): RecordType<T> {
+export function recordType<T extends Kept>(collection: string, fields: Fields<T>, sync?: SyncRule<T>): RecordType<T> {
   const entries = Object.entries(fields) as [string, [unknown, (value: unknown) => boolean]][];
   const fresh = (id: string) => ({ id, ...Object.fromEntries(entries.map(([name, [otherwise]]) => [name, otherwise])) }) as T;
   return {
     collection,
+    ...(sync && { sync }),
     fresh,
     read(kept) {
       const row = kept as Record<string, unknown>;
@@ -35,15 +57,22 @@ export function recordType<T extends Kept>(collection: string, fields: Fields<T>
   };
 }
 
+/** What is about this device's connection to a server: what it knows of each record there, and its access. */
+export const deviceCollections: readonly string[] = ["sync", "device"];
+
 /** The only way to anything that is kept. Features ask it, never the database, so that sync can come in beneath them. */
 export interface Storage {
   list<T extends Kept>(type: RecordType<T>): Promise<T[]>;
   get<T extends Kept>(type: RecordType<T>, id: string): Promise<T | undefined>;
   /** Keeps the record, in place of what was under its id. */
   put<T extends Kept>(type: RecordType<T>, record: T): Promise<void>;
-  /** Changes these fields of what is kept and gives the whole; what another tab did to the others stays. Undefined: it is gone. */
-  change<T extends Kept>(type: RecordType<T>, id: string, change: Partial<T>): Promise<T | undefined>;
+  /**
+   * Changes these fields of what is kept and gives the whole; what another tab did to the others stays. Undefined: it is
+   * gone. `from` is what the fields held when somebody began to change them: a text that has become another one since,
+   * by another tab or device, is kept as well, as the type's `sync` says.
+   */
+  change<T extends Kept>(type: RecordType<T>, id: string, change: Partial<T>, from?: Partial<T>): Promise<T | undefined>;
   delete(type: Pick<RecordType<Kept>, "collection">, id: string): Promise<void>;
-  /** Calls back when another tab changed something in the collection. Returns how to stop. */
+  /** Calls back when another tab or device changed something in the collection. Returns how to stop. */
   watch(collection: string, changed: () => void): () => void;
 }

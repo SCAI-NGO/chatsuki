@@ -361,6 +361,9 @@ export default {
     source: "Quellcode",
     licence: "Lizenz",
   },
+  sync: {
+    conflict: "Konflikt, {{date}}",
+  },
   search: {
     hint: "Personas, Notizen, Einstellungen",
     commands: "Befehle",

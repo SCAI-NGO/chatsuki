@@ -361,6 +361,9 @@ export default {
     source: "Code source",
     licence: "Licence",
   },
+  sync: {
+    conflict: "conflit, {{date}}",
+  },
   search: {
     hint: "Personas, notes, réglages",
     commands: "Commandes",

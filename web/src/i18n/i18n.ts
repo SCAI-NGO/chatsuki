@@ -133,3 +133,6 @@ export function useStoredLanguage(): LanguageChoice {
 export function formatLocale(): string {
   return languages.find((l) => l.code === i18next.resolvedLanguage)?.locale ?? "en-GB";
 }
+
+/** What marks a text that was kept beside another one, written on two devices at once. */
+export const conflictMark = (now = Date.now()): string => i18n.t("sync.conflict", { date: new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(now) });

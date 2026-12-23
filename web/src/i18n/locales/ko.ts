@@ -361,6 +361,9 @@ export default {
     source: "소스 코드",
     licence: "라이선스",
   },
+  sync: {
+    conflict: "충돌, {{date}}",
+  },
   search: {
     hint: "페르소나, 메모, 설정",
     commands: "명령",

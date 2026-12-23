@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment node
+import "fake-indexeddb/auto";
+import type { Kdf } from "@chatsuki/crypto";
+import { afterEach, describe, expect, it } from "vitest";
+import { type Note, noteType, type NoteVault, vaultType } from "../notes/note";
+import { newPersona, personaType, portraitType } from "../personas/persona";
+import { generalType } from "../state/data";
+import { openStorage, type Vaulted } from "../storage/sealed";
+import { SyncEngine } from "./engine";
+import { entryType } from "./entry";
+import { FakeServer } from "./fakeRemote";
+import { syncedTypes } from "./types";
+
+const kdf: Kdf = async () => new Uint8Array(32);
+const open: { storage: Vaulted; engine: SyncEngine }[] = [];
+let number = 0;
+async function device(server: FakeServer, trouble?: (when: "before" | "after") => void) {
+  const storage = (await openStorage(`sync-${++number}`, undefined, kdf))!;
+  const made = { storage, engine: new SyncEngine(storage, server.connect(trouble), syncedTypes) };
+  open.push(made);
+  return { ...made, sync: () => made.engine.run() };
+}
+type Device = Awaited<ReturnType<typeof device>>;
+afterEach(() => {
+  for (const { storage, engine } of open.splice(0)) {
+    engine.stop();
+    storage.close();
+  }
+});
+
+const harbour: NoteVault = { ...vaultType.fresh("harbour"), name: "Harbour" };
+const pier: Note = { ...noteType.fresh("pier"), vault: "harbour", path: "Pier.md", text: "It stands.", writtenAt: 1 };
+const notes = async (d: Device) => (await d.storage.list(noteType)).sort((a, b) => a.path.localeCompare(b.path));
+
+/** Two devices that both have the vault and the note. */
+async function pair() {
+  const server = new FakeServer();
+  const [a, b] = [await device(server), await device(server)];
+  await a.storage.put(vaultType, harbour);
+  await a.storage.put(noteType, pier);
+  await a.sync();
+  await b.sync();
+  return { server, a, b };
+}
+async function settle(...devices: Device[]) {
+  for (let i = 0; i < 3; i++) for (const d of devices) await d.sync();
+}
+
+describe("syncing", () => {
+  it("brings everything to a new device, bytes and unknown fields included", async () => {
+    const server = new FakeServer();
+    const [a, b] = [await device(server), await device(server)];
+    const portrait = { id: "face", type: "image/webp", bytes: new Uint8Array([0, 255, 7]) };
+    const ren = { ...newPersona(), name: "Ren", portrait: "face", fromLater: { x: 1 } };
+    await a.storage.put(portraitType, portrait);
+    await a.storage.put(personaType, ren);
+    await a.storage.put(generalType, { ...generalType.fresh("general"), aboutMe: "Likes ships" });
+    for (let i = 0; i < 8; i++) await a.storage.put(noteType, { ...pier, id: `n${i}`, path: `${i}.md` });
+    await a.sync();
+    await b.sync();
+    expect(await b.storage.list(personaType)).toEqual([ren]);
+    expect(await b.storage.list(portraitType)).toEqual([portrait]);
+    expect((await b.storage.get(generalType, "general"))!.aboutMe).toBe("Likes ships");
+    expect(await b.storage.list(noteType)).toHaveLength(8);
+  });
+
+  it("leaves on the device what isn't synced", async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await a.storage.put(generalType, generalType.fresh("lock"));
+    await a.storage.put({ ...personaType, collection: "drafts" }, newPersona());
+    await a.sync();
+    expect(server.stored.size).toBe(0);
+  });
+
+  it("sends nothing twice", async () => {
+    const { server, a, b } = await pair();
+    const before = [...server.stored.values()].map((s) => s.rev);
+    await settle(a, b);
+    expect([...server.stored.values()].map((s) => s.rev)).toEqual(before);
+  });
+
+  it("deletes everywhere", async () => {
+    const { a, b } = await pair();
+    await a.storage.delete(noteType, "pier");
+    await a.storage.delete(vaultType, "harbour");
+    await settle(a, b);
+    expect(await b.storage.list(noteType)).toEqual([]);
+    expect(await b.storage.list(vaultType)).toEqual([]);
+  });
+
+  it("deletes a vault with hundreds of notes without bringing it back, whatever a device has read so far", async () => {
+    const { server, a, b } = await pair();
+    for (let i = 0; i < 150; i++) await a.storage.put(noteType, { ...pier, id: `n${i}`, path: `${i}.md` });
+    await settle(a, b);
+    for (const n of await a.storage.list(noteType)) await a.storage.delete(noteType, n.id);
+    await a.storage.delete(vaultType, "harbour");
+    await settle(a, b);
+    expect(await b.storage.list(vaultType)).toEqual([]);
+    expect([...server.stored.values()].filter((s) => s.value !== undefined)).toEqual([]);
+  });
+
+  it("keeps a record that is too large here, and says so", async () => {
+    const { server, a } = await pair();
+    await a.storage.put(noteType, { ...pier, id: "long", path: "Long.md", text: "x".repeat(1_100_000) });
+    expect((await a.sync()).tooLarge).toEqual([{ collection: "notes", id: "long" }]);
+    expect(server.stored.has("notes/long")).toBe(false);
+    await a.storage.change(noteType, "long", { text: "short" });
+    expect((await a.sync()).tooLarge).toEqual([]);
+    expect(server.stored.has("notes/long")).toBe(true);
+  });
+
+  it("sends what is changed while it is sending", async () => {
+    const { server, a, b } = await pair();
+    let once = true;
+    const c = await device(server, (when) => {
+      if (when === "after" && once && server.stored.has("vaults/second")) {
+        once = false;
+        void c.storage.change(vaultType, "second", { about: "typed meanwhile" });
+      }
+    });
+    await c.storage.put(vaultType, { ...harbour, id: "second" });
+    await c.sync();
+    await settle(c, a, b);
+    expect((await b.storage.get(vaultType, "second"))!.about).toBe("typed meanwhile");
+  });
+});
+
+describe("changed on two devices", () => {
+  it("keeps changes of different fields", async () => {
+    const { a, b } = await pair();
+    await a.storage.change(vaultType, "harbour", { about: "Docks" });
+    await b.storage.change(vaultType, "harbour", { adult: true });
+    await settle(a, b);
+    for (const d of [a, b]) expect(await d.storage.list(vaultType)).toEqual([{ ...harbour, about: "Docks", adult: true }]);
+  });
+
+  it("lets the last one to arrive win for a short field", async () => {
+    const { a, b } = await pair();
+    await a.storage.change(vaultType, "harbour", { name: "Port" });
+    await b.storage.change(vaultType, "harbour", { name: "Haven" });
+    await settle(a, b);
+    for (const d of [a, b]) expect((await d.storage.get(vaultType, "harbour"))!.name).toBe("Haven");
+  });
+
+  it("keeps both texts of a note, the later one in its place", async () => {
+    const { a, b } = await pair();
+    await a.storage.change(noteType, "pier", { text: "It burnt down.", writtenAt: 9 });
+    await b.storage.change(noteType, "pier", { text: "It was sold.", writtenAt: 5 });
+    await settle(a, b);
+    for (const d of [a, b]) {
+      const [first, second, ...more] = await notes(d);
+      expect(more).toEqual([]);
+      expect(first).toMatchObject({ text: "It was sold.", vault: "harbour" });
+      expect(first!.path).toMatch(/^Pier \(conflict, .+\)\.md$/);
+      expect(second).toEqual({ ...pier, text: "It burnt down.", writtenAt: 9 });
+    }
+  });
+
+  it("makes no copy where one text holds the other", async () => {
+    const { a, b } = await pair();
+    await a.storage.change(noteType, "pier", { text: "It stands. Still.", writtenAt: 5 });
+    await b.storage.change(noteType, "pier", { text: "It stands. Still. Really.", writtenAt: 4 });
+    await settle(a, b);
+    expect(await notes(a)).toEqual([{ ...pier, text: "It stands. Still. Really.", writtenAt: 5 }]);
+    expect(await notes(b)).toEqual(await notes(a));
+  });
+
+  it("puts both texts about the person below each other", async () => {
+    const { a, b } = await pair();
+    await a.storage.put(generalType, { ...generalType.fresh("general"), aboutMe: "Likes ships" });
+    await b.storage.put(generalType, { ...generalType.fresh("general"), aboutMe: "Plays the cello", instructions: "Be brief" });
+    await settle(a, b);
+    for (const d of [a, b]) expect(await d.storage.get(generalType, "general")).toMatchObject({ aboutMe: "Likes ships\n\nPlays the cello", instructions: "Be brief" });
+  });
+
+  it("copies a persona whose instructions were changed twice", async () => {
+    const { a, b } = await pair();
+    const ren = { ...newPersona(), name: "Ren", instructions: "Calm" };
+    await a.storage.put(personaType, ren);
+    await settle(a, b);
+    await a.storage.change(personaType, ren.id, { instructions: "Loud", tagline: "Shouts" });
+    await b.storage.change(personaType, ren.id, { instructions: "Silent" });
+    await settle(a, b);
+    for (const d of [a, b]) {
+      const all = (await d.storage.list(personaType)).sort((x, y) => x.name.length - y.name.length);
+      expect(all.map((p) => p.instructions).sort()).toEqual(["Loud", "Silent"]);
+      expect(all[0]).toMatchObject({ id: ren.id, name: "Ren", tagline: "Shouts" });
+      expect(all[1]!.name).toMatch(/^Ren \(conflict/);
+    }
+  });
+
+  it.each(["deleted first", "written first"])("keeps a note that was deleted here and written there, with its vault (%s)", async (order) => {
+    const { a, b } = await pair();
+    await a.storage.delete(noteType, "pier");
+    await a.storage.delete(vaultType, "harbour");
+    await b.storage.change(noteType, "pier", { text: "It burnt down.", writtenAt: 5 });
+    await settle(...(order === "deleted first" ? [a, b] : [b, a]));
+    for (const d of [a, b]) {
+      expect((await notes(d)).map((n) => n.text)).toEqual(["It burnt down."]);
+      expect(await d.storage.list(vaultType)).toEqual([harbour]);
+    }
+  });
+
+  it("keeps a portrait whose persona was changed elsewhere", async () => {
+    const { a, b } = await pair();
+    const ren = { ...newPersona(), name: "Ren", portrait: "face" };
+    await a.storage.put(portraitType, { id: "face", type: "image/webp", bytes: new Uint8Array([1]) });
+    await a.storage.put(personaType, ren);
+    await settle(a, b);
+    await a.storage.delete(personaType, ren.id);
+    await a.storage.delete(portraitType, "face");
+    await b.storage.change(personaType, ren.id, { tagline: "Stays" });
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect(await d.storage.list(personaType)).toHaveLength(1);
+      expect(await d.storage.list(portraitType)).toHaveLength(1);
+    }
+  });
+
+  it("keeps a text another tab or device wrote while somebody was typing", async () => {
+    const { a } = await pair();
+    await a.storage.change(noteType, "pier", { text: "Arrived meanwhile" });
+    await a.storage.change(noteType, "pier", { text: "It stands. I typed", writtenAt: 5 }, { text: "It stands.", writtenAt: 1 });
+    expect((await notes(a)).map((n) => n.text).sort()).toEqual(["Arrived meanwhile", "It stands. I typed"]);
+  });
+});
+
+describe("a device that had data, or was disconnected", () => {
+  it("adds its data to what is there and keeps both texts", async () => {
+    const { server, a } = await pair();
+    const c = await device(server);
+    await c.storage.put(vaultType, { ...harbour, id: "own", name: "Own" });
+    await c.storage.put(noteType, { ...pier, text: "Something else", writtenAt: 0 });
+    await settle(c, a);
+    for (const d of [a, c]) {
+      expect((await d.storage.list(vaultType)).map((v) => v.name).sort()).toEqual(["Harbour", "Own"]);
+      expect((await notes(d)).map((n) => n.text).sort()).toEqual(["It stands.", "Something else"]);
+    }
+  });
+});
+
+describe("a server that can't be relied on", () => {
+  it("counts a write whose answer was lost", async () => {
+    const { server, a, b } = await pair();
+    let lose = false;
+    const c = await device(server, (when) => {
+      if (when === "after" && lose) throw new Error("lost");
+    });
+    await c.sync();
+    await c.storage.change(noteType, "pier", { text: "Mine", writtenAt: 5 });
+    // Everything is read already, so the first answer that is lost is the write's.
+    await c.engine["pull"]();
+    lose = true;
+    await expect(c.engine["push"]()).rejects.toThrow("lost");
+    lose = false;
+    await c.storage.change(noteType, "pier", { text: "Mine, and more", writtenAt: 6 });
+    await settle(c, a, b);
+    for (const d of [a, b, c]) expect((await notes(d)).map((n) => n.text)).toEqual(["Mine, and more"]);
+  });
+
+  it("doesn't take an older revision for a change", async () => {
+    const { server, a } = await pair();
+    const old = structuredClone(server.stored.get("notes/pier")!);
+    await a.storage.change(noteType, "pier", { text: "Newer", writtenAt: 5 });
+    await a.sync();
+    server.stored.set("notes/pier", { ...old, seq: 99 });
+    expect((await a.sync()).suspicious).toBe(1);
+    expect((await notes(a))[0]!.text).toBe("Newer");
+    await a.storage.change(noteType, "pier", { text: "Newest", writtenAt: 6 });
+    await a.sync();
+    expect((await notes(a))[0]!.text).toBe("Newest");
+  });
+
+  it("brings one that was set back up to date", async () => {
+    const { server, a, b } = await pair();
+    const back = server.snapshot();
+    await a.storage.change(noteType, "pier", { text: "Written since", writtenAt: 5 });
+    await a.storage.put(noteType, { ...pier, id: "new", path: "New.md" });
+    await settle(a, b);
+    back();
+    await b.storage.change(vaultType, "harbour", { about: "Docks" });
+    await settle(b, a);
+    for (const d of [a, b]) {
+      expect((await notes(d)).map((n) => n.text)).toEqual(["It stands.", "Written since"]);
+      expect((await d.storage.get(vaultType, "harbour"))!.about).toBe("Docks");
+    }
+  });
+
+  it("reads everything again after a long absence, and deletes nothing on a guess", async () => {
+    const { server, a, b } = await pair();
+    await a.storage.delete(noteType, "pier");
+    await a.sync();
+    server.stored.delete("notes/pier");
+    server.oldest = 1000;
+    await b.sync();
+    expect(await b.storage.list(noteType)).toEqual([pier]);
+  });
+
+  it("leaves alone what it can't open or doesn't know", async () => {
+    const { server, a } = await pair();
+    const remote = server.connect();
+    const strange = new SyncEngine(a.storage, { ...remote, changes: async (since) => ({ ...(await remote.changes(since)), records: [{ state: "unreadable", collection: null, rev: 50 }, { state: "unreadable", collection: "notes", rev: 51 }, { state: "ok", collection: "chats", key: "x", rev: 52, value: { id: "x" } }] }) }, syncedTypes);
+    expect((await strange.run()).suspicious).toBe(1);
+    expect(await a.storage.rows("chats")).toEqual([]);
+    expect(await a.storage.list(noteType)).toEqual([pier]);
+    strange.stop();
+  });
+});
+
+describe("a backup", () => {
+  it("says nothing about the connection", async () => {
+    const { a } = await pair();
+    const file = Buffer.from(await (await a.storage.backup(1, "four grey herons")).arrayBuffer()).toString("latin1");
+    expect(file).toContain("notes");
+    for (const collection of ["sync", "device"]) expect(file).not.toContain(collection);
+  });
+});
+
+/** A small generator with a seed, so that what fails can be run again. */
+function random(seed: number) {
+  let s = seed;
+  return (n: number) => {
+    s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0;
+    return ((s ^ (s >>> 13)) >>> 0) % n;
+  };
+}
+
+describe("three devices that write, delete, lose the network and break off", () => {
+  it.each(Array.from({ length: Number(process.env.SEEDS ?? 25) }, (_, i) => i + 1))("agree in the end and lose no text (seed %i)", async (seed) => {
+    const pick = random(seed);
+    const server = new FakeServer();
+    let trouble = true;
+    const flaky = () => {
+      if (trouble && pick(4) === 0) throw new Error("no network");
+    };
+    const devices = await Promise.all([0, 1, 2].map(() => device(server, flaky)));
+    /** Texts somebody wrote and nobody replaced or deleted knowingly. */
+    const written = new Set<string>();
+    let count = 0;
+    for (let step = 0; step < 60; step++) {
+      const d = devices[pick(3)]!;
+      const here = await d.storage.list(noteType);
+      const vaults = await d.storage.list(vaultType);
+      const what = pick(8);
+      const note = here[pick(Math.max(1, here.length))];
+      if (what === 0 || vaults.length === 0) await d.storage.put(vaultType, { ...harbour, id: `v${++count}` });
+      else if (what <= 2) {
+        const text = `<${++count}>`;
+        await d.storage.put(noteType, { ...pier, id: `n${count}`, vault: vaults[pick(vaults.length)]!.id, path: `${count}.md`, text, writtenAt: count });
+        written.add(text);
+      } else if (what <= 4 && note) {
+        const text = `<${++count}>`;
+        written.delete(note.text);
+        await d.storage.change(noteType, note.id, { text, writtenAt: count });
+        written.add(text);
+      } else if (what === 5 && note) {
+        written.delete(note.text);
+        await d.storage.delete(noteType, note.id);
+      } else if (what === 6 && pick(3) === 0) {
+        const vault = vaults[pick(vaults.length)]!;
+        for (const n of here.filter((n) => n.vault === vault.id)) {
+          written.delete(n.text);
+          await d.storage.delete(noteType, n.id);
+        }
+        await d.storage.delete(vaultType, vault.id);
+      } else await d.sync().catch(() => {});
+    }
+    trouble = false;
+    await settle(...devices, ...devices);
+    const [a, ...others] = await Promise.all(devices.map(async (d) => ({ notes: (await d.storage.list(noteType)).sort((x, y) => x.id.localeCompare(y.id)), vaults: (await d.storage.list(vaultType)).sort((x, y) => x.id.localeCompare(y.id)) })));
+    for (const o of others) expect(o).toEqual(a);
+    const texts = a!.notes.map((n) => n.text).join();
+    for (const text of written) expect(texts).toContain(text);
+    for (const n of a!.notes) expect(a!.vaults.map((v) => v.id)).toContain(n.vault);
+    expect((await devices[0]!.storage.list(entryType)).every((e) => Object.keys(e.was).length === 0 && !e.going)).toBe(true);
+  });
+});

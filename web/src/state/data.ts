@@ -4,6 +4,7 @@ import { withAccess } from "../notes/note";
 import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
+import { Changes } from "./changes";
 import { setDraft, useDraft } from "./draft";
 import { dropMemory, dropVault, notesWait, startNotes, writeNotes } from "./notes";
 
@@ -11,7 +12,7 @@ import { dropMemory, dropVault, notesWait, startNotes, writeNotes } from "./note
 export const generalType = recordType<General & Kept>("settings", {
   instructions: ["", (v) => typeof v === "string"],
   aboutMe: ["", (v) => typeof v === "string"],
-});
+}, { only: ["general"], texts: ["instructions", "aboutMe"] });
 const generalId = "general";
 
 /** That somebody here said to be 18 or over, and when; one record. A statement, not a check. */
@@ -32,21 +33,19 @@ export const useData = create<Data>(() => ({ personas: [], general: generalType.
 let storage: Storage;
 const byAge = (a: Persona, b: Persona) => a.createdAt - b.createdAt || a.id.localeCompare(b.id);
 
-// Changes show at once and are written shortly after the last keystroke. What waits here also lies over what another
-// tab wrote meanwhile, so that nothing changes back under the hands of the person typing.
-const waiting = new Map<string, Partial<Persona>>();
-let generalWaiting: Partial<General> = {};
+const personaChanges = new Changes(personaType);
+const generalChanges = new Changes(generalType);
 const pause = 400;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function loadPersonas(): Promise<void> {
   const kept = await storage.list(personaType);
-  useData.setState({ personas: kept.map((p) => ({ ...p, ...waiting.get(p.id) })).sort(byAge) });
+  useData.setState({ personas: kept.map((p) => personaChanges.over(p)).sort(byAge) });
 }
 
 async function loadGeneral(): Promise<void> {
   const kept = (await storage.get(generalType, generalId)) ?? generalType.fresh(generalId);
-  useData.setState({ general: { ...kept, ...generalWaiting } });
+  useData.setState({ general: generalChanges.over(kept) });
 }
 
 async function loadAdult(): Promise<void> {
@@ -72,21 +71,12 @@ export async function startData(from: Storage): Promise<void> {
 }
 
 async function writeWaiting(): Promise<void> {
-  for (const [id, change] of [...waiting]) {
-    await keepPortrait(change.portrait);
-    await storage.change(personaType, id, change);
-    // More may have been typed while this was written; that stays waiting.
-    if (waiting.get(id) === change) waiting.delete(id);
-  }
+  await personaChanges.write(storage, { before: (change) => keepPortrait(change.portrait) });
   for (const id of [...replaced]) {
     await deletePortrait(id);
     replaced.delete(id);
   }
-  const general = generalWaiting;
-  if (Object.keys(general).length > 0) {
-    if (!(await storage.change<General & Kept>(generalType, generalId, general))) await storage.put(generalType, { ...generalType.fresh(generalId), ...general });
-    if (generalWaiting === general) generalWaiting = {};
-  }
+  await generalChanges.write(storage, { missing: (id, change) => storage.put(generalType, { ...generalType.fresh(id), ...change }) });
   await writeNotes();
 }
 
@@ -95,7 +85,7 @@ let writing: Promise<void> = Promise.resolve();
 export function saveNow(): Promise<void> {
   clearTimeout(timer);
   writing = writing.then(writeWaiting).then(
-    () => useData.setState({ saving: waiting.size > 0 || Object.keys(generalWaiting).length > 0 || notesWait() ? "saving" : "saved" }),
+    () => useData.setState({ saving: personaChanges.any || generalChanges.any || notesWait() ? "saving" : "saved" }),
     () => useData.setState({ saving: "failed" }),
   );
   return writing;
@@ -108,15 +98,16 @@ function saveSoon(): void {
 }
 
 export function changePersona(id: string, change: Partial<Persona>): void {
-  const before = useData.getState().personas.find((p) => p.id === id)?.portrait;
-  if (before && change.portrait !== undefined && change.portrait !== before) replaced.add(before);
-  waiting.set(id, { ...waiting.get(id), ...change });
+  const shown = useData.getState().personas.find((p) => p.id === id);
+  if (!shown) return;
+  if (shown.portrait && change.portrait !== undefined && change.portrait !== shown.portrait) replaced.add(shown.portrait);
+  personaChanges.add(shown, change);
   useData.setState(({ personas }) => ({ personas: personas.map((p) => (p.id === id ? { ...p, ...change } : p)) }));
   saveSoon();
 }
 
 export function changeGeneral(change: Partial<General>): void {
-  generalWaiting = { ...generalWaiting, ...change };
+  generalChanges.add(useData.getState().general, change);
   useData.setState(({ general }) => ({ general: { ...general, ...change } }));
   saveSoon();
 }
@@ -130,7 +121,7 @@ export async function addPersona(persona: Persona): Promise<void> {
 }
 
 export async function deletePersona({ id, portrait }: Persona): Promise<void> {
-  waiting.delete(id);
+  personaChanges.drop(id);
   await writing;
   await storage.delete(personaType, id);
   if (portrait) await deletePortrait(portrait);
@@ -168,6 +159,8 @@ async function keepPortrait(id: string | null | undefined): Promise<void> {
 }
 
 async function deletePortrait(id: string): Promise<void> {
+  // A copy made of a conflict shows the same picture.
+  if ((await storage.list(personaType)).some((p) => p.portrait === id)) return;
   chosen.delete(id);
   await storage.delete(portraitType, id);
   const url = await urls.get(id)?.catch(() => null);
