@@ -26,10 +26,12 @@ import {
 } from "@chatsuki/crypto";
 import { argon2id } from "./argon2";
 import { Database, VaultGone, type VaultRow } from "./database";
-import type { Kept, RecordType, Storage } from "./records";
+import { deviceCollections, type Kept, type Place, type RecordType, type Storage, type SyncRule } from "./records";
+import { entryId, entryType, noted } from "../sync/entry";
+import { merge, type Row, sameRow } from "../sync/merge";
 
-/** Between the app's tabs: a collection changed, somebody is using the app, or everything has to be opened anew. */
-type Message = { changed: string } | "active" | "reopen";
+/** Between the app's tabs: a record changed, somebody is using the app, or everything has to be opened anew. */
+type Message = { changed: Place[] } | "active" | "reopen";
 
 /** A backup whose key is at hand and whose records are all there. */
 export interface OpenedBackup {
@@ -57,11 +59,23 @@ export interface Vaulted extends Storage {
   backup(madeAt: number, passphrase?: string): Promise<Blob>;
   /** Puts a backup in place of everything here. How this device opens stays as it is. */
   restore(from: OpenedBackup): Promise<void>;
+  /**
+   * Reads the records at these places and writes what `work` makes of them (null: deletes it), in one step. `work` may
+   * run again if another tab writes in between.
+   */
+  edit(places: readonly Place[], work: (rows: (Row | undefined)[]) => readonly (Place & { row: Row | null })[]): Promise<void>;
+  /** Every record a type keeps, with fields this version doesn't know. */
+  rows(collection: string): Promise<Row[]>;
+  /** Calls back after every write, of this tab as well. */
+  follow(heard: (places: readonly Place[]) => void): () => void;
   /** Tells the other tabs. */
   tell(message: "active" | "reopen"): void;
   onMessage(heard: (message: "active" | "reopen") => void): void;
   close(): void;
 }
+
+/** Whether it belongs into a backup: what is about this device's connection means nothing elsewhere. */
+const ofPerson = (r: SealedRecord) => !deviceCollections.includes(r.collection);
 
 const deviceSlotOf = (row: VaultRow) => row.slots.find((s) => s.kind === "device");
 
@@ -128,11 +142,15 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
   const openedBy = opened.by;
 
   const channel = new BroadcastChannel(`${name}-changes`);
-  const watchers = new Set<(collection: string) => void>();
+  const watchers = new Set<(places: readonly Place[]) => void>();
+  const followers = new Set<(places: readonly Place[]) => void>();
   const listeners = new Set<(message: "active" | "reopen") => void>();
   channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (typeof data === "string") listeners.forEach((l) => l(data));
-    else watchers.forEach((w) => w(data.changed));
+    else {
+      watchers.forEach((w) => w(data.changed));
+      followers.forEach((f) => f(data.changed));
+    }
   };
   const post = (message: Message) => channel.postMessage(message);
 
@@ -178,22 +196,59 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
     post("reopen");
   }
 
-  // Sealing takes time in which another tab may write. So the revision is checked when writing, and a record that has
-  // moved on is read and changed again.
-  const write = <T extends Kept>(type: RecordType<T>, id: string, next: (kept: T | undefined) => T | undefined): Promise<T | undefined> =>
+  // Sealing takes time in which another tab may write. So the revisions are checked when writing, and what has moved on
+  // is read and changed again.
+  const edit = (places: readonly Place[], work: (rows: (Row | undefined)[]) => readonly (Place & { row: Row | null })[]): Promise<Place[]> =>
     steady(async (vault) => {
-      const place = await recordId(vault, type.collection, id);
+      const names = new Map<string, Promise<{ collection: string; id: string }>>();
+      const nameOf = ({ collection, id }: Place) => {
+        const key = entryId({ collection, id });
+        if (!names.has(key)) names.set(key, recordId(vault, collection, id).then((name) => ({ collection, id: name })));
+        return names.get(key)!;
+      };
       for (let tries = 0; tries < 10; tries++) {
-        const kept = await db.get(type.collection, place);
-        const record = next(kept && type.read(await openRecord(vault, kept)));
-        if (!record) return undefined;
-        if (await db.replace(vault.id, await sealRecord(vault, type.collection, id, (kept?.revision ?? 0) + 1, record))) {
-          post({ changed: type.collection });
+        const kept = new Map<string, SealedRecord | undefined>();
+        const read = async (place: Place) => {
+          const { collection, id } = await nameOf(place);
+          const record = await db.get(collection, id);
+          kept.set(entryId(place), record);
           return record;
-        }
+        };
+        const changes = work(await Promise.all(places.map(async (p) => read(p).then((r) => r && (openRecord(vault, r) as Promise<Row>)))));
+        if (changes.length === 0) return [];
+        for (const c of changes) if (!kept.has(entryId(c))) await read(c);
+        const seen = await Promise.all([...kept.keys()].map(async (key) => ({ ...(await names.get(key)!), revision: kept.get(key)?.revision ?? 0 })));
+        const puts = changes.filter((c) => c.row !== null).map((c) => sealRecord(vault, c.collection, c.id, (kept.get(entryId(c))?.revision ?? 0) + 1, c.row));
+        const deletes = changes.filter((c) => c.row === null).map(nameOf);
+        if (await db.write(vault.id, seen, await Promise.all(puts), await Promise.all(deletes))) return changes.map(({ collection, id }) => ({ collection, id }));
       }
       throw new Error("Another tab keeps writing the same record.");
     });
+
+  const wrote = (places: Place[]) => {
+    if (places.length === 0) return;
+    post({ changed: places });
+    followers.forEach((f) => f(places));
+  };
+
+  /** A change by the person here. What the server has to hear of it is noted in the same step. */
+  async function write(place: Place, next: (kept: Row | undefined) => { row: Row | null; copies?: Row[]; merged?: boolean } | undefined): Promise<Row | undefined> {
+    let result: Row | undefined;
+    let merged = false;
+    const entryPlace = { collection: entryType.collection, id: entryId(place) };
+    const places = await edit([place, entryPlace], ([kept, entry]) => {
+      const made = next(kept);
+      result = made?.row ?? undefined;
+      merged = made?.merged ?? false;
+      if (!made) return [];
+      const changes = [{ ...place, row: made.row }, ...(made.copies ?? []).map((row) => ({ collection: place.collection, id: row.id, row }))];
+      return entry ? [...changes, { ...entryPlace, row: { ...noted(entryType.read(entry), kept, made.row ?? undefined) } }] : changes;
+    });
+    wrote(places);
+    // It isn't just what this tab wrote, so it has to look as well.
+    if (merged) watchers.forEach((w) => w(places));
+    return result;
+  }
 
   return {
     get locked() {
@@ -215,13 +270,13 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
           slots = [await passphraseSlot(vault.id, bytes, passphrase, kdf)];
           bytes.fill(0);
         }
-        return new Blob(writeBackup(await makeBackup(vault, slots, kept.records, madeAt)), { type: "application/octet-stream" });
+        return new Blob(writeBackup(await makeBackup(vault, slots, kept.records.filter(ofPerson), madeAt)), { type: "application/octet-stream" });
       }),
     async restore(from) {
       await exchange(async (kept) => {
         // Above every revision there was, here and in the backup: none is ever used twice for one record.
         const highest = new Map(kept.map((r) => [`${r.collection}/${r.id}`, r.revision]));
-        const records = from.records.map((r) =>
+        const records = from.records.filter(ofPerson).map((r) =>
           sealAgain(from.vault, vault, r, async (id) => Math.max(highest.get(`${r.collection}/${await recordId(vault, r.collection, id)}`) ?? 0, r.revision) + 1),
         );
         return { vault, row, records: await Promise.all(records) };
@@ -239,16 +294,36 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
         return record && type.read(await openRecord(vault, record));
       }),
     async put(type, record) {
-      await write(type, record.id, () => record);
+      await write({ collection: type.collection, id: record.id }, () => ({ row: { ...record } as unknown as Row }));
     },
-    change: (type, id, change) => write(type, id, (kept) => kept && { ...kept, ...change }),
-    delete: (type, id) =>
-      steady(async (vault) => {
-        await db.delete(vault.id, type.collection, await recordId(vault, type.collection, id));
-        post({ changed: type.collection });
-      }),
+    change: async <T extends Kept>(type: RecordType<T>, id: string, change: Partial<T>, from?: Partial<T>) => {
+      const row = await write({ collection: type.collection, id }, (raw) => {
+        if (!raw) return undefined;
+        const kept = type.read(raw) as T & Row;
+        const mine = { ...kept, ...change };
+        if (!from || !type.sync) return { row: mine };
+        const before = Object.fromEntries(Object.keys(change).map((f) => [f, f in from ? from[f as keyof T] : kept[f]]));
+        const { row, copies } = merge(type.sync as unknown as SyncRule<Row>, before, mine, kept);
+        return { row, copies, merged: copies.length > 0 || !sameRow(row, mine) };
+      });
+      return row && type.read(row);
+    },
+    async delete(type, id) {
+      await write({ collection: type.collection, id }, () => ({ row: null }));
+    },
+    async edit(places, work) {
+      const changed = await edit(places, work);
+      wrote(changed);
+      // It came from elsewhere, so this tab has to look as well.
+      if (changed.length > 0) watchers.forEach((w) => w(changed));
+    },
+    rows: (collection) => steady(async (vault) => Promise.all((await db.list(collection)).map(async (r) => (await openRecord(vault, r)) as Row))),
+    follow(heard) {
+      followers.add(heard);
+      return () => followers.delete(heard);
+    },
     watch(collection, changed) {
-      const watcher = (c: string) => c === collection && changed();
+      const watcher = (places: readonly Place[]) => places.some((p) => p.collection === collection) && changed();
       watchers.add(watcher);
       return () => watchers.delete(watcher);
     },

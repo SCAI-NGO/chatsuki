@@ -87,20 +87,20 @@ export class Database {
     return { tx, records: tx.objectStore("records"), vault };
   }
 
-  /** Writes the record if the kept one is its predecessor. False: another tab was faster, and nothing was written. */
-  async replace(vaultId: string, record: SealedRecord): Promise<boolean> {
+  /**
+   * Writes and deletes these, in one step, if every record in `seen` still has the revision given there (0: there is
+   * none). False: another tab was faster, and nothing was written.
+   */
+  async write(vaultId: string, seen: readonly Pick<SealedRecord, "collection" | "id" | "revision">[], puts: readonly SealedRecord[], deletes: readonly Pick<SealedRecord, "collection" | "id">[]): Promise<boolean> {
     const { tx, records } = await this.change(vaultId);
-    const kept = (await done(records.get([record.collection, record.id]))) as SealedRecord | undefined;
-    const next = (kept?.revision ?? 0) + 1 === record.revision;
-    if (next) records.put(record);
+    const kept = await Promise.all(seen.map((r) => done<SealedRecord | undefined>(records.get([r.collection, r.id]))));
+    const next = kept.every((r, i) => (r?.revision ?? 0) === seen[i]!.revision);
+    if (next) {
+      for (const record of puts) records.put(record);
+      for (const { collection, id } of deletes) records.delete([collection, id]);
+    }
     await finished(tx);
     return next;
-  }
-
-  async delete(vaultId: string, collection: string, id: string): Promise<void> {
-    const { tx, records } = await this.change(vaultId);
-    records.delete([collection, id]);
-    await finished(tx);
   }
 
   /**

@@ -2,7 +2,7 @@
 
 - **Date:** 23 December 2026
 - **Version:** to be set
-- **Status:** Draft. Chris decides §3; the rest builds on the option recommended there
+- **Status:** §3 decided by Chris (23 December 2026): option A. The sync core (§6) is built; connecting (§4, §5) waits for §7's two additions to Hestia. The calls in §9 can still be corrected
 - **Asked for by:** Chris: members of a closed group join by invitation, sign in, and have their encrypted data on all their devices
 - **Builds on:** Lyra's storage and sync design (22 December 2026), whose principles, conflict rules and sync code hold here except where §9 says otherwise; [closed groups](2026-12-23-closed-groups-design.md); [app lock and backup](2026-12-23-app-lock-and-backup-design.md)
 - **Read for it:** `hestia-client` and `hestia-vault` in Hestia at `9f4954b`
@@ -44,7 +44,7 @@ This is the choice that can't be changed later without sealing everybody's data 
 | For | Numbered keys, device codes, recovery and the check for a changed key exist and are tested. `hestia-vault` works with any backend, so Cloudflare gets the same bytes | One format in all | Independent of Hestia's packages; nothing is sealed twice |
 | Against | Two formats to audit | Store, lock and backup are rebuilt. `hestia-vault` can't open without a passphrase, so nobody could try Chatsuki without choosing one | All of "For" under A is built and audited a second time. `hestia-client` can't send foreign formats, so the home link would need it beside ours |
 
-**Recommended: A.** It also ends a conflict: the app lock makes a new key with every change ([ADR 0006](../../adr/0006-a-new-vault-key-with-every-change-of-the-lock.md)), which is right for one device and impossible for several. With two keys, the device's can go on changing and the synced one stays.
+**Decided by Chris: A,** as recommended. It also ends a conflict: the app lock makes a new key with every change ([ADR 0006](../../adr/0006-a-new-vault-key-with-every-change-of-the-lock.md)), which is right for one device and impossible for several. With two keys, the device's can go on changing and the synced one stays.
 
 Nothing is encrypted inside something encrypted. Each place has one seal.
 
@@ -94,11 +94,11 @@ For each record the device keeps, sealed: the revision it last saw, the fields c
 | Different fields changed | Both changes hold |
 | The same field changed to the same value | Nothing to do |
 | The same short field changed (name, colour, a switch) | The change that reaches the server last wins |
-| The same long text changed (a note, a persona's instructions, the texts under "You") | Both stay. The record keeps the text written last; the other becomes a conflict copy: a note or persona named "… (conflict, 23 Dec)". For the texts under "You" there can be only one, so the other is kept as a note |
+| The same long text changed (a note, a persona's instructions, the texts under "You") | Both stay. The record keeps the text written last; the other becomes a conflict copy: a note or persona named "… (conflict, 23 Dec)". Where one text contains the other, the longer one is enough. The texts under "You" exist only once, so both stand there, one below the other |
 | Deleted here, changed there, or the other way round | What a person wrote survives |
 | A vault deleted there, a note in it changed here | The vault comes back with that note |
 | A portrait deleted there, its persona changed here | The portrait stays |
-| A persona's memory vault, deleted with its persona | Goes, unless the persona survives |
+| A text that arrives while somebody types in the same field, here or in another tab | As if changed on two devices |
 
 A conflict copy's id follows from the record and the text it holds, so a repeated attempt makes no second one. A copy is private if either version was. While private things are hidden, a conflict among them isn't mentioned.
 
@@ -110,7 +110,9 @@ A conflict copy's id follows from the record and the text it holds, so a repeate
 
 **What a server can try:** an older revision than one already seen, a missing record or one that doesn't open is never taken as a change. The app keeps its own and says that something is wrong with the server. If the server was set back to a backup, its data has a new epoch, and the devices bring it up to date.
 
-**Away for more than 180 days,** a device compares everything. What the server no longer has and this device had synced before was deleted elsewhere; it goes only if it wasn't changed here, and the app offers a backup first.
+**Away for more than 180 days,** a device can't tell what was deleted from what the server lost. It sends again what the server no longer has. Something deleted long ago may come back that way; nothing is deleted on a guess.
+
+**A persona's memory vault** gets its rule with the memory system, chats and messages get theirs with the chats.
 
 ## 7. What changes in today's code
 
@@ -143,6 +145,7 @@ Made-up data only until Hestia's audit has passed.
 - The recovery key is kept, sealed, and can be shown again.
 - The server's address comes from whoever runs the instance. Typing any address would mean a policy that lets the app reach every address; that question returns with inference.
 - The statement of being 18 is asked for on each device.
+- After a long absence, things deleted may come back rather than things kept be deleted.
 
 ## 10. Tests
 

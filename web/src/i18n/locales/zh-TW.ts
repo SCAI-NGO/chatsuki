@@ -361,6 +361,9 @@ export default {
     source: "原始碼",
     licence: "授權條款",
   },
+  sync: {
+    conflict: "衝突，{{date}}",
+  },
   search: {
     hint: "角色、筆記、設定",
     commands: "指令",

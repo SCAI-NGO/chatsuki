@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { conflictMark } from "../i18n/i18n";
 import { recordType } from "../storage/records";
 
 /** A collection of notes. (What the storage calls a vault is something else: everything there is, with its key.) */
@@ -26,8 +27,17 @@ export interface Note {
 const text = (v: unknown) => typeof v === "string";
 const time = (v: unknown) => typeof v === "number";
 
-export const vaultType = recordType<NoteVault>("vaults", { name: ["", text], about: ["", text], adult: [false, (v) => typeof v === "boolean"], createdAt: [0, time] });
-export const noteType = recordType<Note>("notes", { vault: ["", text], path: ["", text], text: ["", text], createdAt: [0, time], writtenAt: [0, time] });
+export const vaultType = recordType<NoteVault>("vaults", { name: ["", text], about: ["", text], adult: [false, (v) => typeof v === "boolean"], createdAt: [0, time] }, {});
+export const noteType = recordType<Note>(
+  "notes",
+  { vault: ["", text], path: ["", text], text: ["", text], createdAt: [0, time], writtenAt: [0, time] },
+  {
+    texts: ["text"],
+    writtenAt: "writtenAt",
+    needs: ({ vault }) => [{ collection: "vaults", id: vault }],
+    copy: (note, id) => ({ ...note, id, path: pathOf(folderOf(note), `${titleOf(note)} (${conflictMark().replaceAll(forbiddenAnywhere, "-")})`) }),
+  },
+);
 
 /** What a persona, and later a chat, may do in a vault. A vault that isn't named is closed to it. */
 export const accesses = ["read", "write"] as const;
@@ -70,6 +80,7 @@ export const tidyFolder = (typed: string) => typed.split("/").map((s) => s.trim(
 /** Signs that a file system, or a link to the note, couldn't take. */
 export const forbiddenSigns = '\\ : * ? " < > | # ^ [ ]';
 const forbidden = /[\\:*?"<>|#^[\]\p{Cc}]/u;
+const forbiddenAnywhere = /[/\\:*?"<>|#^[\]\p{Cc}]/gu;
 const badSegment = (s: string) => forbidden.test(s) || s.startsWith(".");
 
 /** What keeps a note from being at this place. `others`: the notes of its vault, without itself. */

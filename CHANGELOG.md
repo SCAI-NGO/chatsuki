@@ -14,6 +14,7 @@ The ground everything else will stand on: personas, notes, colours, languages an
 - **A gallery** that shows your personas in the slanted panels of a manga page.
 - **Six people who are ready.** Akane and Ren for company, Mirei, Viktor, Ilse and Juno for expertise. One tap fills in a new persona, and you can change everything before you keep it.
 - **Vaults.** Keep notes, stories or a whole world in vaults: Markdown in folders, with an editor that knows headings, lists, tasks and tables. Ctrl+E (⌘E on a Mac) switches between writing and reading. The format is that of Kumbu² and Obsidian.
+- **Two tabs, one note.** If the same text is changed in two tabs at once, both versions are kept, one as a copy marked "conflict".
 - **Who may use a vault.** Give a persona a vault to read, or to read and write, on the persona's page or on the vault's. It takes effect once personas can chat.
 - **Search** finds notes by their title and text, and personas, also by a word in their instructions, settings and commands. It is a place of its own on a phone and opens over any page with Ctrl+P (⌘P on a Mac).
 - **A first page** that says what Chatsuki is and that it is for adults, with the way to a backup for those who already use it.

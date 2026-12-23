@@ -361,6 +361,9 @@ export default {
     source: "Msimbo wa chanzo",
     licence: "Leseni",
   },
+  sync: {
+    conflict: "mgongano, {{date}}",
+  },
   search: {
     hint: "Wahusika, madokezo, mipangilio",
     commands: "Amri",

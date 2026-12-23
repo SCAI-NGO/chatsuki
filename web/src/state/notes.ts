@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { memoryVaultName, type Note, type NoteVault, noteType, vaultType } from "../notes/note";
 import type { Kept, RecordType, Storage } from "../storage/records";
+import { Changes } from "./changes";
 
 interface Notes {
   /** All of them, personas' memories too. What may be seen: `useShownVaults` (privacy.ts). */
@@ -10,30 +11,6 @@ interface Notes {
 }
 export const useNotes = create<Notes>(() => ({ vaults: [], notes: [] }));
 
-/** Changes that show at once and are written a little later, as a persona's are (data.ts). */
-class Changes<T extends Kept> {
-  private waiting = new Map<string, Partial<T>>();
-  constructor(private type: RecordType<T>) {}
-  get any() {
-    return this.waiting.size > 0;
-  }
-  add(id: string, change: Partial<T>) {
-    this.waiting.set(id, { ...this.waiting.get(id), ...change });
-  }
-  drop(id: string) {
-    this.waiting.delete(id);
-  }
-  over(row: T): T {
-    return { ...row, ...this.waiting.get(row.id) };
-  }
-  async write(storage: Storage) {
-    for (const [id, change] of [...this.waiting]) {
-      await storage.change(this.type, id, change);
-      writes++;
-      if (this.waiting.get(id) === change) this.waiting.delete(id);
-    }
-  }
-}
 const vaultChanges = new Changes(vaultType);
 const noteChanges = new Changes(noteType);
 
@@ -68,9 +45,10 @@ export async function startNotes(from: Storage, soon: () => void): Promise<void>
 }
 
 export const notesWait = () => vaultChanges.any || noteChanges.any;
+const counted = { after: () => void writes++ };
 export async function writeNotes(): Promise<void> {
-  await vaultChanges.write(storage);
-  await noteChanges.write(storage);
+  await vaultChanges.write(storage, counted);
+  await noteChanges.write(storage, counted);
 }
 
 export async function addVault(name: string): Promise<NoteVault> {
@@ -82,7 +60,9 @@ export async function addVault(name: string): Promise<NoteVault> {
 }
 
 export function changeVault(id: string, change: Partial<NoteVault>): void {
-  vaultChanges.add(id, change);
+  const shown = useNotes.getState().vaults.find((v) => v.id === id);
+  if (!shown) return;
+  vaultChanges.add(shown, change);
   useNotes.setState(({ vaults }) => ({ vaults: vaults.map((v) => (v.id === id ? { ...v, ...change } : v)) }));
   saveSoon();
 }
@@ -113,7 +93,9 @@ export async function addNote(vault: string, path: string): Promise<Note> {
 
 export function changeNote(id: string, change: Partial<Pick<Note, "path" | "text">>): void {
   const whole = { ...change, writtenAt: Date.now() };
-  noteChanges.add(id, whole);
+  const shown = useNotes.getState().notes.find((n) => n.id === id);
+  if (!shown) return;
+  noteChanges.add(shown, whole);
   useNotes.setState(({ notes }) => ({ notes: notes.map((n) => (n.id === id ? { ...n, ...whole } : n)) }));
   saveSoon();
 }

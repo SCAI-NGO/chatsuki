@@ -26,3 +26,7 @@ export function decodeRow(bytes: Uint8Array): unknown {
     return typeof encoded === "string" ? fromBase64Url(encoded) : value;
   });
 }
+
+/** A row as plain JSON values, for who writes JSON themselves; bytes as in `encodeRow`. */
+export const encodeJson = (row: unknown): unknown => JSON.parse(new TextDecoder().decode(encodeRow(row)));
+export const decodeJson = (value: unknown): unknown => decodeRow(utf8(JSON.stringify(value)));

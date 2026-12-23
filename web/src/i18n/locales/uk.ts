@@ -361,6 +361,9 @@ export default {
     source: "Вихідний код",
     licence: "Ліцензія",
   },
+  sync: {
+    conflict: "конфлікт, {{date}}",
+  },
   search: {
     hint: "Персони, нотатки, налаштування",
     commands: "Команди",

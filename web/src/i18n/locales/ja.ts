@@ -361,6 +361,9 @@ export default {
     source: "ソースコード",
     licence: "ライセンス",
   },
+  sync: {
+    conflict: "競合、{{date}}",
+  },
   search: {
     hint: "ペルソナ、ノート、設定",
     commands: "コマンド",

@@ -361,6 +361,9 @@ export default {
     source: "Изходен код",
     licence: "Лиценз",
   },
+  sync: {
+    conflict: "конфликт, {{date}}",
+  },
   search: {
     hint: "Персони, бележки, настройки",
     commands: "Команди",

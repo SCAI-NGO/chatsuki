@@ -1,8 +1,8 @@
 # 0011. Hestia's format for what leaves the device, our own for what stays
 
 - **Date:** 2026-12-23
-- **Status:** Proposed
-- **Decided by:** open; recommended by Claude
+- **Status:** Accepted
+- **Decided by:** Chris
 - **Spec:** [Several devices through Hestia](../superpowers/specs/2026-12-23-hestia-sync-design.md) §3, §4
 
 ## Context
