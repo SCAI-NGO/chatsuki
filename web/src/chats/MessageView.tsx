@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Ellipsis, FilePlus, GitBranch, Pencil, RotateCcw, Sparkles } from "lucide-react";
-import { lazy, memo, type ReactNode, Suspense, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Face } from "../personas/Face";
 import { fontClass } from "../personas/looks";
 import type { Persona } from "../personas/persona";
 import { toggleBookmark, useBookmarks } from "../state/bookmarks";
 import { showVersion } from "../state/chats";
+import { Said } from "../teal/Said";
 import { Button, IconButton, TextArea } from "../ui/controls";
 import { type Attached } from "./attached";
 import { type Message, plainText } from "./chat";
@@ -16,7 +17,6 @@ import { Steps } from "./Steps";
 import { dayAndTime } from "./time";
 import { ToNote } from "./ToNote";
 
-const Prose = lazy(() => import("../ui/Prose"));
 const icon = { size: 17, strokeWidth: 1.75 };
 const small = "size-10! text-ink3!";
 
@@ -176,6 +176,7 @@ function Thinking({ text, now }: { text: string; now?: boolean }) {
 
 function Article({ id, persona, thinking, thinksNow, text, steps, whole, children }: { id?: string; persona: Persona; thinking: string; thinksNow?: boolean; text: string; steps: readonly Step[]; /** Long code isn't folded, so that nothing shuts under somebody's eyes. */ whole: boolean; children?: ReactNode }) {
   const { t } = useTranslation();
+  const pieces = piecesOf(text, steps);
   return (
     <article id={id && `m-${id}`} className="min-w-0">
       <header className="flex items-center gap-2.5 pb-1">
@@ -183,14 +184,12 @@ function Article({ id, persona, thinking, thinksNow, text, steps, whole, childre
         <b className="font-display text-[0.9375rem] font-bold text-spot">{persona.name || t("gallery.unnamed")}</b>
       </header>
       {thinking && <Thinking text={thinking} now={thinksNow} />}
-      {piecesOf(text, steps).map((piece, n) => (
+      {pieces.map((piece, n) => (
         // Pieces are only ever added at the end.
         <div key={n}>
           {piece.text && (
             <div className={`markdown ${fontClass[persona.font]} ${persona.font === "handwriting" ? "text-xl" : ""}`}>
-              <Suspense fallback={<p className="whitespace-pre-wrap">{piece.text}</p>}>
-                <Prose text={piece.text} whole={whole} />
-              </Suspense>
+              <Said text={piece.text} coming={!id && n === pieces.length - 1} whole={whole} />
             </div>
           )}
           {piece.steps.length > 0 && <Steps steps={piece.steps} />}

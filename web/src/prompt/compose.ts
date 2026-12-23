@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { TEAL_EXPRESSION_PROMPT } from "@chatsuki/voice";
 import { knowsTime, type Persona } from "../personas/persona";
 import { adult, adultsOnly, roleplayAdult, roleplayBehaviour, roleplayForm, timeStamps, tonality } from "./texts";
 
@@ -19,6 +20,7 @@ export function composeInstructions(persona: Persona, general: General, vaults =
     persona.tonality && tonality,
     persona.adult && adult,
     general.instructions,
+    TEAL_EXPRESSION_PROMPT,
     persona.roleplay && roleplayForm(persona.narration, persona.name.trim() || "the character"),
     persona.roleplay && roleplayBehaviour,
     persona.roleplay && persona.adult && roleplayAdult,

@@ -8,7 +8,8 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 
 - **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
 - **Six ready-made personas** to begin with or to take apart.
-- **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question.
+- **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question. With files and notes given along, code in colours, formulas, bookmarks, and a new chat from any message.
+- **TEAL**, the way personas laugh, whisper and tease, shown as emojis and styles.
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
@@ -83,6 +84,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
 | `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do |
+| `packages/voice` | TEAL, the language for how a persona speaks |
 | `web/vendor` | Hestia's client library, until it is on npm |
 | `deploy/` | The web server's configuration |
 | `docs/` | Security architecture, decisions (`adr/`), audits, designs |

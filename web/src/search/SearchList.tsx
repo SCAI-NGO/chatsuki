@@ -54,6 +54,7 @@ function useFoundNotes(typed: string): { note: Note; line?: string }[] {
   return [...named.map((note) => ({ note, line: lines.get(note) })), ...said.filter((f) => !named.includes(f.note))];
 }
 
+/** What a message says as it is shown: a persona's with TEAL's emojis in place of its tags. */
 const plain = new WeakMap<Message, string>();
 /** A message as it is searched; made once, as folding letter by letter takes long over thousands of them. */
 const plainOf = (m: Message) => {

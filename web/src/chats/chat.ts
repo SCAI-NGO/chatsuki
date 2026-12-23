@@ -6,6 +6,7 @@ import { knowsTime, type Persona } from "../personas/persona";
 import { type Fields, recordType } from "../storage/records";
 import { isSteps, piecesOf, type Step } from "./step";
 import { type Attached, isAttached, withFiles } from "./attached";
+import { displayPlainText } from "../teal/plainText";
 
 /** A chat with one persona. Its messages are records of their own, chained from `tip` backwards. */
 export interface Chat {
@@ -102,7 +103,7 @@ export const unsentType = recordType<{ id: string; text: string; files: Attached
 export type Messages = ReadonlyMap<string, Message>;
 
 /** What a message says, for everything that isn't the chat itself: copying, searching, titles, notes, files. */
-export const plainText = ({ text }: Pick<Message, "text">): string => text;
+export const plainText = ({ by, text }: Pick<Message, "by" | "text">): string => (by === "persona" ? displayPlainText(text) : text);
 
 /** The messages from the first to the last one, as far as they are loaded. */
 export function pathTo(messages: Messages, tip: string | null): Message[] {

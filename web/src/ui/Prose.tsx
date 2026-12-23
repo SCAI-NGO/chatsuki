@@ -58,13 +58,13 @@ const wholeOnes = components(true);
 const remarkPlugins: Options["remarkPlugins"] = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]];
 
 /**
- * Markdown to read. HTML in it is shown as the text it is. `rehype` is for what only a chat has; the list must be the
+ * Markdown to read. HTML in it is shown as the text it is. `plugins` change what comes out (teal/); the list must be the
  * same one each time, or everything is drawn anew.
  */
-export default memo(function Prose({ text, whole = false, rehype }: { text: string; /** Long code isn't folded. */ whole?: boolean; rehype?: Options["rehypePlugins"] }) {
+export default memo(function Prose({ text, whole = false, plugins }: { text: string; /** Long code isn't folded. */ whole?: boolean; plugins?: Options["rehypePlugins"] }) {
   const plain = useMemo(() => withPlainMaths(text), [text]);
   return (
-    <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehype} components={whole ? wholeOnes : folding}>
+    <Markdown remarkPlugins={remarkPlugins} rehypePlugins={plugins} components={whole ? wholeOnes : folding}>
       {plain}
     </Markdown>
   );

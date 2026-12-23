@@ -18,3 +18,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0012](0012-measure-what-a-model-can-do.md) | Measure what a model can do, on the server it runs on |
 | [0013](0013-the-browser-asks-the-model-server-itself.md) | The browser asks the model server itself |
 | [0014](0014-no-moderation-of-chats.md) | The adults-only rule is enough in chats: no moderation layer |
+| [0015](0015-teal-in-every-chat.md) | TEAL in every chat, stored as the model wrote it |

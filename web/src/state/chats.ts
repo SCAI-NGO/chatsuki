@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { answer, type Call, chat as ask, contextOf, type Effort, effortFor, type Profile, type Turn, usesTools } from "@chatsuki/models";
+import { stripTeal } from "@chatsuki/voice";
 import { create } from "zustand";
 import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
 import type { Attached } from "../chats/attached";
@@ -324,7 +325,7 @@ async function nameChat(chatId: string, persona: Persona, model: ModelRef): Prom
   const turns: Turn[] = turnsFor(persona, composeInstructions(persona, general()), path, null);
   if (turns.at(-1)?.role !== "assistant") return;
   const said = await answer(connection, model.model, { turns: [...turns, { role: "user", text: titleRequest }], ...requestFor(profile, "off"), temperature: 0.3, most: 2_000 });
-  const title = tidyTitle(said.text);
+  const title = tidyTitle(stripTeal(said.text));
   // Somebody may have named it meanwhile.
   if (title && chatOf(chatId)?.named === "start") await changeChat(chatId, { title, named: "model" });
 }

@@ -10,7 +10,7 @@ const words = { title: 'Rice: "why"', persona: "Ren", you: "You", ends: { stoppe
 it("writes a chat as Markdown, by days", () => {
   const path = [
     say("user", "Look", new Date(2026, 10, 18, 9, 5), { files: [{ name: "a.md", text: "secret" }] }),
-    say("persona", "**Yes**", new Date(2026, 10, 18, 9, 6), { thinking: "Hm" }),
+    say("persona", "**Yes** [laugh]", new Date(2026, 10, 18, 9, 6), { thinking: "Hm" }),
     say("user", "And?", new Date(2026, 10, 19, 0, 1)),
     say("persona", "Wel", new Date(2026, 10, 19, 0, 2), { end: "stopped" }),
   ];
@@ -33,7 +33,7 @@ Look
 
 **Ren** · 09:06
 
-**Yes**
+**Yes** 😄
 
 ## Thursday, 19 November 2026
 
@@ -57,8 +57,8 @@ it("names the file by the title", () => {
 });
 
 it("calls a message by its first words, without Markdown's signs", () => {
-  expect(firstWords({ text: "\n---\n## **Rice**\nMore", files: [] })).toBe("Rice");
-  expect(firstWords({ text: "The **red** lamp, see [the `list`](https://x.y) and snake_case", files: [] })).toBe("The red lamp, see the list and snake_case");
-  expect(firstWords({ text: "", files: [{ name: "a.md", text: "" }] })).toBe("a.md");
-  expect(firstWords({ text: "", files: [] })).toBe("…");
+  expect(firstWords({ by: "persona", text: "\n---\n## **Rice**\nMore", files: [] })).toBe("Rice");
+  expect(firstWords({ by: "persona", text: "The **red** lamp, see [the `list`](https://x.y) and snake_case", files: [] })).toBe("The red lamp, see the list and snake_case");
+  expect(firstWords({ by: "persona", text: "", files: [{ name: "a.md", text: "" }] })).toBe("a.md");
+  expect(firstWords({ by: "persona", text: "", files: [] })).toBe("…");
 });
