@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { AccessList } from "../notes/AccessList";
+import { withAccess } from "../notes/note";
 import { composeInstructions } from "../prompt/compose";
 import { useData } from "../state/data";
-import { useHidePrivate } from "../state/privacy";
-import { Button, Labelled, Segmented, Switch, TextArea } from "../ui/controls";
+import { useHidePrivate, useShownVaults } from "../state/privacy";
+import { Button, buttonLook, Labelled, Segmented, Switch, TextArea } from "../ui/controls";
 import { formatLocale } from "../i18n/i18n";
 import { LookSection } from "./LookSection";
 import { chatModes, knowsTime, narrations, type Persona, temperature } from "./persona";
@@ -95,6 +98,29 @@ function MemorySection({ persona, change }: EditorProps) {
   );
 }
 
+function VaultsSection({ persona, change }: EditorProps) {
+  const { t } = useTranslation();
+  const vaults = useShownVaults();
+  if (vaults.length === 0)
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-ink2">{t("vaults.emptyText")}</p>
+        <Link to="/vaults" className={buttonLook("quiet")}>
+          {t("vaults.toVaults")}
+        </Link>
+      </div>
+    );
+  return (
+    <div className="grid gap-4">
+      <p className="text-ink2">{t("access.text")}</p>
+      <AccessList
+        rows={vaults.map((v) => ({ id: v.id, name: v.name, about: v.about, access: persona.vaults.find((g) => g.vault === v.id)?.access }))}
+        change={(id, access) => change({ vaults: withAccess(persona.vaults, id, access) })}
+      />
+    </div>
+  );
+}
+
 /** What a persona will be able to have, and what it waits for. */
 const later = [
   ["model", "models"],
@@ -102,7 +128,6 @@ const later = [
   ["helper", "models"],
   ["helperGreeting", "models"],
   ["expert", "models"],
-  ["vaults", "vaults"],
   ["connections", "connections"],
   ["voice", "voice"],
   ["narrator", "voice"],
@@ -163,9 +188,12 @@ const sections = [
   ["character", CharacterSection],
   ["chats", ChatsSection],
   ["memory", MemorySection],
+  ["vaults", VaultsSection],
   ["model", ModelSection],
   ["told", ToldSection],
 ] as const;
+
+const sectionTitle = (id: (typeof sections)[number][0]) => (id === "vaults" ? "nav.vaults" : (`${id}.title` as const));
 
 /** Marks for jumping along the page; the one in view is set off. */
 function Marks() {
@@ -196,7 +224,7 @@ function Marks() {
             onClick={() => document.getElementById(id)!.scrollIntoView({ behavior: "smooth" })}
             className={`min-h-12 flex-none px-2.5 text-[0.9375rem] whitespace-nowrap ${current === id ? "font-semibold shadow-[inset_0_-2.5px_var(--spot)]" : "text-ink2 hover:text-ink"}`}
           >
-            {t(`${id}.title`)}
+            {t(sectionTitle(id))}
           </button>
         ))}
       </div>
@@ -214,7 +242,7 @@ export function Editor({ children, ...props }: EditorProps & { children?: ReactN
         {sections.map(([id, Section]) => (
           <section key={id} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-12 pt-7">
             <h2 id={`${id}-title`} className="pb-3 font-display text-xl font-bold">
-              {t(`${id}.title`)}
+              {t(sectionTitle(id))}
             </h2>
             <div className="grid gap-5">
               <Section {...props} />

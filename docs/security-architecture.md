@@ -19,7 +19,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Somebody at the device, or with a copy of its disk, without an app lock | **Yes.** The device's key lies in the same browser and opens the vault without a question. |
 | Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
-| A script brought in through a text (cross-site scripting) | React writes text as text. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the address of the passphrase's worker. |
+| A script brought in through a text (cross-site scripting) | React writes text as text. Notes are read as Markdown without HTML: a tag in a note is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the address of the passphrase's worker. |
 
 ## 3. Encryption
 
@@ -45,12 +45,12 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `settings`, for a moment `drafts`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `settings`, for a moment `drafts`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
-| The browser's history and session files | The app's addresses, with personas' random ids, and the pages' titles, which name no persona. Text fields are kept out of the session files by `autocomplete="off"` |
+| The browser's history and session files | The app's addresses, with the random ids of personas, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
-An app address holds a persona's random id. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
+An app address holds the random id of a persona, a vault or a note. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
 
 ## 5. On the way to C2Zero
 

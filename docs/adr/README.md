@@ -13,3 +13,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0007](0007-argon2id-in-a-worker-of-its-own.md) | Derive the passphrase's key with Argon2id, in a worker of its own |
 | [0008](0008-a-backup-is-the-sealed-records-as-they-are.md) | A backup is the sealed records as they are |
 | [0009](0009-accounts-live-in-hestia.md) | Accounts live in Hestia, and never open anything |
+| [0010](0010-notes-are-chatsukis-own-sealed-records.md) | Notes are Chatsuki's own sealed records, read with Eidolon |

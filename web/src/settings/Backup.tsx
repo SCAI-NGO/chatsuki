@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { formatLocale } from "../i18n/i18n";
 import { PassphraseForm } from "../lock/PassphraseForm";
 import { useData } from "../state/data";
+import { useNotes } from "../state/notes";
 import { makeBackup, restoreBackup, useVault } from "../state/vault";
 import { openBackup, type OpenedBackup } from "../storage/sealed";
 import { SealError } from "@chatsuki/crypto";
@@ -80,7 +81,8 @@ function Save() {
 function Restore() {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
-  const empty = useData((d) => d.personas.length === 0);
+  const nobody = useData((d) => d.personas.length === 0);
+  const empty = useNotes((d) => d.vaults.length === 0) && nobody;
   const [file, setFile] = useState<File>();
   const [opened, setOpened] = useState<OpenedBackup>();
   const [state, setState] = useState<"unreadable" | "busy" | "failed">();

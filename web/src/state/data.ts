@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { create } from "zustand";
+import { withAccess } from "../notes/note";
 import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
 import { setDraft, useDraft } from "./draft";
+import { dropMemory, dropVault, notesWait, startNotes, writeNotes } from "./notes";
 
 /** What holds for every persona (Settings › You); one record, always under the same id. */
 export const generalType = recordType<General & Kept>("settings", {
@@ -60,7 +62,7 @@ export async function sayAdult(): Promise<void> {
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult()]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon)]);
   await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => {
@@ -85,6 +87,7 @@ async function writeWaiting(): Promise<void> {
     if (!(await storage.change<General & Kept>(generalType, generalId, general))) await storage.put(generalType, { ...generalType.fresh(generalId), ...general });
     if (generalWaiting === general) generalWaiting = {};
   }
+  await writeNotes();
 }
 
 let writing: Promise<void> = Promise.resolve();
@@ -92,7 +95,7 @@ let writing: Promise<void> = Promise.resolve();
 export function saveNow(): Promise<void> {
   clearTimeout(timer);
   writing = writing.then(writeWaiting).then(
-    () => useData.setState({ saving: waiting.size > 0 || Object.keys(generalWaiting).length > 0 ? "saving" : "saved" }),
+    () => useData.setState({ saving: waiting.size > 0 || Object.keys(generalWaiting).length > 0 || notesWait() ? "saving" : "saved" }),
     () => useData.setState({ saving: "failed" }),
   );
   return writing;
@@ -131,7 +134,15 @@ export async function deletePersona({ id, portrait }: Persona): Promise<void> {
   await writing;
   await storage.delete(personaType, id);
   if (portrait) await deletePortrait(portrait);
+  await dropMemory(id);
   useData.setState(({ personas }) => ({ personas: personas.filter((p) => p.id !== id) }));
+}
+
+/** A vault with its notes; nobody keeps a way into it. */
+export async function deleteVault(id: string): Promise<void> {
+  for (const p of useData.getState().personas) if (p.vaults.some((g) => g.vault === id)) changePersona(p.id, { vaults: withAccess(p.vaults, id, null) });
+  await saveNow();
+  await dropVault(id);
 }
 
 // A picture is only kept once its persona is: a draft that is dropped leaves nothing behind. The one it replaces goes

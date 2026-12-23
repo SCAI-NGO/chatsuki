@@ -19,5 +19,8 @@ if (typeof window !== "undefined") {
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
     this.open = false;
   };
+  // CodeMirror, in a shadow root.
+  document.execCommand ??= () => false;
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
   Element.prototype.scrollIntoView ??= () => {};
 }

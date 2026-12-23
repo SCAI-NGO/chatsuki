@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useShownPersonas } from "../state/privacy";
 import { useData } from "../state/data";
+import { useNotes } from "../state/notes";
 import { isUntouched, useDraft } from "../state/draft";
 import { backupDue, remindLater, useVault } from "../state/vault";
 import { Button, buttonLook } from "../ui/controls";
@@ -57,7 +58,9 @@ function NewPanel({ panel: { left, width, clip } }: { panel: Panel }) {
 function BackupReminder() {
   const { t } = useTranslation();
   const vault = useVault();
-  const oldest = useData((d) => d.personas[0]?.createdAt);
+  const people = useData((d) => d.personas[0]?.createdAt);
+  const notes = useNotes((d) => (d.vaults.length > 0 ? Math.min(...d.vaults.map((v) => v.createdAt)) : undefined));
+  const oldest = people === undefined || notes === undefined ? (people ?? notes) : Math.min(people, notes);
   if (!backupDue(oldest, vault)) return null;
   return (
     <div className="mx-auto flex max-w-[1088px] flex-wrap items-center gap-2 px-4 pt-3 md:px-6">
