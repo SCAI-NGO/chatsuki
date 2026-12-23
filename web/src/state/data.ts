@@ -5,7 +5,9 @@ import { draftType, type Persona, personaType, type Portrait, portraitType } fro
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
 import { Changes } from "./changes";
+import { deleteChatsWith, keepUnsent, quietForCheck, startChats, stopAllAnswers } from "./chats";
 import { setDraft, useDraft } from "./draft";
+import { startModels } from "./models";
 import { dropMemory, dropVault, notesWait, startNotes, writeNotes } from "./notes";
 
 /** What holds for every persona (Settings › You); one record, always under the same id. */
@@ -61,7 +63,7 @@ export async function sayAdult(): Promise<void> {
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon)]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon), startModels(from, quietForCheck), startChats(from, () => useData.getState().general)]);
   await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => {
@@ -126,6 +128,7 @@ export async function deletePersona({ id, portrait }: Persona): Promise<void> {
   await storage.delete(personaType, id);
   if (portrait) await deletePortrait(portrait);
   await dropMemory(id);
+  await deleteChatsWith(id);
   useData.setState(({ personas }) => ({ personas: personas.filter((p) => p.id !== id) }));
 }
 
@@ -170,6 +173,8 @@ async function deletePortrait(id: string): Promise<void> {
 
 /** Keeps everything that is only in this page's memory, a persona still being made included: the app is about to lock. */
 export async function keepAll(): Promise<void> {
+  await stopAllAnswers();
+  await keepUnsent();
   await saveNow();
   const draft = useDraft.getState();
   if (!draft) return;

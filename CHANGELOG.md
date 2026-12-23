@@ -4,10 +4,13 @@ What changed for the people who use and run Chatsuki, per release.
 
 ## 0.1.0 (unreleased)
 
-The ground everything else will stand on: personas, notes, colours, languages and encryption. It can't chat yet.
+Chats with people you make up, on models you connect, encrypted in your browser.
 
 ### New
 
+- **Chats.** Answers appear word by word, with the model's thoughts folded above them. Answer again or change what you wrote: every version stays, and you can go back to it. Chats are encrypted, searchable and part of the backup.
+- **Your own models.** Connect Ollama, llama.cpp, vLLM or a service with an OpenAI-style address; an address is enough. One model for everybody, another for one persona or one chat. What you write goes from your browser straight there. The model server has to allow web pages, and Chatsuki says how.
+- **Chatsuki finds out what a model can do**: whether and how much it thinks, whether it uses tools and sees pictures. On your own hardware that happens by itself after the first answer; where tokens cost money it names their number and waits for you.
 - **Personas on one page.** Look, character, chats, memory and model are one page without sub-pages. A name is enough to begin, every change saves itself, and what depends on a choice opens right below it.
 - **Every persona option from Chatsundere**, with its texts: Chatsuki Tonality, adult personas, roleplay with narration and a first message, memory, date and time, temperature. New are an age, from 18, and the choice between one ongoing chat and a new one per topic.
 - **What the model is told.** All your choices as one text, just as it will be sent.
@@ -15,7 +18,7 @@ The ground everything else will stand on: personas, notes, colours, languages an
 - **Six people who are ready.** Akane and Ren for company, Mirei, Viktor, Ilse and Juno for expertise. One tap fills in a new persona, and you can change everything before you keep it.
 - **Vaults.** Keep notes, stories or a whole world in vaults: Markdown in folders, with an editor that knows headings, lists, tasks and tables. Ctrl+E (⌘E on a Mac) switches between writing and reading. The format is that of Kumbu² and Obsidian.
 - **Two tabs, one note.** If the same text is changed in two tabs at once, both versions are kept, one as a copy marked "conflict".
-- **Who may use a vault.** Give a persona a vault to read, or to read and write, on the persona's page or on the vault's. It takes effect once personas can chat.
+- **Who may use a vault.** Give a persona a vault to read, or to read and write, on the persona's page or on the vault's. A chat can open more of them. In the answer you see what was looked up and written, with a link to the note, and undo it with one tap.
 - **Search** finds notes by their title and text, and personas, also by a word in their instructions, settings and commands. It is a place of its own on a phone and opens over any page with Ctrl+P (⌘P on a Mac).
 - **A first page** that says what Chatsuki is and that it is for adults, with the way to a backup for those who already use it.
 - **29 colour schemes** for day and night, with Chatsuki's own as the default. Each persona has a colour that reads on all of them.

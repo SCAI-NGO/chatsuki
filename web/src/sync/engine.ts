@@ -2,7 +2,7 @@
 import { encodeJson, decodeJson } from "@chatsuki/crypto";
 import { type Kept, type Place, recordType, type RecordType, type SyncRule } from "../storage/records";
 import type { Vaulted } from "../storage/sealed";
-import { type Entry, entryId, entryType, placeOf, waits } from "./entry";
+import { type Entry, entryId, entryType, noted, placeOf, waits } from "./entry";
 import { changed, merge, type Row, sameRow } from "./merge";
 import type { Remote, RemoteRecord, RemoteWrite } from "./remote";
 
@@ -145,6 +145,7 @@ export class SyncEngine {
     }
     // Asked before the step that writes: it has to look through other records.
     const needed = theirs ? false : await this.isNeeded(place);
+    const without = theirs && rule.partOf ? await this.isDeleted(rule.partOf(type.read(theirs) as Row)) : false;
     const { rev } = record;
     await this.storage.edit(places(place), ([mine, raw]) => {
       const entry = raw && entryType.read(raw);
@@ -168,10 +169,13 @@ export class SyncEngine {
       }
       if (!theirs) {
         if (!mine) return write(undefined, {});
-        const stays = needed || !entry || waits(entry);
+        const stays = needed || !entry || (waits(entry) && !rule.deletionWins);
         return stays ? write(undefined, { was: allOf(mine) }) : write(null, {});
       }
+      // What it belongs to is deleted, and whoever wrote it didn't know yet.
+      if (without) return write(mine && null, { going: theirs });
       if (entry?.going) {
+        if (rule.deletionWins) return write(undefined, { going: entry.going });
         // Deleted here. If it is still what was deleted, it goes; if somebody has written in it since, it stays.
         return sameRow(entry.going, theirs) ? write(undefined, { going: entry.going }) : write(theirs, {});
       }
@@ -179,6 +183,7 @@ export class SyncEngine {
       const { row, copies } = merge(rule, entry ? entry.was : null, mine, theirs);
       return write(sameRow(row, mine) ? undefined : row, { was: changed(theirs, row) }, copies);
     });
+    if (!theirs && !(await this.has(place))) await this.dropParts(place);
     // Perhaps the record itself stayed as it is, but the server has to hear of it.
     if (!this.suspicious.has(entryId(place))) this.touched.set(entryId(place), place);
     return place;
@@ -210,6 +215,31 @@ export class SyncEngine {
     return false;
   }
 
+  private async has({ collection, id }: Place): Promise<boolean> {
+    return (await this.storage.get({ collection, fresh: (i) => ({ id: i }), read: (row) => row as Kept }, id)) !== undefined;
+  }
+  /** Whether it was there once, for this device or the server, and isn't any more. */
+  private async isDeleted(place: Place): Promise<boolean> {
+    return !(await this.has(place)) && (await this.storage.get(entryType, entryId(place))) !== undefined;
+  }
+
+  /** Deletes what is part of a record that is gone. */
+  private async dropParts(whole: Place): Promise<void> {
+    for (const type of this.types) {
+      const partOf = type.sync?.partOf;
+      if (!partOf) continue;
+      for (const row of await this.storage.rows(type.collection)) {
+        const of = partOf(type.read(row));
+        if (of.collection === whole.collection && of.id === whole.id) await this.drop({ collection: type.collection, id: row.id });
+      }
+    }
+  }
+  private drop(place: Place): Promise<void> {
+    return this.storage.edit(places(place), ([mine, raw]) =>
+      mine ? [{ ...place, row: null }, ...(raw ? [{ ...places(place)[1], row: { ...noted(entryType.read(raw), mine, undefined) } }] : [])] : [],
+    );
+  }
+
   private rowOf({ id }: Place, value: unknown): Row | undefined {
     const row = typeof value === "object" && value !== null ? (decodeJson(value) as Row) : undefined;
     return row?.id === id ? row : undefined;
@@ -223,9 +253,22 @@ export class SyncEngine {
       if (waits(entry)) this.touched.set(entry.id, placeOf(entry));
     }
     for (const type of this.types) {
-      for (const { id } of await this.storage.rows(type.collection)) {
-        const place = { collection: type.collection, id };
-        if (this.ruleOf(place) && !known.has(entryId(place))) this.touched.set(entryId(place), place);
+      const partOf = type.sync?.partOf;
+      const wholes = new Map<string, boolean>();
+      for (const row of await this.storage.rows(type.collection)) {
+        const place = { collection: type.collection, id: row.id };
+        if (!this.ruleOf(place)) continue;
+        if (partOf) {
+          // Left behind when the page was closed in the middle of it, or written after it was gone.
+          const whole = partOf(type.read(row));
+          const key = entryId(whole);
+          if (!wholes.has(key)) wholes.set(key, await this.isDeleted(whole));
+          if (wholes.get(key)) {
+            await this.drop(place);
+            continue;
+          }
+        }
+        if (!known.has(entryId(place))) this.touched.set(entryId(place), place);
       }
     }
     this.scanned = true;

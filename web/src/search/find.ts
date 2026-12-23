@@ -24,6 +24,9 @@ function fold(text: string): { folded: string; at: number[] } {
   return { folded, at };
 }
 
+/** The same without the places: many times faster. */
+export const foldFast = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 const wordsOf = (typed: string) => fold(typed).folded.split(/\s+/).filter(Boolean);
 
 /** Whether every word typed is in the text. */

@@ -5,7 +5,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 ## 1. Principles
 
 - **Whoever runs a server for Chatsuki learns nothing from it.** Encryption happens in the browser, before anything is stored, and later before anything is sent.
-- **No other address.** Fonts, code and, later, the embedding model come from the server the app came from. An end-to-end test fails on any other request.
+- **No other address but the model servers you connect.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)). An end-to-end test fails on any other request.
 - **A promise is made when it is kept.** What is missing stands in §5 and in the app itself (Settings, Privacy).
 
 ## 2. Threats
@@ -13,13 +13,15 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Who | Can they read a person's data? |
 |---|---|
 | Whoever runs the web server, or takes it over **and only looks** | No. The server hands out files and receives nothing. |
+| Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, the chat, and the notes a persona opens in vaults you gave it. A model can't answer what it can't read. On your own hardware that is you. |
+| Somebody on the way to a model server | Over https, no. Over plain http, which servers at home use, whoever is in the same network can. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. See §5, client integrity. |
 | Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase. |
 | Somebody at the device, with an app lock set | While it is locked, no. While it is open, yes. |
 | Somebody at the device, or with a copy of its disk, without an app lock | **Yes.** The device's key lies in the same browser and opens the vault without a question. |
 | Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
-| A script brought in through a text (cross-site scripting) | React writes text as text. Notes are read as Markdown without HTML: a tag in a note is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the address of the passphrase's worker. |
+| A script brought in through a text (cross-site scripting) | React writes text as text. Notes and answers are read as Markdown without HTML: a tag in one is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the address of the passphrase's worker. A script that got in all the same could send data away, since the policy can't know the model servers' addresses. |
 
 ## 3. Encryption
 
@@ -39,18 +41,21 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 - **Padding** hides the exact length.
 - The sealed format is frozen by a fixture (`packages/crypto/test/record-v1.json`), a backup's by another (`backup-v1.json`): a change that can't open today's records or files fails the tests.
 
+The keys of model servers are fields of such records: sealed on the disk, and part of a backup.
+
 Portraits are drawn anew in the browser before they are kept, which drops the camera's data and the place.
 
 ## 4. What stays readable
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `settings`, for a moment `drafts`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `chats`, `messages`, `settings`, for a moment `drafts` and `unsent`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
-| The browser's history and session files | The app's addresses, with the random ids of personas, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
+| The browser's history and session files | The app's addresses, with the random ids of personas, chats, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
+| A model server you connected | What is sent to it, your network address, and the address Chatsuki runs at. What it keeps is up to it |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
-An app address holds the random id of a persona, a vault or a note. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
+An app address holds the random id of a persona, a chat, a vault or a note. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
 
 ## 5. On the way to C2Zero
 
@@ -58,7 +63,7 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 
 | Requirement | State |
 |---|---|
-| Encryption at the client, no plaintext at the operator | Done: there is nothing at the operator |
+| Encryption at the client, no plaintext at the operator | Done: there is nothing at the operator. Chats go past it, to the model server |
 | Encryption at rest, keys wrapped, keys per purpose | Done |
 | Free software under a strong copyleft licence | Done: AGPL-3.0-or-later |
 | No logging, no telemetry | Done |

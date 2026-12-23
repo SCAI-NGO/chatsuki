@@ -31,8 +31,6 @@ Kumbu²'s: CodeMirror, the same bar of formats, lists that go on by themselves, 
 
 | What | Waits for |
 |---|---|
-| A vault added to one chat, to read or to write | Chats. A chat will hold the same list as a persona (`Grant[]`), in addition to it |
-| Personas reading and writing notes | Models and their tools |
 | A persona's memory as notes with this editor | The new memory system; its paragraphs with times are being designed |
 | Links between notes, backlinks, map | A later step; Eidolon has the links |
 | Pictures and files in notes, import and export of a folder | A later step |

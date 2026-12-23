@@ -26,6 +26,12 @@ export interface SyncRule<T extends Kept> {
   copy?(row: T, id: string): T;
   /** What this record can't do without: it isn't deleted as long as the record is there. */
   needs?(row: T): Place[];
+  /** What this record is a part of: it goes with it, also if it was written elsewhere at the same time. */
+  partOf?(row: T): Place;
+  /** Deleted stays deleted, also if somebody changed it elsewhere. Without it, what was changed comes back. */
+  deletionWins?: boolean;
+  /** Has the last word on fields (`both`) that two devices changed, where the last change isn't the right one. */
+  settle?(both: ReadonlySet<string>, mine: T, theirs: T): Partial<T>;
 }
 
 /** A kind of record: its collection and its fields, declared once. */

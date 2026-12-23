@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+
+/** An Ollama with one model, at a real address of its own: only so do a browser's rules about other addresses apply. */
+export async function modelServer({ lets = true }: { /** Whether it lets web pages in. */ lets?: boolean } = {}) {
+  const asked: { messages: { role: string; content: string }[]; tools?: { function: { name: string } }[] }[] = [];
+  let pause = 0;
+  const server = createServer(async (request, response) => {
+    if (lets) for (const h of ["origin", "headers", "methods"]) response.setHeader(`Access-Control-Allow-${h[0]!.toUpperCase()}${h.slice(1)}`, "*");
+    if (request.method === "OPTIONS") return void response.writeHead(204).end();
+    let text = "";
+    for await (const piece of request) text += piece;
+    const body = text ? JSON.parse(text) : {};
+    const answers: Record<string, unknown> = {
+      "/v1/models": { data: [{ id: "tiny-moon" }] },
+      "/api/version": { version: "1" },
+      "/api/ps": { models: [] },
+      "/api/tags": { models: [{ name: "tiny-moon" }] },
+      "/api/show": { capabilities: ["completion", "tools"], thinking: { values: [false, true], default: true }, model_info: { "a.context_length": 32768 }, serving_context_length: 32768 },
+      ...(body._debug_render_only && { "/api/chat": { _debug_info: { rendered_template: String(body.think) } } }),
+    };
+    const answer = answers[request.url!];
+    if (answer) return void response.setHeader("content-type", "application/json").end(JSON.stringify(answer));
+    const last = body.messages.at(-1);
+    const call = (name: string, input: Record<string, string>) => void response.end(JSON.stringify({ message: { tool_calls: [{ function: { name, arguments: input } }] }, done: true, done_reason: "stop" }));
+    // What the check asks.
+    if (body.tools?.[0].function.name === "get_weather") {
+      if (last.role === "user") return call("get_weather", { city: /in (\w+) right/.exec(last.content)![1]! });
+      return void response.end(JSON.stringify({ message: { content: "It is 42." }, done: true, done_reason: "stop" }));
+    }
+    asked.push(body);
+    if (body.tools && last.role === "user") return call("search_notes", { words: "pier" });
+    if (body.tools?.some((t: { function: { name: string } }) => t.function.name === "append_to_note") && last.role === "tool" && last.content.includes("Harbour.md:")) return call("append_to_note", { vault: "Fogmoor", path: "Harbour.md", text: "Rebuilt in autumn." });
+    const said = last.content as string;
+    const words = said.startsWith("Generate a short") ? ["Lamps", " by the sea"] : ["The **barnacle**", " keeper", " says: ", said.split("\n").at(-1)!];
+    if (body.think !== false) response.write(`${JSON.stringify({ message: { thinking: "Foghorns" } })}\n`);
+    for (const word of words) {
+      response.write(`${JSON.stringify({ message: { content: word } })}\n`);
+      if (pause) await new Promise((r) => setTimeout(r, pause));
+    }
+    response.end(JSON.stringify({ message: { content: "" }, done: true, done_reason: "stop", prompt_eval_count: 900, eval_count: 100 }));
+  });
+  await new Promise<void>((done) => server.listen(0, "localhost", done));
+  return {
+    address: `localhost:${(server.address() as AddressInfo).port}`,
+    asked,
+    /** Waits so long after each word. */
+    slow: (ms: number) => void (pause = ms),
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+export type ModelServer = Awaited<ReturnType<typeof modelServer>>;

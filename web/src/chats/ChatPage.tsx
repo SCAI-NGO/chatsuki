@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { contextOf } from "@chatsuki/models";
+import { ArrowUp, ChevronDown, Square } from "lucide-react";
+import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ConnectForm } from "../models/ConnectForm";
+import { CheckState, EffortChoice, ModelList } from "../models/ModelList";
+import { knownId, shortModel } from "../models/records";
+import { Trouble } from "../models/Trouble";
+import { Face, Picture } from "../personas/Face";
+import { useSpot } from "../personas/looks";
+import type { Persona } from "../personas/persona";
+import { beginChat, canUseTools, choiceOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, unsentKey, useChats } from "../state/chats";
+import { changePersona } from "../state/data";
+import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
+import { useShownPersonas, useShownVaults } from "../state/privacy";
+import { Confirmed } from "../ui/Confirmed";
+import { Button, fieldLook, IconButton, Labelled, Segmented, TextArea } from "../ui/controls";
+import { useTitle } from "../ui/hooks";
+import { Moon } from "../ui/Moon";
+import { BackLink } from "../ui/Page";
+import { type Chat, type Message, opens, pathTo, versions } from "./chat";
+import { titleOfChat } from "./ChatsPage";
+import { withAccess } from "../notes/note";
+import { AccessList } from "../notes/AccessList";
+import { openVaults } from "../notes/tools";
+import { ComingAnswer, Mine, Theirs } from "./MessageView";
+import { longDay, sameDay } from "./time";
+
+/** Drawn at once when a chat opens; a chat of years would take seconds. */
+const shownAtFirst = 60;
+
+const useChoice = (chat: Chat, persona: Persona) => {
+  const usual = useModels((m) => m.usual);
+  const connections = useModels((m) => m.connections);
+  const choice = choiceOf(chat, persona, usual, connections);
+  const profile = useModels((m) => (choice.model ? (m.known.get(knownId(choice.model))?.profile ?? null) : null));
+  return { ...choice, profile, connected: connections.length > 0 };
+};
+
+/** Which model answers, how long it thinks, and how full the chat is. */
+function ModelPanel({ chat, persona, full }: { chat: Chat; persona: Persona; full: number | null }) {
+  const { t } = useTranslation();
+  const { model, effort, profile } = useChoice(chat, persona);
+  const [scope, setScope] = useState<"chat" | "always">("chat");
+  const apply = (change: Partial<Pick<Chat, "model" | "effort">>, to = scope) => {
+    if (to === "chat") {
+      void chooseForChat(chat.id, change);
+      return;
+    }
+    changePersona(persona.id, change);
+    void chooseForChat(chat.id, Object.fromEntries(Object.keys(change).map((k) => [k, null])));
+  };
+  return (
+    <>
+      {full !== null && (
+        <p className="flex items-center gap-3 text-sm text-ink2">
+          <Moon full={full} size={24} />
+          <span>
+            <b className="block text-ink">{t("talk.context", { percent: Math.round(full * 100) })}</b>
+            {t("talk.contextText")}
+          </span>
+        </p>
+      )}
+      <Segmented
+        label={t("talk.scope")}
+        value={scope}
+        choices={[
+          { value: "chat", label: t("talk.scopeChat") },
+          { value: "always", label: t("talk.scopeAlways", { name: persona.name || t("gallery.unnamed") }) },
+        ]}
+        change={(to) => {
+          setScope(to);
+          if (to === "always") apply({ model, effort }, to);
+        }}
+      />
+      <ModelList chosen={model} choose={(m) => apply({ model: m })} />
+      {model && <EffortChoice profile={profile} value={effort} change={(e) => apply({ effort: e })} />}
+      {model && <CheckState model={model} />}
+      <Link to="/settings/models" className="inline-flex min-h-11 items-center justify-self-start text-sm text-ink2 underline underline-offset-4 hover:text-ink">
+        {t("talk.toModels")}
+      </Link>
+    </>
+  );
+}
+
+/** Which vaults are open here: those of the persona, and more for this chat alone. */
+function VaultsHere({ chat, persona }: { chat: Chat; persona: Persona }) {
+  const { t } = useTranslation();
+  const vaults = useShownVaults();
+  if (vaults.length === 0) return null;
+  const name = persona.name || t("gallery.unnamed");
+  const always = (id: string) => persona.vaults.find((g) => g.vault === id)?.access;
+  const whole = vaults.filter((v) => always(v.id) === "write");
+  const others = vaults.filter((v) => always(v.id) !== "write");
+  return (
+    <section className="grid gap-3">
+      <div className="text-ink2">
+        <h2 className="text-sm font-semibold text-ink3">{t("talk.vaults")}</h2>
+        {others.length > 0 && <p>{t("talk.vaultsText")}</p>}
+        {whole.length > 0 && <p>{t("talk.vaultsAlways", { name, vaults: whole.map((v) => v.name).join(", ") })}</p>}
+      </div>
+      <AccessList
+        rows={others.map((v) => ({ id: v.id, name: v.name, about: v.about, least: always(v.id), access: chat.vaults.find((g) => g.vault === v.id)?.access ?? always(v.id) }))}
+        change={(id, access) => void chooseForChat(chat.id, { vaults: withAccess(chat.vaults, id, access === always(id) ? null : access) })}
+      />
+    </section>
+  );
+}
+
+/** Says why open vaults stay closed to the model. */
+function VaultsShut({ chat, persona }: { chat: Chat; persona: Persona }) {
+  const { t } = useTranslation();
+  const vaults = useShownVaults();
+  const { model, effort, profile } = useChoice(chat, persona);
+  const connection = model?.connection;
+  useEffect(() => void (connection && loadOffers(connection)), [connection]);
+  const check = useModels((m) => m.checks.get(model ? knownId(model) : ""));
+  const offered = useModels((m) => m.offered.get(connection ?? ""));
+  if (!model || openVaults(vaults, persona.vaults, chat.vaults).length === 0 || (profile && canUseTools(profile, effort))) return null;
+  // On one's own hardware it is looked at with the next message, if it isn't just now; unless that failed.
+  if (!profile && (!offered || offered === "asking" || (isFree(model) && !(check && "trouble" in check)))) return null;
+  const name = persona.name || t("gallery.unnamed");
+  return <p className="mx-auto w-full max-w-[720px] flex-none px-4 pt-2 text-sm text-ink2 md:px-6">{t(profile ? "talk.vaultsNoTools" : "talk.vaultsUnchecked", { name })}</p>;
+}
+
+/** The chat's name, its vaults, and its end. */
+function DetailsPanel({ chat, persona }: { chat: Chat; persona: Persona }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [title, setTitle] = useState(titleOfChat(chat, persona, ""));
+  const keep = () => {
+    if (title.trim() && title.trim() !== titleOfChat(chat, persona, "")) void renameChat(chat.id, title);
+  };
+  return (
+    <>
+      <Link to={`/personas/${persona.id}`} className="inline-flex min-h-11 items-center justify-self-start text-ink2 underline underline-offset-4 hover:text-ink">
+        {t("talk.toPersona", { name: persona.name || t("gallery.unnamed") })}
+      </Link>
+      <VaultsHere chat={chat} persona={persona} />
+      {chat.tip !== null && (
+        <>
+          <Labelled label={t("talk.title")}>
+            {(ids) => <input {...ids} type="text" autoComplete="off" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={keep} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && keep()} className={`${fieldLook} h-11`} />}
+          </Labelled>
+          <Confirmed action={t("talk.remove")} question={t("talk.removeQuestion")} why={t("remove.questionText")} run={() => void deleteChat(chat.id).then(() => navigate("/chats", { replace: true }))} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Composer({ chat, persona, busy, ready, sent }: { chat: Chat; persona: Persona; busy: boolean; ready: boolean; sent: () => void }) {
+  const { t } = useTranslation();
+  const key = unsentKey(chat);
+  const text = useChats((d) => d.unsent.get(key) ?? "");
+  const submit = () => {
+    if (busy || !ready || !text.trim()) return;
+    setUnsent(key, "");
+    sent();
+    void send(chat.id, persona, text);
+  };
+  const press = (e: KeyboardEvent) => {
+    // On a phone's keyboard Enter is a new line; there is a button beside it.
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia("(pointer: coarse)").matches) return;
+    e.preventDefault();
+    submit();
+  };
+  const label = t("talk.message", { name: persona.name || t("gallery.unnamed") });
+  return (
+    <div className="mx-auto flex w-full max-w-[768px] flex-none items-end gap-2 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+      <TextArea aria-label={label} placeholder={label} rows={1} value={text} disabled={!ready} onChange={(e) => setUnsent(key, e.target.value)} onKeyDown={press} className="max-h-[40dvh] rounded-[22px]! overflow-y-auto!" />
+      {busy ? (
+        <IconButton label={t("talk.stop")} className="rounded-full! bg-ink text-bg!" onClick={() => stopAnswer(chat.id)}>
+          <Square size={16} fill="currentColor" />
+        </IconButton>
+      ) : (
+        <IconButton label={t("talk.send")} disabled={!ready || !text.trim()} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={submit}>
+          <ArrowUp size={20} />
+        </IconButton>
+      )}
+    </div>
+  );
+}
+
+/** What stands in the place of messages while there is no model to talk to. */
+function NoModel({ connected }: { connected: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <section className="mx-auto grid w-full max-w-md gap-4 pt-4">
+      <div>
+        <h2 className="font-display text-xl font-bold">{connected ? t("models.choose") : t("models.first")}</h2>
+        <p className="text-ink2">{connected ? t("models.usualText") : t("models.text")}</p>
+      </div>
+      {connected ? <ModelList chosen={null} choose={(m) => void chooseUsual(m)} /> : <ConnectForm />}
+    </section>
+  );
+}
+
+function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
+  const { t } = useTranslation();
+  const { state } = useLocation();
+  const wanted = (state as { message?: string } | null)?.message;
+  useTitle(t("nav.chats"));
+  const messages = useChats((d) => d.messages);
+  const coming = useChats((d) => d.coming.get(chat.id));
+  const failed = useChats((d) => d.failed.get(chat.id));
+  const { model, profile, connected } = useChoice(chat, persona);
+  const [panel, setPanel] = useState<"model" | "details">();
+  const [loaded, setLoaded] = useState(chat.tip === null);
+  const [all, setAll] = useState(false);
+  const { path, places } = useMemo(() => ({ path: pathTo(messages, coming ? coming.before : chat.tip), places: versions(messages, chat.id) }), [messages, chat.tip, chat.id, coming?.before, coming === undefined]);
+  const busy = coming !== undefined;
+  const last = path.at(-1);
+  const shown = all ? path : path.slice(-shownAtFirst);
+
+  useEffect(() => {
+    let here = true;
+    void openChat(chat.id).then(() => here && setLoaded(true));
+    // The other versions of a message, in the background.
+    void loadAllMessages().catch(() => {});
+    return () => {
+      here = false;
+    };
+  }, [chat.id, chat.tip]);
+  const hasModel = model !== null;
+  useEffect(() => {
+    if (hasModel) openByPersona(chat.id, persona);
+    // Once, when the chat opens or gets its model; not whenever the persona changes.
+  }, [chat.id, hasModel]);
+
+  // Stays at the end while an answer grows, unless somebody has scrolled up to read.
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const [away, setAway] = useState(false);
+  const toEnd = () => {
+    atEnd.current = true;
+    setAway(false);
+    scroller.current!.scrollTop = scroller.current!.scrollHeight;
+  };
+  useLayoutEffect(() => {
+    const follow = () => {
+      if (atEnd.current) scroller.current!.scrollTop = scroller.current!.scrollHeight;
+    };
+    follow();
+    const grows = new ResizeObserver(follow);
+    grows.observe(content.current!);
+    grows.observe(scroller.current!);
+    return () => grows.disconnect();
+  }, []);
+  const scrolled = () => {
+    const s = scroller.current!;
+    atEnd.current = s.scrollHeight - s.scrollTop - s.clientHeight < 40;
+    setAway(!atEnd.current);
+  };
+  // Somebody came here from the search.
+  useEffect(() => {
+    if (!wanted || !loaded || !messages.has(wanted)) return;
+    if (!path.some((m) => m.id === wanted)) {
+      void showVersion(chat.id, wanted);
+      return;
+    }
+    atEnd.current = false;
+    setAll(true);
+    requestAnimationFrame(() => document.getElementById(`m-${wanted}`)?.scrollIntoView({ block: "center" }));
+  }, [wanted, loaded, messages.has(wanted ?? "")]);
+
+  // The same function each time, or every message would be drawn anew with every piece of an answer.
+  const personaNow = useRef(persona);
+  personaNow.current = persona;
+  const change = useCallback((id: string, text: string) => void rewrite(id, personaNow.current, text), []);
+  const again = useCallback(() => void tryAgain(chat.id, personaNow.current), [chat.id]);
+
+  const used = [...path].reverse().find((m) => m.usage)?.usage;
+  const room = profile && contextOf(profile);
+  const full = used && room ? Math.min(1, (used.input + used.output) / room) : null;
+  const title = chat.tip === null ? t("talk.new") : titleOfChat(chat, persona, t("gallery.unnamed"));
+  const below = title === persona.name ? persona.tagline : persona.name;
+  const turn = (which: typeof panel) => setPanel(panel === which ? undefined : which);
+  const message = (m: Message, n: number) => {
+    const before = shown[n - 1];
+    const common = { message: m, versions: places.get(m.id), busy, rewrite: change };
+    return (
+      <div key={m.id} className="contents">
+        {(!before || !sameDay(before.createdAt, m.createdAt)) && <p className="self-center text-[0.8125rem] text-ink3">{longDay(m.createdAt)}</p>}
+        {m.by === "user" ? <Mine {...common} /> : <Theirs {...common} persona={persona} again={m === last && hasModel ? again : undefined} />}
+      </div>
+    );
+  };
+
+  return (
+    <div style={useSpot(persona)} className="flex min-h-0 flex-1 flex-col">
+      <header className="flex min-h-15 flex-none items-center gap-1 border-b border-line py-1.5 pr-3.5 pl-1 md:pl-3">
+        <BackLink to="/chats" />
+        <button type="button" aria-expanded={panel === "details"} onClick={() => turn("details")} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1 text-left hover:bg-soft">
+          <Face persona={persona} size={36} />
+          <span className="min-w-0 leading-tight">
+            <h1 className="truncate font-display font-bold">{title}</h1>
+            {below && <small className="block truncate text-[0.8125rem] text-ink3">{below}</small>}
+          </span>
+          <ChevronDown size={16} className={`flex-none text-ink3 ${panel === "details" ? "rotate-180" : ""}`} />
+        </button>
+        {model && (
+          <button
+            type="button"
+            aria-expanded={panel === "model"}
+            aria-label={`${t("models.model")}: ${shortModel(model.model)}${full === null ? "" : `, ${t("talk.context", { percent: Math.round(full * 100) })}`}`}
+            onClick={() => turn("model")}
+            className="flex h-10 max-w-[44%] flex-none items-center gap-2 rounded-full pr-3.5 pl-2.5 text-sm font-medium ring-[1.5px] ring-inset ring-line hover:ring-ink3"
+          >
+            <Moon full={full ?? 0} />
+            <span className="truncate">{shortModel(model.model)}</span>
+          </button>
+        )}
+      </header>
+      {panel && (
+        <div className="max-h-[65%] flex-none overflow-y-auto overscroll-contain border-b border-line bg-side">
+          <div className="mx-auto grid max-w-[720px] gap-5 px-4 py-4 md:px-6">{panel === "model" ? <ModelPanel chat={chat} persona={persona} full={full} /> : <DetailsPanel chat={chat} persona={persona} />}</div>
+        </div>
+      )}
+      <div ref={scroller} data-scroller onScroll={scrolled} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div ref={content} className="mx-auto flex max-w-[720px] flex-col gap-4 px-4 py-5 md:px-6">
+          {!hasModel ? (
+            <NoModel connected={connected} />
+          ) : (
+            loaded &&
+            path.length === 0 &&
+            !busy &&
+            !failed &&
+            !opens(persona) && (
+              <div className="grid justify-items-center gap-3 pt-6 text-center">
+                <div className="size-40 overflow-hidden rounded-full">
+                  <Picture persona={persona} alt="" />
+                </div>
+                <p className="font-display text-xl font-bold">{persona.name}</p>
+                {persona.tagline && <p className="text-ink2">{persona.tagline}</p>}
+              </div>
+            )
+          )}
+          {shown.length < path.length && (
+            <Button className="self-center" onClick={() => setAll(true)}>
+              {t("talk.earlier")}
+            </Button>
+          )}
+          {shown.map(message)}
+          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} />}
+          {!busy && hasModel && (failed || last?.by === "user") && (
+            <div className="grid justify-items-start gap-3 rounded-2xl bg-side px-4 py-3.5">
+              {failed ? <Trouble failure={failed} /> : <p className="text-ink2">{t("talk.unanswered")}</p>}
+              <Button onClick={again}>{t("start.again")}</Button>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="relative">
+        {away && (
+          <IconButton label={t("talk.toEnd")} onClick={toEnd} className="absolute! -top-12 left-1/2 -translate-x-1/2 rounded-full! bg-raise shadow-lg ring-1 ring-line">
+            <ChevronDown size={20} />
+          </IconButton>
+        )}
+        <VaultsShut chat={chat} persona={persona} />
+        <Composer chat={chat} persona={persona} busy={busy} ready={hasModel} sent={toEnd} />
+      </div>
+    </div>
+  );
+}
+
+/** A chat, by its own address or, before its first message, by its persona's. */
+export function ChatPage() {
+  const { id, persona: withPersona } = useParams();
+  const navigate = useNavigate();
+  const personas = useShownPersonas();
+  const begun = useChats((d) => (withPersona ? d.begun.get(withPersona) : undefined));
+  const [seen, setSeen] = useState<string>();
+  const kept = useChats((d) => d.chats.find((c) => c.id === (id ?? seen)));
+  const chat = begun ?? kept;
+  const persona = personas.find((p) => p.id === (chat?.persona ?? withPersona));
+  useEffect(() => {
+    if (!withPersona || !persona) return;
+    if (begun) setSeen(begun.id);
+    // It has its first message now, and with it an address of its own.
+    else if (kept) navigate(`/chats/${kept.id}`, { replace: true });
+    else beginChat(withPersona);
+  }, [withPersona, persona?.id, begun?.id, kept?.id]);
+  if (!persona || (id && !chat)) return <Navigate to="/chats" replace />;
+  return chat ? <ChatView key={chat.id} chat={chat} persona={persona} /> : null;
+}

@@ -11,7 +11,9 @@ import { recoveryId, recoveryType } from "../sync/recovery";
 import { RemoteError } from "../sync/remote";
 import { startSync, type SyncState } from "../sync/runner";
 import { syncedTypes } from "../sync/types";
+import { useChats } from "./chats";
 import { keepAll, useData } from "./data";
+import { useModels } from "./models";
 import { useNotes } from "./notes";
 import { opensWith, recoversWith, reopenOthers, setLock } from "./vault";
 
@@ -100,7 +102,7 @@ const randomSecret = () => btoa(String.fromCharCode(...crypto.getRandomValues(ne
 const hereIsSomething = () => {
   const { personas, general } = useData.getState();
   const { vaults, notes } = useNotes.getState();
-  return personas.length + vaults.length + notes.length > 0 || Boolean(general.instructions || general.aboutMe);
+  return personas.length + vaults.length + notes.length + useChats.getState().chats.length + useModels.getState().connections.length > 0 || Boolean(general.instructions || general.aboutMe);
 };
 
 /**
