@@ -2,7 +2,7 @@
 
 A self-hosted client for AI companions and experts. Your personas, chats and notes belong to you, encrypted in your browser.
 
-**Status: 0.1.0, in development.** You can make personas, chat with them on models you connect, and keep notes. Personas can't use the notes yet; that is the next step.
+**Status: 0.1.0, in development.** You can make personas, chat with them on models you connect, and keep notes they can read and write.
 
 ## What it does today
 

@@ -50,6 +50,7 @@ export async function startModels(from: Storage, whenQuiet: () => Promise<void>)
   for (const c of running.values()) c.abort();
   running.clear();
   fresh.clear();
+  asking.clear();
   useModels.setState({ offered: new Map(), checks: new Map() });
   await Promise.all([loadConnections(), loadKnown(), loadUsual()]);
   storage.watch(connectionType.collection, () => void loadConnections());
@@ -102,14 +103,20 @@ export async function disconnect(id: string): Promise<void> {
   }));
 }
 
-/** Asks a connection for its models; again only if `anew`. */
+const asking = new Map<string, Promise<void>>();
+/** Asks a connection for its models; again only if `anew`. Settled when the answer is there, whoever asked. */
 export async function loadOffers(id: string, anew = false): Promise<void> {
   const connection = useModels.getState().connections.find((c) => c.id === id);
   const before = useModels.getState().offered.get(id);
-  if (!connection || before === "asking" || (Array.isArray(before) && !anew)) return;
+  if (asking.has(id)) return asking.get(id);
+  if (!connection || (Array.isArray(before) && !anew)) return;
   const say = (now: Offer[] | Failure | "asking") => useModels.setState((m) => ({ offered: withValue(m.offered, id, now) }));
   if (!before) say("asking");
-  await offers(connection).then(say, (e: unknown) => say(failureOf(e)));
+  const asked = offers(connection)
+    .then(say, (e: unknown) => say(failureOf(e)))
+    .finally(() => asking.delete(id));
+  asking.set(id, asked);
+  await asked;
 }
 
 export async function chooseUsual(model: ModelRef | null): Promise<void> {
@@ -155,6 +162,17 @@ export function check(ref: ModelRef): Promise<void> {
     }
   });
   return last;
+}
+
+/** Finds out about a model before it is needed, if nobody has yet and asking it costs nothing. */
+export async function learn(ref: ModelRef): Promise<void> {
+  const id = knownId(ref);
+  // One that failed isn't tried again with every message.
+  if (profileOf(ref) || (useModels.getState().checks.has(id) && !running.has(id))) return;
+  await loadOffers(ref.connection);
+  if (!isFree(ref)) return;
+  fresh.add(id);
+  await check(ref);
 }
 
 const fresh = new Set<string>();

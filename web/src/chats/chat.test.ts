@@ -43,6 +43,20 @@ describe("what the model gets", () => {
     expect(turns[1]!.text).toContain("Be warm.");
     expect(turns[3]!.text).toBe("One\n\nTwo");
   });
+  it("shows what was looked up only to a model that gets tools", () => {
+    const step = { id: "abcdefghi", tool: "read_note", input: { path: "A.md" }, result: "Found", ok: true, note: null, at: 3 };
+    const path = [say("a", null, "user", "Hi"), { ...say("b", "a", "persona", "Yes\n\nThere."), steps: [step] }, { ...say("c", "b", "persona", ""), steps: [{ ...step, at: 0 }] }];
+    expect(turnsFor(persona, "Rules", path.slice(0, 2), null)).toHaveLength(3);
+    const turns = turnsFor(persona, "Rules", path, null, [{ name: "read_note", description: "", input: {} }]);
+    expect(turns.slice(2)).toEqual([
+      { role: "assistant", text: "Yes", calls: [{ id: "abcdefghi", name: "read_note", input: { path: "A.md" } }] },
+      { role: "tool", text: "Found", call: { id: "abcdefghi", name: "read_note" } },
+      { role: "assistant", text: "There." },
+      { role: "assistant", text: "", calls: [{ id: "abcdefghi", name: "read_note", input: { path: "A.md" } }] },
+      { role: "tool", text: "Found", call: { id: "abcdefghi", name: "read_note" } },
+      { role: "assistant", text: "…" },
+    ]);
+  });
   it("leaves out the oldest where it gets too long, many at once, and never the last one", () => {
     const long = "word ".repeat(200);
     const path: Message[] = [];

@@ -13,7 +13,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Who | Can they read a person's data? |
 |---|---|
 | Whoever runs the web server, or takes it over **and only looks** | No. The server hands out files and receives nothing. |
-| Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, and the chat. A model can't answer what it can't read. On your own hardware that is you. |
+| Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, the chat, and the notes a persona opens in vaults you gave it. A model can't answer what it can't read. On your own hardware that is you. |
 | Somebody on the way to a model server | Over https, no. Over plain http, which servers at home use, whoever is in the same network can. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. See §5, client integrity. |
 | Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase. |

@@ -82,9 +82,9 @@ export async function dropMemory(persona: string): Promise<void> {
   if (memory) await dropVault(memory.id);
 }
 
-export async function addNote(vault: string, path: string): Promise<Note> {
+export async function addNote(vault: string, path: string, text = ""): Promise<Note> {
   const now = Date.now();
-  const note = { ...noteType.fresh(crypto.randomUUID()), vault, path, createdAt: now, writtenAt: now };
+  const note = { ...noteType.fresh(crypto.randomUUID()), vault, path, text, createdAt: now, writtenAt: now };
   await storage.put(noteType, note);
   writes++;
   useNotes.setState(({ notes }) => ({ notes: [...notes.filter((n) => n.id !== note.id), note] }));

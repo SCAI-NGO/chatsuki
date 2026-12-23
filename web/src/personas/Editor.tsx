@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { AccessList } from "../notes/AccessList";
+import { aboutVaults, openVaults } from "../notes/tools";
 import { withAccess } from "../notes/note";
 import { composeInstructions } from "../prompt/compose";
 import { EffortChoice, ModelList } from "../models/ModelList";
@@ -210,6 +211,7 @@ function ModelSection({ persona, change }: EditorProps) {
 function ToldSection({ persona }: EditorProps) {
   const { t } = useTranslation();
   const general = useData((d) => d.general);
+  const vaults = useShownVaults();
   const [shown, setShown] = useState(false);
   return (
     <div>
@@ -219,7 +221,7 @@ function ToldSection({ persona }: EditorProps) {
       </Button>
       {shown && (
         <p lang="en" className="mt-3 rounded-xl bg-side px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {composeInstructions(persona, general)}
+          {composeInstructions(persona, general, aboutVaults(openVaults(vaults, persona.vaults)))}
         </p>
       )}
     </div>

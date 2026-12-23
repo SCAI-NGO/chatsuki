@@ -187,6 +187,31 @@ test("another answer and another question stand beside the first", async ({ page
   await expect(page.getByText("The barnacle keeper says: One")).toBeVisible();
 });
 
+test("a persona looks up and writes notes, and what it wrote can be undone", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await writeNote(page, "Harbour", "The pier burnt down.");
+  await page.goto("/chats/new");
+  await page.getByRole("button", { name: /New chat/ }).last().click();
+  const vaults = page.getByRole("group", { name: /^Access: / });
+  await vaults.getByText("Read and write", { exact: true }).click();
+  await page.getByRole("button", { name: /New chat/ }).last().click();
+  await field(page).fill("What of the pier?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Searched for “pier”")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "Added to Harbour" })).toBeVisible();
+  await expect(page.getByText(/^The barnacle keeper says: Changed/)).toBeVisible();
+  await page.reload();
+  await page.getByRole("link", { name: "Added to Harbour" }).click();
+  await expect(page.getByText("Rebuilt in autumn.")).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: "Undo: Added to Harbour" }).click();
+  await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Added to Harbour" }).click();
+  await expect(page.getByText("The pier burnt down.")).toBeVisible();
+  await expect(page.getByText("Rebuilt in autumn.")).toHaveCount(0);
+});
+
 test("a server that lets no web page in is told how to", async ({ page }) => {
   const shut = await modelServer({ lets: false });
   await begin(page, "/settings/models");

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { answer, chat as ask, contextOf, type Effort, effortFor, type Profile, type Turn } from "@chatsuki/models";
+import { answer, type Call, chat as ask, contextOf, type Effort, effortFor, type Profile, type Turn, usesTools } from "@chatsuki/models";
 import { create } from "zustand";
 import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
+import { type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
+import { aboutVaults, type Hands, type OpenVault, openVaults, toolsFor, useTool } from "../notes/tools";
 import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
-import { connectionOf, type Failure, failureOf, freshen, profileOf, useModels } from "./models";
+import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, useModels } from "./models";
+import { addNote, changeNote, useNotes, writeNotes } from "./notes";
+import { useHidePrivate } from "./privacy";
 
 /** An answer that is still coming. */
 export interface Coming {
@@ -14,6 +18,9 @@ export interface Coming {
   before: string | null;
   thinking: string;
   text: string;
+  steps: readonly Step[];
+  /** It waits until its model has been looked at, because vaults are open and nobody knows whether it can use them. */
+  checks: boolean;
 }
 
 interface Chats {
@@ -41,7 +48,7 @@ let storage: Storage;
 let general: () => General;
 const byUse = (a: Chat, b: Chat) => b.usedAt - a.usedAt || a.id.localeCompare(b.id);
 
-const answers = new Map<string, { stop: AbortController; done: Promise<void> }>();
+const answers = new Map<string, { stop: AbortController; done: Promise<void>; checks?: boolean }>();
 let loadingAll: Promise<void> | undefined;
 let waitingUnsent = new Set<string>();
 let unsentTimer: ReturnType<typeof setTimeout> | undefined;
@@ -65,6 +72,14 @@ export async function startChats(from: Storage, currentGeneral: () => General): 
 /** Settled as soon as no chat waits for an answer. */
 export async function quiet(): Promise<void> {
   while (answers.size > 0) await Promise.all([...answers.values()].map((a) => a.done));
+}
+/** The same for a check: an answer that itself waits for one doesn't hold it up. */
+export async function quietForCheck(): Promise<void> {
+  for (;;) {
+    const busy = [...answers.values()].filter((a) => !a.checks);
+    if (busy.length === 0) return;
+    await Promise.all(busy.map((a) => a.done));
+  }
 }
 
 const setBegun = (persona: string, chat: Chat | undefined) => useChats.setState(({ begun }) => ({ begun: changed(begun, persona, chat) }));
@@ -153,10 +168,32 @@ const chosen = (chat: Chat, persona: Persona) => {
   return choiceOf(chat, persona, usual, connections);
 };
 
-const requestFor = (profile: Profile | null, effort: Effort) => {
-  const real = profile ? effortFor(profile, effort, false) : undefined;
+/** The vaults open in a chat: the persona's and the chat's own. None that is private while private things are hidden. */
+export const vaultsIn = (chat: Pick<Chat, "vaults">, persona: Pick<Persona, "vaults">, hide = useHidePrivate.getState()): OpenVault[] =>
+  openVaults(
+    useNotes.getState().vaults.filter((v) => !(hide && v.adult)),
+    persona.vaults,
+    chat.vaults,
+  );
+const hands: Hands = {
+  notes: () => useNotes.getState().notes,
+  add: addNote,
+  change: async (id, text) => {
+    changeNote(id, { text });
+    await writeNotes();
+  },
+};
+
+/** Whether a model uses tools when it thinks this long, or a little longer where it can only then. */
+export const canUseTools = (profile: Profile, effort: Effort): boolean => usesTools(profile, effortFor(profile, effort, true));
+
+const requestFor = (profile: Profile | null, effort: Effort, withTools = false) => {
+  const real = profile ? effortFor(profile, effort, withTools) : undefined;
   return { send: real && profile?.sends[real], trace: profile?.trace, room: profile?.context.room ?? null };
 };
+
+/** How often a persona may go and look something up within one answer. */
+const mostRounds = 12;
 
 /** Has the persona answer after this message; null: it opens the chat. */
 function respond(chatId: string, persona: Persona, before: string | null): Promise<void> {
@@ -178,7 +215,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
   if (!model || !connection) return;
   fail(chatId, undefined);
   const message = { ...newMessage(chatId, before, "persona"), model: shortModel(model.model) };
-  const now: Coming = { id: message.id, before, thinking: "", text: "" };
+  const now: Coming = { id: message.id, before, thinking: "", text: "", steps: [], checks: false };
   let shown: ReturnType<typeof setTimeout> | undefined;
   const show = () => {
     shown = undefined;
@@ -188,15 +225,49 @@ async function write(chatId: string, persona: Persona, before: string | null, si
   let why: Failure | undefined;
   try {
     await openChat(chatId);
+    const open = vaultsIn(chat, persona);
+    if (open.length > 0 && !profileOf(model)) {
+      const mine = answers.get(chatId);
+      if (mine) mine.checks = true;
+      now.checks = true;
+      show();
+      await Promise.race([learn(model), new Promise<void>((done) => signal.addEventListener("abort", () => done(), { once: true }))]);
+      if (mine) mine.checks = false;
+      now.checks = false;
+      show();
+      signal.throwIfAborted();
+    }
     const profile = profileOf(model);
-    const turns = turnsFor(persona, composeInstructions(persona, general()), pathTo(useChats.getState().messages, before), profile && contextOf(profile));
-    for await (const part of ask(connection, model.model, { turns, ...requestFor(profile, effort), temperature: persona.temperature, signal })) {
-      if (part.type === "thinking" || part.type === "text") {
-        now[part.type] += part.text;
-        // Often enough to look alive; drawing each piece alone would keep a phone busy.
-        shown ??= setTimeout(show, 60);
-      } else if (part.type === "usage") message.usage = { input: part.input, output: part.output };
-      else if (part.type === "end") message.end = part.why;
+    const usable = open.length > 0 && profile !== null && canUseTools(profile, effort);
+    const tools = usable ? toolsFor(open) : [];
+    const room = profile && contextOf(profile);
+    const turns = turnsFor(persona, composeInstructions(persona, general(), usable ? aboutVaults(open) : ""), pathTo(useChats.getState().messages, before), room, tools);
+    for (let round = 1; ; round++) {
+      const calls: Call[] = [];
+      const [textBefore, thinkingBefore] = [now.text, now.thinking];
+      for await (const part of ask(connection, model.model, { turns, tools, ...requestFor(profile, effort, usable), temperature: persona.temperature, signal })) {
+        if (part.type === "thinking" || part.type === "text") {
+          const apart = now[part.type] && now[part.type] === (part.type === "text" ? textBefore : thinkingBefore) ? "\n\n" : "";
+          now[part.type] += apart + part.text;
+          // Often enough to look alive; drawing each piece alone would keep a phone busy.
+          shown ??= setTimeout(show, 60);
+        } else if (part.type === "call") calls.push(part.call);
+        else if (part.type === "usage") message.usage = { input: part.input, output: part.output };
+        else if (part.type === "end") message.end = part.why;
+      }
+      // One that asks for more and more tools never comes to an answer.
+      if (calls.length === 0 || !usable || round > mostRounds + 1) break;
+      now.text = now.text.trimEnd();
+      const made: Step[] = [];
+      for (const { name, input } of calls) {
+        signal.throwIfAborted();
+        const asked = Object.fromEntries(Object.entries(input).flatMap(([k, v]) => (v === null || v === undefined ? [] : [[k, typeof v === "string" ? v : JSON.stringify(v)]])));
+        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useTool(name, asked, open, hands, Math.min(12_000, room ?? 12_000));
+        made.push({ id: stepId(), tool: name, input: asked, at: now.text.length, ...done });
+        now.steps = [...now.steps, made.at(-1)!];
+        show();
+      }
+      turns.push({ role: "assistant", text: now.text.slice(textBefore.length).trim(), thinking: now.thinking.slice(thinkingBefore.length).trim(), calls: made.map(({ id, tool, input }) => ({ id, name: tool, input })) }, ...made.map(({ id, tool, result }): Turn => ({ role: "tool", text: result, call: { id, name: tool } })));
     }
     if (!now.text.trim()) why = { trouble: "silent", detail: "" };
   } catch (e) {
@@ -206,9 +277,9 @@ async function write(chatId: string, persona: Persona, before: string | null, si
   clearTimeout(shown);
   if (gone.has(chatId)) return;
   // What has come is kept, however it ended.
-  if (now.text.trim()) {
+  if (now.text.trim() || now.steps.length > 0) {
     try {
-      await add({ ...message, text: now.text.trimEnd(), thinking: now.thinking.trim(), createdAt: Date.now() });
+      await add({ ...message, text: now.text.trimEnd(), thinking: now.thinking.trim(), steps: [...now.steps], createdAt: Date.now() });
     } catch {
       why = { trouble: "unsaved", detail: "" };
     }
@@ -289,7 +360,7 @@ export async function stopAllAnswers(): Promise<void> {
 }
 
 export const renameChat = (id: string, title: string): Promise<void> => changeChat(id, { title: title.trim(), named: "user" });
-export const chooseForChat = (id: string, change: Partial<Pick<Chat, "model" | "effort">>): Promise<void> => changeChat(id, change);
+export const chooseForChat = (id: string, change: Partial<Pick<Chat, "model" | "effort" | "vaults">>): Promise<void> => changeChat(id, change);
 
 const gone = new Set<string>();
 /** The chat with all its messages, every version. They go first: a chat without them can still be seen and deleted again. */

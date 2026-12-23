@@ -12,8 +12,9 @@ export interface General {
 /**
  * The system prompt of a chat, in Chatsundere's order, which was found by trying: the roleplay's rules stand directly
  * before the character, and what changes least comes first. The adults-only rule is last, whatever was chosen.
+ * `vaults`: what is said about the notes the persona can open (notes/tools.ts).
  */
-export function composeInstructions(persona: Persona, general: General): string {
+export function composeInstructions(persona: Persona, general: General, vaults = ""): string {
   return [
     persona.tonality && tonality,
     persona.adult && adult,
@@ -23,6 +24,7 @@ export function composeInstructions(persona: Persona, general: General): string 
     persona.roleplay && persona.adult && roleplayAdult,
     persona.instructions.trim() || "You are a friendly assistant.",
     persona.aboutMe.trim() || general.aboutMe,
+    vaults,
     knowsTime(persona) && timeStamps,
     adultsOnly,
   ]
