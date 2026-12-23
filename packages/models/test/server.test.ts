@@ -28,32 +28,44 @@ describe("a typed address", () => {
 describe("what runs there", () => {
   it.each(["llamacpp", "vllm"] as const)("is %s by its signature", async (kind) => {
     serve({ "/v1/models": () => ({ data: [{ id: "a", owned_by: kind }] }) });
-    expect((await recognise("http://models.test", "")).kind).toBe(kind);
+    expect((await recognise(at("openai"))).kind).toBe(kind);
   });
   it("is Ollama by its version, also behind a relay", async () => {
     serve({ "/v1/models": () => ({ data: [{ id: "a", owned_by: "relay" }] }), "/api/version": () => ({ version: "0.40.0" }) });
-    expect((await recognise("http://models.test", "")).kind).toBe("ollama");
+    expect((await recognise(at("openai"))).kind).toBe("ollama");
   });
   it("is anything else that has the list", async () => {
     serve({ "/v1/models": () => ({ data: [{ id: "a" }] }) }, () => new Response("<html>", { headers: { "content-type": "text/html" } }));
-    expect((await recognise("http://models.test", "")).kind).toBe("openai");
+    expect((await recognise(at("openai"))).kind).toBe("openai");
   });
   it("is a stranger where web pages answer everything", async () => {
     serve({}, () => new Response("<html>"));
-    await expect(recognise("http://models.test", "")).rejects.toMatchObject({ trouble: "stranger" });
+    await expect(recognise(at("openai"))).rejects.toMatchObject({ trouble: "stranger" });
   });
   it("says that a key is missing", async () => {
     serve({ "/v1/models": () => error(401, "no key") });
-    await expect(recognise("http://models.test", "")).rejects.toMatchObject({ trouble: "key", detail: "no key" });
+    await expect(recognise(at("openai"))).rejects.toMatchObject({ trouble: "key", detail: "no key" });
   });
   it("sends the key it has", async () => {
     const asked = serve({ "/v1/models": () => ({ data: [] }) });
-    await recognise("http://models.test", "abc");
+    await recognise(at("openai", "abc"));
     expect(asked[0]!.headers.Authorization).toBe("Bearer abc");
   });
   it("says that nothing answers", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
-    await expect(recognise("http://models.test", "")).rejects.toBeInstanceOf(ServerError);
+    await expect(recognise(at("openai"))).rejects.toBeInstanceOf(ServerError);
+  });
+  it("is asked only by whoever is to make the calls", async () => {
+    vi.stubGlobal("fetch", () => expect.fail("the browser's own was used"));
+    const asked: string[] = [];
+    const other = (async (to: string) => (asked.push(to), Response.json({ data: [{ id: "a", owned_by: "vllm" }] }))) as typeof fetch;
+    const server = await recognise({ address: "https://models.test", key: "", fetch: other });
+    expect(await offers(server)).toEqual([{ id: "a", elsewhere: false }]);
+    expect(asked).toEqual(["https://models.test/v1/models", "https://models.test/v1/models"]);
+  });
+  it("passes on why a call couldn't be made", async () => {
+    const other = () => Promise.reject(new ServerError("away"));
+    await expect(recognise({ address: "https://models.test", key: "", fetch: other })).rejects.toMatchObject({ trouble: "away" });
   });
 });
 

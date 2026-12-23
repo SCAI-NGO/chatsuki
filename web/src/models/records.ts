@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Effort, isEffort, isProfile, type Kind, kinds, type Profile } from "@chatsuki/models";
+import { direct, isWay, type Way } from "../net/ways";
 import { recordType } from "../storage/records";
 
 /** A model server the user connected. */
@@ -11,6 +12,8 @@ export interface Connection {
   kind: Kind;
   /** It costs nothing to ask it, so models are checked without asking the user. */
   own: boolean;
+  /** Who asks it. */
+  way: Way;
   createdAt: number;
 }
 
@@ -39,6 +42,7 @@ export const connectionType = recordType<Connection>("connections", {
   key: ["", text],
   kind: ["openai", (v) => kinds.includes(v as Kind)],
   own: [false, flag],
+  way: [direct, isWay],
   createdAt: [0, (v) => typeof v === "number"],
 }, {});
 export const knownType = recordType<KnownModel>("models", { connection: ["", text], model: ["", text], profile: [null, (v) => v === null || isProfile(v)] }, {});

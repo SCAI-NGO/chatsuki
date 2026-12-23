@@ -11,7 +11,7 @@ import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
 import { dropBookmarks } from "./bookmarks";
-import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, useModels } from "./models";
+import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
 import { useHidePrivate } from "./privacy";
 
@@ -268,7 +268,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
       const [textBefore, thinkingBefore] = [now.text, now.thinking];
-      for await (const part of ask(connection, model.model, { turns, tools, ...requestFor(profile, effort, usable), temperature: persona.temperature, signal })) {
+      for await (const part of ask(serverOf(connection), model.model, { turns, tools, ...requestFor(profile, effort, usable), temperature: persona.temperature, signal })) {
         if (part.type === "thinking" || part.type === "text") {
           const apart = now[part.type] && now[part.type] === (part.type === "text" ? textBefore : thinkingBefore) ? "\n\n" : "";
           now[part.type] += apart + part.text;
@@ -325,7 +325,7 @@ async function nameChat(chatId: string, persona: Persona, model: ModelRef): Prom
   const profile = profileOf(model);
   const turns: Turn[] = turnsFor(persona, composeInstructions(persona, general()), path, null);
   if (turns.at(-1)?.role !== "assistant") return;
-  const said = await answer(connection, model.model, { turns: [...turns, { role: "user", text: titleRequest }], ...requestFor(profile, "off"), temperature: 0.3, most: 2_000 });
+  const said = await answer(serverOf(connection), model.model, { turns: [...turns, { role: "user", text: titleRequest }], ...requestFor(profile, "off"), temperature: 0.3, most: 2_000 });
   const title = tidyTitle(stripTeal(said.text));
   // Somebody may have named it meanwhile.
   if (title && chatOf(chatId)?.named === "start") await changeChat(chatId, { title, named: "model" });
