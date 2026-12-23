@@ -5,12 +5,13 @@ import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { conflictMark } from "../i18n/i18n";
 import { type Fields, recordType } from "../storage/records";
 import { type Spot, spotNames } from "../theme/spots";
+import { orNoVoice, type VoiceRef } from "../voice/records";
 
 export const personaFonts = ["app", "sans", "serif", "handwriting"] as const;
 export const chatModes = ["ongoing", "topic"] as const;
 export const narrations = ["first", "third"] as const;
 
-/** A persona, as it is kept. What needs parts that aren't built yet (a voice) isn't in it. */
+/** A persona, as it is kept. What needs parts that aren't built yet isn't in it. */
 export interface Persona {
   id: string;
   name: string;
@@ -45,6 +46,10 @@ export interface Persona {
   effort: Effort | null;
   /** The vaults it may always use, besides its own memory. A chat may add some for itself. */
   vaults: Grant[];
+  /** Its own voice, in place of the usual one. */
+  voice: VoiceRef | null;
+  /** Who reads what isn't spoken, in roleplay. Null: the persona itself. */
+  narratorVoice: VoiceRef | null;
   createdAt: number;
 }
 
@@ -80,6 +85,8 @@ const fields: Fields<Persona> = {
   model: orNoModel,
   effort: orNoEffort,
   vaults: [[], isGrants],
+  voice: orNoVoice,
+  narratorVoice: orNoVoice,
   createdAt: [0, (v) => typeof v === "number"],
 };
 

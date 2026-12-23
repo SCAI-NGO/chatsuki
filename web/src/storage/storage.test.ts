@@ -294,7 +294,7 @@ describe("reading a persona", () => {
   });
 
   it("keeps what a newer version added", () => {
-    expect(personaType.read({ id: "x", voice: { id: "v" } })).toHaveProperty("voice", { id: "v" });
+    expect(personaType.read({ id: "x", later: { id: "v" } })).toHaveProperty("later", { id: "v" });
   });
 });
 

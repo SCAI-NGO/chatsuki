@@ -10,6 +10,9 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 
 - **Chats.** Answers appear word by word, with the model's thoughts folded above them. Answer again or change what you wrote: every version stays, and you can go back to it. Chats are encrypted, searchable and part of the backup.
 - **How it is said.** Personas laugh, sigh, whisper and tease: TEAL from Chatsundere is in every chat and shows as emojis and styles.
+- **Hear them.** Every persona can have a voice, and a second one for the narration in roleplay. Tap the loudspeaker below an answer, or have every answer read aloud while it is still being written. xAI, ElevenLabs and nano-gpt speak, with a key of your own.
+- **Dictate.** Tap the microphone and talk, or hold it while you talk. What you say is written into the field, and you can change it before you send it.
+- **Talk.** A conversation without the keyboard: you speak, a short pause ends your turn, and the persona answers aloud. Interrupt with a tap or, if you like, by speaking; hold it when somebody comes in. Whether you speak is found out on your device, so silence is never sent. xAI, ElevenLabs, Mistral (in the EU) and nano-gpt write down what you say.
 - **Files and notes in a chat.** Give a text file, code, a table as CSV or one of your notes along with a message: with the plus sign, by pasting or by dropping it. A tap shows what was in it.
 - **Code and formulas.** Code has colours and is copied or saved as a file with one tap, and formulas are drawn as in a book.
 - **Bookmarks.** Mark a message, give the mark a name, and find it again from the chat, from Chats or by the search. A list of what you wrote takes you to any place in a long chat.

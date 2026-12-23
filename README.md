@@ -8,6 +8,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 
 - **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
 - **Six ready-made personas** to begin with or to take apart.
+- **Voice**: personas read their answers aloud, take dictation and talk with you, through a speech service you connect.
 - **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question. With files and notes given along, code in colours, formulas, bookmarks, and a new chat from any message.
 - **TEAL**, the way personas laugh, whisper and tease, shown as emojis and styles.
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
@@ -55,6 +56,19 @@ Settings, Models, or simply start a chat. The browser asks the model server itse
 | llama.cpp, vLLM | Allow it by themselves, unless `--cors-origins` or `--allowed-origins` was set to something else |
 
 A page that came over https can reach a server without a certificate only on the same device, or, in Chrome and once you allow it, in the home network. A model server with https works everywhere.
+
+## Connect a voice
+
+Settings, Voice. A key is enough, and a service that is already connected as a model server needs no second one.
+
+| Service | Reads aloud | Listens |
+|---|---|---|
+| xAI | yes | yes |
+| ElevenLabs | yes | yes |
+| Mistral | | yes, in the EU |
+| nano-gpt | yes | yes |
+
+The browser asks the service itself. It gives a microphone only to a page that came over https, or from `localhost`.
 
 ## Develop
 

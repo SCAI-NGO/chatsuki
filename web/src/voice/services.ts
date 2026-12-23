@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { listeners, pick, type ServiceId, serviceIds, services, type Speaker, speakers, SpeechError, transcribe as ask, tryKey, type VoiceList, voicesOf, wav } from "@chatsuki/voice";
+import { create } from "zustand";
+import type { Connection } from "../models/records";
+import type { Persona } from "../personas/persona";
+import { useModels } from "../state/models";
+import type { Storage } from "../storage/records";
+import { type VoiceFailure, voiceFailure } from "./failure";
+import { isKnownKey, speechKeyType, type VoiceRef, type VoiceSettings, voiceSettingsId, voiceType } from "./records";
+
+interface Speech {
+  /** The keys given for speech alone. */
+  keys: ReadonlyMap<ServiceId, string>;
+  settings: VoiceSettings;
+  /** The voices of each speaker, asked once a visit. */
+  voices: ReadonlyMap<string, VoiceList | VoiceFailure | "asking">;
+}
+export const useSpeech = create<Speech>(() => ({ keys: new Map(), settings: voiceType.fresh(voiceSettingsId), voices: new Map() }));
+
+let storage: Storage;
+const loadKeys = async () => useSpeech.setState({ keys: new Map((await storage.list(speechKeyType)).filter(isKnownKey).map((k) => [k.id, k.key])) });
+const loadSettings = async () => useSpeech.setState({ settings: (await storage.get(voiceType, voiceSettingsId)) ?? voiceType.fresh(voiceSettingsId) });
+
+export async function startSpeech(from: Storage): Promise<void> {
+  storage = from;
+  asked.clear();
+  useSpeech.setState({ voices: new Map() });
+  await Promise.all([loadKeys(), loadSettings()]);
+  storage.watch(speechKeyType.collection, () => void loadKeys());
+  storage.watch(voiceType.collection, () => void loadSettings());
+}
+
+/** The key of a model server at the service's own address: it is the same account. */
+const sharedKey = (service: ServiceId, connections: readonly Connection[]) => {
+  const origin = new URL(services[service].address).origin;
+  return connections.find((c) => c.key && new URL(c.address).origin === origin)?.key;
+};
+const keyIn = (service: ServiceId, { keys }: Pick<Speech, "keys">, connections: readonly Connection[]) => keys.get(service) ?? sharedKey(service, connections);
+const keyOf = (service: ServiceId) => keyIn(service, useSpeech.getState(), useModels.getState().connections);
+
+/** Which services can be used, and whether by a key of their own or by a model server's. */
+export function useServices(): ReadonlyMap<ServiceId, "own" | "shared"> {
+  const keys = useSpeech((s) => s.keys);
+  const connections = useModels((m) => m.connections);
+  return new Map(serviceIds.filter((id) => keyIn(id, { keys }, connections)).map((id) => [id, keys.has(id) ? "own" : "shared"]));
+}
+
+/** Connects a speech service, if it takes the key. */
+export async function connectSpeech(service: ServiceId, typed: string): Promise<VoiceFailure | undefined> {
+  const key = typed.trim();
+  try {
+    await tryKey(service, key);
+  } catch (e) {
+    return voiceFailure(e);
+  }
+  try {
+    await storage.put(speechKeyType, { id: service, key });
+  } catch {
+    return { trouble: "unsaved", detail: "" };
+  }
+  forget(service);
+  useSpeech.setState(({ keys }) => ({ keys: new Map(keys).set(service, key) }));
+  // So that something can be heard at once; it is easily changed.
+  const speaker = speakers.find((s) => s.service === service);
+  if (speaker && !usable(useSpeech.getState().settings.usual)) {
+    const first = await listOf(speaker).then((l) => l.voices[0], () => undefined);
+    if (first && !usable(useSpeech.getState().settings.usual)) await changeVoice({ usual: { speaker: speaker.id, voice: first.id, name: first.name } });
+  }
+  return undefined;
+}
+
+export async function disconnectSpeech(service: ServiceId): Promise<void> {
+  await storage.delete(speechKeyType, service);
+  forget(service);
+  useSpeech.setState(({ keys }) => ({ keys: new Map([...keys].filter(([id]) => id !== service)) }));
+}
+
+export async function changeVoice(change: Partial<Omit<VoiceSettings, "id">>): Promise<void> {
+  useSpeech.setState(({ settings }) => ({ settings: { ...settings, ...change } }));
+  const row = await storage.change<VoiceSettings>(voiceType, voiceSettingsId, change);
+  if (!row) await storage.put(voiceType, { ...voiceType.fresh(voiceSettingsId), ...change });
+}
+
+const asked = new Map<string, Promise<VoiceList>>();
+function forget(service: ServiceId): void {
+  const gone = speakers.filter((s) => s.service === service).map((s) => s.id);
+  for (const id of gone) asked.delete(id);
+  useSpeech.setState(({ voices }) => ({ voices: new Map([...voices].filter(([id]) => !gone.includes(id))) }));
+}
+
+/** The voices of a speaker, asked for once; one that failed is asked again. */
+export function listOf(speaker: Speaker): Promise<VoiceList> {
+  const before = asked.get(speaker.id);
+  if (before) return before;
+  const say = (now: VoiceList | VoiceFailure | "asking") => {
+    if (asked.get(speaker.id) === list) useSpeech.setState(({ voices }) => ({ voices: new Map(voices).set(speaker.id, now) }));
+  };
+  const list = voicesOf(speaker, keyOf(speaker.service) ?? "");
+  asked.set(speaker.id, list);
+  say("asking");
+  list.then(say, (e: unknown) => {
+    say(voiceFailure(e));
+    if (asked.get(speaker.id) === list) asked.delete(speaker.id);
+  });
+  return list;
+}
+
+const speakerOf = (ref: VoiceRef) => speakers.find((s) => s.id === ref.speaker);
+/** A voice whose service is no longer connected counts as none. */
+const usable = (ref: VoiceRef | null, key: (service: ServiceId) => string | undefined = keyOf): VoiceRef | null => {
+  const speaker = ref && speakerOf(ref);
+  return speaker && key(speaker.service) ? ref : null;
+};
+
+export type Voices = Pick<Persona, "voice" | "narratorVoice">;
+export interface Speaking {
+  speaker: Speaker;
+  key: string;
+  voice: string;
+}
+/** Who speaks for a persona: its own voice, else the usual one. Null: there is none. */
+export function voiceOf(persona: Voices, part: "dialogue" | "narrator"): Speaking | null {
+  const ref = (part === "narrator" ? usable(persona.narratorVoice) : null) ?? usable(persona.voice) ?? usable(useSpeech.getState().settings.usual);
+  const speaker = ref && speakerOf(ref);
+  return speaker ? { speaker, key: keyOf(speaker.service)!, voice: ref.voice } : null;
+}
+
+/** Why something with voice can't be done now; each a key under `voice.why`. */
+export type VoiceGap = "noSpeaker" | "noVoice" | "noListener" | "noMicrophone";
+
+/** What is missing before a persona can be heard; null: nothing. */
+export function useCanSpeak(persona: Voices): VoiceGap | null {
+  const speech = useSpeech();
+  const connections = useModels((m) => m.connections);
+  const key = (service: ServiceId) => keyIn(service, speech, connections);
+  if (!speakers.some((s) => key(s.service))) return "noSpeaker";
+  return usable(persona.voice, key) || usable(speech.settings.usual, key) ? null : "noVoice";
+}
+
+/** What is missing before somebody can be heard; null: nothing. */
+export function useCanListen(): VoiceGap | null {
+  const speech = useSpeech();
+  const connections = useModels((m) => m.connections);
+  if (!listeners.some((l) => keyIn(l.service, speech, connections))) return "noListener";
+  // Browsers have none for a page without https.
+  return navigator.mediaDevices ? null : "noMicrophone";
+}
+
+/** The one that writes down what is said. */
+export const listenerNow = () => pick(listeners, useSpeech.getState().settings.listener, (s) => keyOf(s) !== undefined);
+
+/** What was said in a recording of 16 kHz. Empty: nothing that could be understood. Rejects with a SpeechError. */
+export async function transcribe(pcm: Float32Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {
+  const listener = listenerNow();
+  if (!listener) throw new SpeechError("key");
+  return ask(listener, keyOf(listener.service)!, wav(pcm), signal);
+}
