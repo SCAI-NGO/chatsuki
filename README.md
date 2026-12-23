@@ -11,6 +11,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Voice**: personas read their answers aloud, take dictation and talk with you, through a speech service you connect.
 - **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question. With files and notes given along, code in colours, formulas, bookmarks, and a new chat from any message.
 - **TEAL**, the way personas laugh, whisper and tease, shown as emojis and styles.
+- **Hands-free**, for the car or the kitchen: a talk without pressing or looking. An orb shows how loud it is, the ribbons around it the spectrum, and a tap anywhere gives the word to the other one.
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.

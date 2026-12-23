@@ -108,3 +108,35 @@ test("somebody talks with a persona, hands free", async ({ page, models }) => {
   await bar.getByRole("button", { name: "End the conversation" }).click();
   await expect(bar).toHaveCount(0);
 });
+
+test("somebody talks without hands or eyes", async ({ page, models }) => {
+  const got = await speechService(page);
+  await make(page, "Marek");
+  await connect(page, models);
+  await page.goto("/chats/new");
+  const enter = page.getByRole("button", { name: "Hands-free" });
+  await enter.click();
+  await expect(page.getByText("To be heard, connect a service that writes down what you say.")).toBeVisible();
+  await connectSpeech(page);
+  await page.goto("/chats/new");
+  await enter.click();
+  const word = page.getByRole("status");
+  await hear(word).toHaveText("Listening");
+  await hear(word).toHaveText("I hear you");
+  await hear(word).toHaveText("Answering");
+  // The next turn begins by itself.
+  await hear(word).toHaveText("Listening");
+  await hear(word).toHaveText("I hear you");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(word).toHaveText("Paused");
+  await page.getByRole("button", { name: "Go on" }).click();
+  await hear(word).toHaveText("Listening");
+  await page.getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByRole("article").getByText("Is the lighthouse open?").first()).toBeVisible();
+  expect(got.read).toEqual(["The barnacle keeper says: Is the lighthouse open?"]);
+  // Nobody tapped here, so nothing may begin.
+  await enter.click();
+  await hear(word).toHaveText("Listening");
+  await page.reload();
+  await expect(word).toHaveText("Tap to start");
+});
