@@ -4,11 +4,12 @@ import { pathTo } from "../chats/chat";
 import type { Persona } from "../personas/persona";
 import { rewrite, send, stopAnswer, tryAgain, useChats } from "../state/chats";
 import { stillUsed } from "../state/vault";
+import type { Spoken } from "../voice/cutter";
 import { dropDictation } from "../voice/dictation";
 import { endLive } from "../voice/live";
 import { type Microphone, openMicrophone } from "../voice/microphone";
 import { outputAnalyser, wakeOutput } from "../voice/output";
-import { transcribe, useSpeech } from "../voice/services";
+import { useSpeech, wordsOf, wordStream } from "../voice/services";
 import { pauseSpeaking, resumeSpeaking, speakAlong, stopSpeaking, tryPieceAgain, useSpeaking } from "../voice/speaking";
 import { useCarSettings } from "./settings";
 import { playSign } from "./signs";
@@ -39,12 +40,12 @@ class Ear {
   }
 }
 
-/** A piece of what was said, at 16 kHz. */
-type Pcm = Float32Array<ArrayBuffer>;
+/** The sound, and where the service can stream, the words that came while it was said. */
+type Piece = Pick<Spoken, "pcm" | "words">;
 
 /** One conversation without hands: the turns, tied to the microphone, the chat and the persona's voice. */
 export interface Talk {
-  turns: Turns<Pcm>;
+  turns: Turns<Piece>;
   /** Call it in a tap: the browser lets nothing sound before one. */
   start(): void;
   leave(): void;
@@ -115,7 +116,8 @@ export function talkIn(chatId: string, persona: () => Persona, changed: () => vo
           sensitivity: useSpeech.getState().settings.sensitivity,
           pauseMs: tuning.turns.breath,
           onStart: () => turns.started(),
-          onEnd: ({ pcm }) => turns.closed(pcm),
+          words: wordStream(),
+          onEnd: (spoken) => turns.closed(spoken),
           onMisfire: () => turns.misfired(),
           onLost: () => {
             microphone = undefined;
@@ -147,7 +149,7 @@ export function talkIn(chatId: string, persona: () => Persona, changed: () => vo
       if (turns.state.phase === phase) turns.misfired();
       ports.open();
     },
-    transcribe,
+    transcribe: wordsOf,
     say(text: string, again: boolean) {
       answer(async () => {
         const last = again ? messages().findLast((m) => m.by === "user") : undefined;
@@ -182,7 +184,7 @@ export function talkIn(chatId: string, persona: () => Persona, changed: () => vo
     },
   };
 
-  const turns = new Turns<Pcm>(
+  const turns = new Turns<Piece>(
     ports,
     () => {
       const { pause, mayBarge } = useCarSettings.getState();

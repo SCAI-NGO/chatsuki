@@ -89,7 +89,8 @@ test("a persona says what is missing, reads aloud and takes dictation", async ({
   expect(got.heard[0]).toBeLessThan(250_000);
 });
 
-test("ElevenLabs writes along while somebody dictates", async ({ page, models }) => {
+/** A made-up ElevenLabs that writes along; what it was given. */
+async function elevenLabs(page: Page) {
   const got = { tokens: 0, seconds: 0, recordings: 0 };
   connected.add("api.elevenlabs.io");
   await page.route("https://api.elevenlabs.io/**", async (route) => {
@@ -98,11 +99,12 @@ test("ElevenLabs writes along while somebody dictates", async ({ page, models })
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (path === "/v2/voices") return route.fulfill({ headers, json: { voices: [{ voice_id: "a", name: "Alma" }], has_more: false } });
     if (path === "/v1/single-use-token/realtime_scribe") return route.fulfill({ headers, json: { token: `once${++got.tokens}` } });
+    if (path.startsWith("/v1/text-to-speech/")) return route.fulfill({ headers, contentType: "audio/wav", body: tone() });
     got.recordings++;
     return route.fulfill({ headers, json: { text: "From the recording" } });
   });
   await page.routeWebSocket("wss://api.elevenlabs.io/**", (socket) => {
-    expect(socket.url()).toContain("token=once1");
+    expect(socket.url()).toContain("token=once");
     expect(socket.url()).not.toContain("made-up");
     socket.send(JSON.stringify({ message_type: "session_started" }));
     socket.onMessage((m) => {
@@ -112,6 +114,11 @@ test("ElevenLabs writes along while somebody dictates", async ({ page, models })
       else if (got.seconds > 1) socket.send(JSON.stringify({ message_type: "partial_transcript", text: "Is the lighthouse" }));
     });
   });
+  return got;
+}
+
+test("ElevenLabs writes along while somebody dictates", async ({ page, models }) => {
+  const got = await elevenLabs(page);
   await make(page, "Marek");
   await connect(page, models);
   await connectSpeech(page, "ElevenLabs");
@@ -177,4 +184,17 @@ test("somebody talks without hands or eyes", async ({ page, models }) => {
   await hear(word).toHaveText("Listening");
   await page.reload();
   await expect(word).toHaveText("Tap to start");
+});
+
+test("without hands, too, the words come while somebody speaks", async ({ page, models }) => {
+  const got = await elevenLabs(page);
+  await make(page, "Marek");
+  await connect(page, models);
+  await connectSpeech(page, "ElevenLabs");
+  await page.goto("/chats/new");
+  await page.getByRole("button", { name: "Hands-free" }).click();
+  await hear(page.getByRole("status")).toHaveText("Answering");
+  await page.getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByRole("article").getByText("Is the lighthouse open tonight?").first()).toBeVisible();
+  expect(got.recordings).toBe(0);
 });
