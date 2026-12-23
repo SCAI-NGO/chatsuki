@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Ellipsis, FilePlus, GitBranch, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { lazy, memo, type ReactNode, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Face } from "../personas/Face";
 import { fontClass } from "../personas/looks";
 import type { Persona } from "../personas/persona";
+import { toggleBookmark, useBookmarks } from "../state/bookmarks";
 import { showVersion } from "../state/chats";
 import { Button, IconButton, TextArea } from "../ui/controls";
-import type { Message } from "./chat";
+import { type Attached } from "./attached";
+import { type Message, plainText } from "./chat";
+import { Files } from "./Files";
 import { piecesOf, type Step } from "./step";
 import { Steps } from "./Steps";
+import { dayAndTime } from "./time";
+import { ToNote } from "./ToNote";
 
 const Prose = lazy(() => import("../ui/Prose"));
 const icon = { size: 17, strokeWidth: 1.75 };
@@ -48,30 +53,80 @@ function Versions({ message, all, disabled }: { message: Message; all: readonly 
   );
 }
 
+function BookmarkButton({ message }: { message: Message }) {
+  const { t } = useTranslation();
+  const on = useBookmarks((all) => all.has(message.id));
+  return (
+    <IconButton label={on ? t("talk.unbookmark") : t("talk.bookmark")} aria-pressed={on} className={`size-10! ${on ? "text-spot!" : "text-ink3!"}`} onClick={() => void toggleBookmark(message)}>
+      <Bookmark {...icon} fill={on ? "currentColor" : "none"} />
+    </IconButton>
+  );
+}
+
+const wide = "inline-flex min-h-10 items-center gap-2 rounded-[11px] px-2.5 text-sm text-ink2 hover:bg-soft hover:text-ink";
+
+/** What is done with a message more seldom, unfolded below it, and when it was written by whom. */
+function More({ message, branch, mine }: { message: Message; branch: (id: string) => void; mine?: boolean }) {
+  const { t } = useTranslation();
+  const [noting, setNoting] = useState(false);
+  return (
+    <div className={`grid gap-2 pb-2 ${mine ? "justify-items-end text-right" : "justify-items-start"}`}>
+      <div className={`-mx-2.5 flex flex-wrap ${mine ? "justify-end" : ""}`}>
+        <button type="button" onClick={() => branch(message.id)} className={wide}>
+          <GitBranch {...icon} />
+          {t("talk.branch")}
+        </button>
+        {plainText(message).trim() && (
+          <button type="button" aria-expanded={noting} onClick={() => setNoting(!noting)} className={wide}>
+            <FilePlus {...icon} />
+            {t("talk.toNote")}
+          </button>
+        )}
+      </div>
+      {noting && <ToNote message={message} />}
+      <small className="text-[0.8125rem] text-ink3">{[dayAndTime(message.createdAt), message.model].filter(Boolean).join(" · ")}</small>
+    </div>
+  );
+}
+
+function MoreButton({ open, turn }: { open: boolean; turn: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <IconButton label={t("talk.more")} aria-expanded={open} className={small} onClick={turn}>
+      <Ellipsis {...icon} />
+    </IconButton>
+  );
+}
+
 export interface MessageProps {
   message: Message;
   versions?: readonly string[];
   /** An answer is coming: nothing can be changed. */
   busy: boolean;
-  rewrite: (id: string, text: string) => void;
+  rewrite: (id: string, text: string, files: readonly Attached[]) => void;
+  /** Goes on in a chat of its own from here. */
+  branch: (id: string) => void;
 }
 
 /** What the user wrote. */
-export const Mine = memo(function Mine({ message, versions, busy, rewrite }: MessageProps) {
+export const Mine = memo(function Mine({ message, versions, busy, rewrite, branch }: MessageProps) {
   const { t } = useTranslation();
   const [text, setText] = useState<string>();
+  const [files, setFiles] = useState<readonly Attached[]>([]);
+  const [more, setMore] = useState(false);
   if (text !== undefined)
     return (
       <div className="grid w-full gap-2 self-end">
+        <Files files={files} remove={(at) => setFiles(files.filter((_, n) => n !== at))} />
         <TextArea autoFocus aria-label={t("talk.edit")} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex justify-end gap-2">
           <Button onClick={() => setText(undefined)}>{t("common.cancel")}</Button>
           <Button
             look="main"
-            disabled={busy || !text.trim()}
+            disabled={busy || !(text.trim() || files.length > 0)}
             onClick={() => {
               setText(undefined);
-              rewrite(message.id, text);
+              rewrite(message.id, text, files);
             }}
           >
             {t("talk.send")}
@@ -80,17 +135,26 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite }: Mes
       </div>
     );
   return (
-    <div id={`m-${message.id}`} className="grid max-w-[84%] justify-items-end self-end">
-      <p className="rounded-[16px_16px_4px_16px] bg-soft px-4 py-2.5 font-reading leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+    <div id={`m-${message.id}`} className="grid max-w-[84%] min-w-0 justify-items-end self-end">
+      {message.files.length > 0 && (
+        <div className="w-full pb-2">
+          <Files files={message.files} />
+        </div>
+      )}
+      <p className={message.text ? "rounded-[16px_16px_4px_16px] bg-soft px-4 py-2.5 font-reading leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]" : "sr-only"}>
         <span className="sr-only">{t("talk.you")}: </span>
         {message.text}
       </p>
       <div className="-mr-2.5 flex items-center">
         {versions && <Versions message={message} all={versions} disabled={busy} />}
-        <IconButton label={t("talk.edit")} className={small} disabled={busy} onClick={() => setText(message.text)}>
+        <IconButton label={t("talk.edit")} className={small} disabled={busy} onClick={() => (setText(message.text), setFiles(message.files))}>
           <Pencil {...icon} />
         </IconButton>
+        {message.text && <CopyButton text={plainText(message)} />}
+        <BookmarkButton message={message} />
+        <MoreButton open={more} turn={() => setMore(!more)} />
       </div>
+      {more && <More message={message} branch={branch} mine />}
     </div>
   );
 });
@@ -110,7 +174,7 @@ function Thinking({ text, now }: { text: string; now?: boolean }) {
   );
 }
 
-function Article({ id, persona, thinking, thinksNow, text, steps, children }: { id?: string; persona: Persona; thinking: string; thinksNow?: boolean; text: string; steps: readonly Step[]; children?: ReactNode }) {
+function Article({ id, persona, thinking, thinksNow, text, steps, whole, children }: { id?: string; persona: Persona; thinking: string; thinksNow?: boolean; text: string; steps: readonly Step[]; /** Long code isn't folded, so that nothing shuts under somebody's eyes. */ whole: boolean; children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <article id={id && `m-${id}`} className="min-w-0">
@@ -125,7 +189,7 @@ function Article({ id, persona, thinking, thinksNow, text, steps, children }: { 
           {piece.text && (
             <div className={`markdown ${fontClass[persona.font]} ${persona.font === "handwriting" ? "text-xl" : ""}`}>
               <Suspense fallback={<p className="whitespace-pre-wrap">{piece.text}</p>}>
-                <Prose text={piece.text} />
+                <Prose text={piece.text} whole={whole} />
               </Suspense>
             </div>
           )}
@@ -138,21 +202,25 @@ function Article({ id, persona, thinking, thinksNow, text, steps, children }: { 
 }
 
 /** What the persona answered. */
-export const Theirs = memo(function Theirs({ message, versions, busy, persona, again }: MessageProps & { persona: Persona; /** Only for the last one. */ again?: () => void }) {
+export const Theirs = memo(function Theirs({ message, versions, busy, persona, again, branch, fresh }: MessageProps & { persona: Persona; /** Only for the last one. */ again?: () => void; /** It came while the chat was open. */ fresh: boolean }) {
   const { t } = useTranslation();
+  const [more, setMore] = useState(false);
   return (
-    <Article id={message.id} persona={persona} thinking={message.thinking} text={message.text} steps={message.steps}>
+    <Article id={message.id} persona={persona} thinking={message.thinking} text={message.text} steps={message.steps} whole={fresh}>
       {message.end !== "done" && <p className="pt-1.5 text-sm text-ink3">{t(`talk.ends.${message.end}`)}</p>}
       <div className="-ml-2.5 flex items-center">
-        <CopyButton text={message.text} />
+        <CopyButton text={plainText(message)} />
+        <BookmarkButton message={message} />
         {again && (
           <IconButton label={t("talk.again")} className={small} disabled={busy} onClick={again}>
             <RotateCcw {...icon} />
           </IconButton>
         )}
+        <MoreButton open={more} turn={() => setMore(!more)} />
         {versions && <Versions message={message} all={versions} disabled={busy} />}
-        {again && <small className="truncate pl-1.5 text-[0.8125rem] text-ink3">{message.model}</small>}
+        {again && !more && <small className="truncate pl-1.5 text-[0.8125rem] text-ink3">{message.model}</small>}
       </div>
+      {more && <More message={message} branch={branch} />}
     </Article>
   );
 });
@@ -161,7 +229,7 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
 export function ComingAnswer({ persona, thinking, text, steps, checks }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean }) {
   const { t } = useTranslation();
   return (
-    <Article persona={persona} thinking={thinking} thinksNow={!text} text={text} steps={steps}>
+    <Article persona={persona} thinking={thinking} thinksNow={!text} text={text} steps={steps} whole>
       {((!thinking && !text) || steps.at(-1)?.at === text.length) && (
         <p role="status" className="flex items-center gap-1.5 py-2">
           <span className={checks ? "pr-1.5 text-sm text-ink2" : "sr-only"}>{checks ? t("models.checking") : t("talk.waiting", { name: persona.name })}</span>

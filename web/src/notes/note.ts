@@ -92,6 +92,9 @@ export function placeProblem(folder: string, title: string, others: readonly Pic
   return others.some((n) => same(n.path, path)) ? "taken" : undefined;
 }
 
+/** A title made from what somebody wrote. */
+export const titleFor = (words: string): string => words.replace(forbiddenAnywhere, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "");
+
 /** The title, with a number where there is such a note already. */
 export function freeTitle(folder: string, title: string, others: readonly Pick<Note, "path">[]): string {
   for (let n = 1; ; n++) {

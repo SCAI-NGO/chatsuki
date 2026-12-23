@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ChevronRight, SquarePen } from "lucide-react";
+import { Bookmark, ChevronRight, SquarePen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
 import { Face } from "../personas/Face";
@@ -31,6 +31,11 @@ export function ChatsPage() {
       {t("talk.new")}
     </Link>
   );
+  const bookmarks = (
+    <Link to="/chats/bookmarks" aria-label={t("talk.bookmarks")} title={t("talk.bookmarks")} className="grid size-11 flex-none place-items-center rounded-[11px] text-ink2 hover:bg-soft hover:text-ink">
+      <Bookmark size={20} strokeWidth={1.75} />
+    </Link>
+  );
   if (chats.length === 0)
     return (
       <Page title={t("nav.chats")}>
@@ -40,7 +45,7 @@ export function ChatsPage() {
       </Page>
     );
   return (
-    <Page title={t("nav.chats")} action={add}>
+    <Page title={t("nav.chats")} action={<>{bookmarks}{add}</>}>
       <ul className="mx-auto max-w-[720px] px-4 py-3 md:px-6">
         {chats.map(({ chat, persona }) => {
           const title = titleOfChat(chat, persona, t("gallery.unnamed"));

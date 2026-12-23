@@ -1,32 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { contextOf } from "@chatsuki/models";
-import { ArrowUp, ChevronDown, Square } from "lucide-react";
-import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, ChevronDown, Download, ListTree, Plus, Square, SquarePen } from "lucide-react";
+import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ConnectForm } from "../models/ConnectForm";
-import { CheckState, EffortChoice, ModelList } from "../models/ModelList";
+import { CheckState, count, EffortChoice, ModelList } from "../models/ModelList";
 import { knownId, shortModel } from "../models/records";
 import { Trouble } from "../models/Trouble";
 import { Face, Picture } from "../personas/Face";
 import { useSpot } from "../personas/looks";
 import type { Persona } from "../personas/persona";
-import { beginChat, canUseTools, choiceOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, unsentKey, useChats } from "../state/chats";
+import { useBookmarks } from "../state/bookmarks";
+import { beginChat, branch, canUseTools, choiceOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, tryAgain, unsentKey, useChats } from "../state/chats";
 import { changePersona } from "../state/data";
 import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
 import { useShownPersonas, useShownVaults } from "../state/privacy";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, fieldLook, IconButton, Labelled, Segmented, TextArea } from "../ui/controls";
+import { setLook, textSizes, useLook } from "../theme/look";
+import { download } from "../ui/download";
 import { useTitle } from "../ui/hooks";
 import { Moon } from "../ui/Moon";
 import { BackLink } from "../ui/Page";
-import { type Chat, type Message, opens, pathTo, versions } from "./chat";
+import { AttachPanel } from "./AttachPanel";
+import { type Attached, readFiles, type Refused } from "./attached";
+import { firstWords } from "./bookmark";
+import { BookmarkRow } from "./Bookmarks";
+import { type Chat, type Message, opens, pathTo, tokensOf, versions } from "./chat";
+import { asMarkdown, fileNameFor } from "./export";
+import { Files } from "./Files";
 import { titleOfChat } from "./ChatsPage";
 import { withAccess } from "../notes/note";
 import { AccessList } from "../notes/AccessList";
 import { openVaults } from "../notes/tools";
 import { ComingAnswer, Mine, Theirs } from "./MessageView";
-import { longDay, sameDay } from "./time";
+import { longDay, sameDay, shortTime } from "./time";
 
 /** Drawn at once when a chat opens; a chat of years would take seconds. */
 const shownAtFirst = 60;
@@ -125,25 +134,96 @@ function VaultsShut({ chat, persona }: { chat: Chat; persona: Persona }) {
   return <p className="mx-auto w-full max-w-[720px] flex-none px-4 pt-2 text-sm text-ink2 md:px-6">{t(profile ? "talk.vaultsNoTools" : "talk.vaultsUnchecked", { name })}</p>;
 }
 
-/** The chat's name, its vaults, and its end. */
-function DetailsPanel({ chat, persona }: { chat: Chat; persona: Persona }) {
+/** The bookmarks of this chat, and everything the user wrote in it, to go there. */
+function Places({ path, persona, go }: { path: readonly Message[]; persona: Persona; go: (message: string) => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const bookmarks = useBookmarks();
+  const marked = path.filter((m) => bookmarks.has(m.id));
+  const mine = path.filter((m) => m.by === "user");
+  return (
+    <>
+      {marked.length > 0 && (
+        <section>
+          <h2 className="text-sm font-semibold text-ink3">{t("talk.bookmarks")}</h2>
+          <ul>
+            {marked.map((m) => (
+              <BookmarkRow key={m.id} bookmark={bookmarks.get(m.id)!} message={m} below={`${m.by === "user" ? t("talk.you") : persona.name || t("gallery.unnamed")} · ${shortTime(m.createdAt)}`} go={() => go(m.id)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {mine.length > 1 && (
+        <section className="grid gap-1">
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-mx-2.5 flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5 text-left leading-snug hover:bg-soft">
+            <ListTree size={18} strokeWidth={1.75} className="flex-none text-ink3" />
+            <span className="flex-1">
+              <b className="block font-semibold">{t("talk.contents")}</b>
+              <small className="block text-sm text-ink3">{t("talk.contentsText")}</small>
+            </span>
+            <ChevronDown size={16} className={`flex-none text-ink3 ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && (
+            <ol className="max-h-[40dvh] overflow-y-auto overscroll-contain">
+              {mine.map((m) => (
+                <li key={m.id}>
+                  <button type="button" onClick={() => go(m.id)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left hover:bg-soft">
+                    <span className="min-w-0 flex-1 truncate">{firstWords(m)}</span>
+                    <small className="flex-none text-[0.8125rem] text-ink3">{shortTime(m.createdAt)}</small>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Everything about the chat but its model: where to go from here, its vaults, its places, its name and its end. */
+function DetailsPanel({ chat, persona, path, go }: { chat: Chat; persona: Persona; path: readonly Message[]; go: (message: string) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const look = useLook();
+  const name = persona.name || t("gallery.unnamed");
   const [title, setTitle] = useState(titleOfChat(chat, persona, ""));
+  const save = () => {
+    const title = titleOfChat(chat, persona, name);
+    const ends = { stopped: t("talk.ends.stopped"), length: t("talk.ends.length"), failed: t("talk.ends.failed") };
+    download(new Blob([asMarkdown(path, { title, persona: name, you: t("talk.you"), ends })], { type: "text/markdown" }), fileNameFor(title, chat.createdAt));
+  };
   const keep = () => {
     if (title.trim() && title.trim() !== titleOfChat(chat, persona, "")) void renameChat(chat.id, title);
   };
   return (
     <>
-      <Link to={`/personas/${persona.id}`} className="inline-flex min-h-11 items-center justify-self-start text-ink2 underline underline-offset-4 hover:text-ink">
-        {t("talk.toPersona", { name: persona.name || t("gallery.unnamed") })}
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Link to={`/personas/${persona.id}`} className="inline-flex min-h-11 items-center text-ink2 underline underline-offset-4 hover:text-ink">
+          {t("talk.toPersona", { name })}
+        </Link>
+        {chat.tip !== null && persona.chatMode === "topic" && (
+          <Link to={`/chats/new/${persona.id}`} className="inline-flex min-h-11 items-center gap-2 text-ink2 underline underline-offset-4 hover:text-ink">
+            <SquarePen size={17} strokeWidth={1.75} />
+            {t("talk.newWith", { name })}
+          </Link>
+        )}
+      </div>
+      <Places path={path} persona={persona} go={go} />
       <VaultsHere chat={chat} persona={persona} />
+      <Segmented label={t("appearance.textSize")} value={look.textSize} choices={textSizes.map((s) => ({ value: s, label: t(`appearance.textSizes.${s}`) }))} change={(textSize) => setLook({ textSize })} />
       {chat.tip !== null && (
         <>
           <Labelled label={t("talk.title")}>
             {(ids) => <input {...ids} type="text" autoComplete="off" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={keep} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && keep()} className={`${fieldLook} h-11`} />}
           </Labelled>
+          <div className="grid justify-items-start gap-1.5">
+            <Button onClick={save}>
+              <Download size={18} />
+              {t("talk.export")}
+            </Button>
+            <p className="text-sm text-ink3">{t("talk.exportText")}</p>
+          </div>
           <Confirmed action={t("talk.remove")} question={t("talk.removeQuestion")} why={t("remove.questionText")} run={() => void deleteChat(chat.id).then(() => navigate("/chats", { replace: true }))} />
         </>
       )}
@@ -151,35 +231,89 @@ function DetailsPanel({ chat, persona }: { chat: Chat; persona: Persona }) {
   );
 }
 
-function Composer({ chat, persona, busy, ready, sent }: { chat: Chat; persona: Persona; busy: boolean; ready: boolean; sent: () => void }) {
+const noFiles: readonly Attached[] = [];
+/** Takes in what is given along with the next message, and says what couldn't be. */
+function useFiles(key: string) {
+  const files = useChats((d) => d.unsentFiles.get(key) ?? noFiles);
+  const [refused, setRefused] = useState<Refused[]>([]);
+  const add = async (chosen: File[]) => {
+    if (chosen.length === 0) return;
+    const now = await readFiles(chosen, useChats.getState().unsentFiles.get(key) ?? noFiles);
+    setUnsentFiles(key, now.files);
+    setRefused(now.refused);
+  };
+  const change = (left: readonly Attached[]) => {
+    setUnsentFiles(key, left);
+    setRefused([]);
+  };
+  return { files, refused, add, change };
+}
+
+function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Chat; persona: Persona; busy: boolean; ready: boolean; /** What the model can read at once, if that is known. */ room: number | null; sent: () => void; given: ReturnType<typeof useFiles> }) {
   const { t } = useTranslation();
   const key = unsentKey(chat);
   const text = useChats((d) => d.unsent.get(key) ?? "");
+  const { files, refused, add, change } = given;
+  const [adding, setAdding] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const size = useMemo(() => files.reduce((n, f) => n + tokensOf(f.text), 0), [files]);
+  const empty = !text.trim() && files.length === 0;
   const submit = () => {
-    if (busy || !ready || !text.trim()) return;
+    if (busy || !ready || empty) return;
     setUnsent(key, "");
+    change([]);
+    setAdding(false);
     sent();
-    void send(chat.id, persona, text);
+    void send(chat.id, persona, text, files);
   };
   const press = (e: KeyboardEvent) => {
-    // On a phone's keyboard Enter is a new line; there is a button beside it.
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia("(pointer: coarse)").matches) return;
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    // On a phone's keyboard Enter is a new line; there is a button beside it. With Ctrl it sends everywhere.
+    if (!e.ctrlKey && !e.metaKey && window.matchMedia("(pointer: coarse)").matches) return;
     e.preventDefault();
     submit();
   };
+  const paste = (e: ClipboardEvent) => {
+    const pasted = [...e.clipboardData.files];
+    // Office programs put a picture of the text beside it.
+    if (pasted.length === 0 || !ready || e.clipboardData.getData("text/plain")) return;
+    e.preventDefault();
+    void add(pasted);
+  };
   const label = t("talk.message", { name: persona.name || t("gallery.unnamed") });
   return (
-    <div className="mx-auto flex w-full max-w-[768px] flex-none items-end gap-2 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
-      <TextArea aria-label={label} placeholder={label} rows={1} value={text} disabled={!ready} onChange={(e) => setUnsent(key, e.target.value)} onKeyDown={press} className="max-h-[40dvh] rounded-[22px]! overflow-y-auto!" />
-      {busy ? (
-        <IconButton label={t("talk.stop")} className="rounded-full! bg-ink text-bg!" onClick={() => stopAnswer(chat.id)}>
-          <Square size={16} fill="currentColor" />
-        </IconButton>
-      ) : (
-        <IconButton label={t("talk.send")} disabled={!ready || !text.trim()} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={submit}>
-          <ArrowUp size={20} />
-        </IconButton>
+    <div ref={box} className="mx-auto grid w-full max-w-[768px] flex-none gap-2 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+      {adding && (
+        <AttachPanel
+          add={(chosen) => {
+            setAdding(false);
+            void add(chosen);
+            box.current!.querySelector("textarea")!.focus();
+          }}
+        />
       )}
+      <Files files={files} remove={(at) => change(files.filter((_, n) => n !== at))} />
+      {refused.map((r, n) => (
+        <p key={n} role="alert" className="text-sm text-danger">
+          {t(r.why === "kind" ? "talk.notText" : "talk.tooLarge", { name: r.name })}
+        </p>
+      ))}
+      {room !== null && size > room && <p className="text-sm text-ink2">{t("talk.tooLong", { n: count(size), room: count(room) })}</p>}
+      <div className="flex min-w-0 items-end gap-2">
+        <IconButton label={t("talk.attach")} aria-expanded={adding} disabled={!ready} className="rounded-full! disabled:text-ink3!" onClick={() => setAdding(!adding)}>
+          <Plus size={22} strokeWidth={1.75} className={adding ? "rotate-45" : ""} />
+        </IconButton>
+        <TextArea aria-label={label} placeholder={label} rows={1} value={text} disabled={!ready} onChange={(e) => setUnsent(key, e.target.value)} onKeyDown={press} onPaste={paste} className="max-h-[40dvh] rounded-[22px]! overflow-y-auto!" />
+        {busy ? (
+          <IconButton label={t("talk.stop")} className="rounded-full! bg-ink text-bg!" onClick={() => stopAnswer(chat.id)}>
+            <Square size={16} fill="currentColor" />
+          </IconButton>
+        ) : (
+          <IconButton label={t("talk.send")} disabled={!ready || empty} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={submit}>
+            <ArrowUp size={20} />
+          </IconButton>
+        )}
+      </div>
     </div>
   );
 }
@@ -200,7 +334,8 @@ function NoModel({ connected }: { connected: boolean }) {
 
 function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
   const { t } = useTranslation();
-  const { state } = useLocation();
+  const { state, key: visit } = useLocation();
+  const navigate = useNavigate();
   const wanted = (state as { message?: string } | null)?.message;
   useTitle(t("nav.chats"));
   const messages = useChats((d) => d.messages);
@@ -265,12 +400,27 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
     atEnd.current = false;
     setAll(true);
     requestAnimationFrame(() => document.getElementById(`m-${wanted}`)?.scrollIntoView({ block: "center" }));
-  }, [wanted, loaded, messages.has(wanted ?? "")]);
+    // `visit`: the same place may be wanted twice.
+  }, [wanted, visit, loaded, messages.has(wanted ?? "")]);
 
   // The same function each time, or every message would be drawn anew with every piece of an answer.
   const personaNow = useRef(persona);
   personaNow.current = persona;
-  const change = useCallback((id: string, text: string) => void rewrite(id, personaNow.current, text), []);
+  const change = useCallback((id: string, text: string, files: readonly Attached[]) => void rewrite(id, personaNow.current, text, files), []);
+  const goOn = useCallback(
+    (from: string) => {
+      const now = useChats.getState().chats.find((c) => c.id === chat.id)!;
+      void branch(from, titleOfChat(now, personaNow.current, t("gallery.unnamed"))).then((made) => made && navigate(`/chats/${made}`));
+    },
+    [chat.id, navigate, t],
+  );
+  const [openedAt] = useState(Date.now);
+  const goTo = (message: string) => {
+    setPanel(undefined);
+    navigate(`/chats/${chat.id}`, { replace: true, state: { message } });
+  };
+  const given = useFiles(unsentKey(chat));
+  const [over, setOver] = useState(false);
   const again = useCallback(() => void tryAgain(chat.id, personaNow.current), [chat.id]);
 
   const used = [...path].reverse().find((m) => m.usage)?.usage;
@@ -281,17 +431,34 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
   const turn = (which: typeof panel) => setPanel(panel === which ? undefined : which);
   const message = (m: Message, n: number) => {
     const before = shown[n - 1];
-    const common = { message: m, versions: places.get(m.id), busy, rewrite: change };
+    const common = { message: m, versions: places.get(m.id), busy, rewrite: change, branch: goOn };
     return (
       <div key={m.id} className="contents">
         {(!before || !sameDay(before.createdAt, m.createdAt)) && <p className="self-center text-[0.8125rem] text-ink3">{longDay(m.createdAt)}</p>}
-        {m.by === "user" ? <Mine {...common} /> : <Theirs {...common} persona={persona} again={m === last && hasModel ? again : undefined} />}
+        {m.by === "user" ? <Mine {...common} /> : <Theirs {...common} persona={persona} fresh={m.createdAt > openedAt} again={m === last && hasModel ? again : undefined} />}
       </div>
     );
   };
 
+  const carriesFiles = (e: DragEvent) => hasModel && e.dataTransfer.types.includes("Files");
   return (
-    <div style={useSpot(persona)} className="flex min-h-0 flex-1 flex-col">
+    <div
+      style={useSpot(persona)}
+      className="relative flex min-h-0 flex-1 flex-col"
+      onDragOver={(e) => {
+        if (!carriesFiles(e)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        if (!carriesFiles(e)) return;
+        e.preventDefault();
+        void given.add([...e.dataTransfer.files]);
+      }}
+    >
+      {over && <p className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-spot bg-tint font-display text-xl font-bold text-spot">{t("talk.drop")}</p>}
       <header className="flex min-h-15 flex-none items-center gap-1 border-b border-line py-1.5 pr-3.5 pl-1 md:pl-3">
         <BackLink to="/chats" />
         <button type="button" aria-expanded={panel === "details"} onClick={() => turn("details")} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1 text-left hover:bg-soft">
@@ -317,7 +484,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
       </header>
       {panel && (
         <div className="max-h-[65%] flex-none overflow-y-auto overscroll-contain border-b border-line bg-side">
-          <div className="mx-auto grid max-w-[720px] gap-5 px-4 py-4 md:px-6">{panel === "model" ? <ModelPanel chat={chat} persona={persona} full={full} /> : <DetailsPanel chat={chat} persona={persona} />}</div>
+          <div className="mx-auto grid max-w-[720px] gap-5 px-4 py-4 md:px-6">{panel === "model" ? <ModelPanel chat={chat} persona={persona} full={full} /> : <DetailsPanel chat={chat} persona={persona} path={path} go={goTo} />}</div>
         </div>
       )}
       <div ref={scroller} data-scroller onScroll={scrolled} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -361,7 +528,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
           </IconButton>
         )}
         <VaultsShut chat={chat} persona={persona} />
-        <Composer chat={chat} persona={persona} busy={busy} ready={hasModel} sent={toEnd} />
+        <Composer chat={chat} persona={persona} busy={busy} ready={hasModel} room={room} sent={toEnd} given={given} />
       </div>
     </div>
   );

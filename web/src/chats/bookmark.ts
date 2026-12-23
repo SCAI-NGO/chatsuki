@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { recordType } from "../storage/records";
+import { type Message, plainText, titleFrom } from "./chat";
+
+/** A message somebody wants to find again. A record of its own under the message's id, as messages never change. */
+export interface Bookmark {
+  id: string;
+  chat: string;
+  /** What the user called it; empty: by its first words. */
+  name: string;
+  createdAt: number;
+}
+
+export const bookmarkType = recordType<Bookmark>("bookmarks", {
+  chat: ["", (v) => typeof v === "string"],
+  name: ["", (v) => typeof v === "string"],
+  createdAt: [0, (v) => typeof v === "number"],
+});
+
+/** The first line that says something, without Markdown's signs at its beginning. */
+export function firstWords(message: Pick<Message, "text" | "files">): string {
+  const lines = plainText(message).split("\n").map((l) => l.replace(/^[\s#>*_`~|-]+|[*_`~|\s]+$/g, "")).filter(Boolean);
+  return titleFrom(lines[0] ?? message.files[0]?.name ?? "") || "…";
+}
+export const nameOf = (bookmark: Bookmark | undefined, message: Pick<Message, "text" | "files">): string => bookmark?.name || firstWords(message);
