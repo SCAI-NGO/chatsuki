@@ -21,15 +21,24 @@ const test = base.extend<{ quiet: void }>({
   ],
 });
 
+/** To an address of a Chatsuki nobody has used yet, past its first page. */
+async function begin(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.getByRole("button", { name: "I'm 18 or over" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to Chatsuki" })).toHaveCount(0);
+  // Kept before the page is left.
+  await page.waitForTimeout(200);
+}
+
 async function make(page: Page, name: string): Promise<void> {
-  await page.goto("/personas/new");
+  await begin(page, "/personas/new");
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: `Create ${name}` }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 }
 
 test("a persona is there again after a reload, with its portrait", async ({ page }) => {
-  await page.goto("/");
+  await begin(page, "/");
   await page.getByRole("link", { name: "New persona" }).first().click();
   await page.getByLabel("Name", { exact: true }).fill("Marek");
   await page.getByTestId("portrait").setInputFiles(join(import.meta.dirname, "portrait.png"));
@@ -106,7 +115,7 @@ test("two tabs show the same", async ({ page, context }) => {
 });
 
 test("colours and language apply at once and stay", async ({ page }) => {
-  await page.goto("/settings/appearance");
+  await begin(page, "/settings/appearance");
   await page.getByLabel("Language").selectOption("ja");
   await expect(page.getByText("昼の色")).toBeVisible();
   await page.getByLabel("言語").selectOption("en");
@@ -118,10 +127,40 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/settings", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/search", "/settings", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
+  }
+});
+
+test("from the first page to somebody ready-made, and back by the search", async ({ page }, info) => {
+  await begin(page, "/");
+  await page.getByRole("button", { name: /^Ilse/ }).click();
+  await expect(page.getByRole("img", { name: "Portrait of Ilse" })).toHaveJSProperty("naturalWidth", 480);
+  await page.getByRole("button", { name: "Create Ilse" }).click();
+  await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
+  const field = page.getByRole("combobox", { name: "Search" });
+  if (info.project.name === "phone") {
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await page.getByRole("link", { name: "Search" }).click();
+    await field.fill("adverbs");
+    await page.getByRole("option", { name: /Ilse/ }).click();
+    await expect(page.getByRole("heading", { name: "Ilse", level: 1 })).toBeVisible();
+    // Where it came from, not the gallery.
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await expect(field).toBeVisible();
+  } else {
+    await page.goto("/settings/you");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("Control+p");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    await page.getByRole("button", { name: "Search" }).click();
+    await field.fill("adverbs");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Ilse", level: 1 })).toBeVisible();
   }
 });
 
@@ -179,11 +218,17 @@ test("the lock keeps everybody out who has neither passphrase nor recovery key",
   await expect(page.getByRole("main").getByText("Zebulonia")).toBeVisible();
 });
 
-test("locking by hand keeps the persona that was being made", async ({ page }) => {
+test("locking by hand keeps the persona that was being made", async ({ page }, info) => {
+  await begin(page, "/personas");
   await lock(page, "four grey herons");
-  await page.getByRole("link", { name: "New persona" }).or(page.getByRole("link", { name: "Personas" })).first().click();
-  if (!page.url().endsWith("/new")) await page.getByRole("link", { name: "New persona" }).first().click();
+  if (info.project.name === "phone") {
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+  }
+  await page.getByRole("link", { name: "New persona" }).first().click();
   await page.getByLabel("Name", { exact: true }).fill("Mar");
+  if (!(await page.getByRole("link", { name: "Settings" }).isVisible())) await page.getByRole("link", { name: "Back", exact: true }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Lock now" }).click();
   await expect(page.getByRole("heading", { name: "Chatsuki is locked" })).toBeVisible();
@@ -193,7 +238,7 @@ test("locking by hand keeps the persona that was being made", async ({ page }) =
 });
 
 test("a backup brings everything back after it was all deleted", async ({ page }) => {
-  await page.goto("/personas/new");
+  await begin(page, "/personas/new");
   await page.getByLabel("Name", { exact: true }).fill("Marek");
   await page.getByTestId("portrait").setInputFiles(join(import.meta.dirname, "portrait.png"));
   await expect(page.getByRole("img", { name: "Portrait of Marek" })).toBeVisible();
@@ -211,9 +256,7 @@ test("a backup brings everything back after it was all deleted", async ({ page }
   await page.goto("/settings/privacy");
   await page.getByRole("button", { name: "Delete everything" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.getByText("Nobody here yet")).toBeVisible();
-
-  await page.getByRole("link", { name: "Restore a backup" }).click();
+  await page.getByRole("button", { name: "I already use Chatsuki" }).click();
   await page.getByTestId("backup").setInputFiles(join(import.meta.dirname, "portrait.png"));
   await open(page, "six blue doors");
   await expect(page.getByRole("alert")).toContainText("not a whole backup");

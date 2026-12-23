@@ -2,11 +2,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { applyLanguage } from "./i18n/i18n";
-import { newPersona, type Persona, personaType } from "./personas/persona";
-import { saveNow, startData } from "./state/data";
+import { newPersona, type Persona, personaType, portraitType } from "./personas/persona";
+import { adultType, saveNow, startData } from "./state/data";
 import { setDraft } from "./state/draft";
 import { setHidePrivate } from "./state/privacy";
 import { memoryStorage } from "./storage/memory";
@@ -20,7 +20,13 @@ beforeEach(() => {
   storage = memoryStorage();
 });
 
+/** The app at an address, for somebody who has said to be an adult. */
 async function open(path: string, ...personas: Partial<Persona>[]): Promise<Persona[]> {
+  await storage.put(adultType, { id: "adult", saidAt: 1 });
+  return openFresh(path, ...personas);
+}
+
+async function openFresh(path: string, ...personas: Partial<Persona>[]): Promise<Persona[]> {
   const kept = personas.map((p, n) => ({ ...newPersona(), createdAt: n, ...p }));
   for (const p of kept) await storage.put(personaType, p);
   await startData(storage);
@@ -131,6 +137,101 @@ describe("hiding private things", () => {
     await open("/personas/{id}", { name: "Mirei" });
     expect(toggle("Adult persona")).toBeDisabled();
     expect(toggle("Adult persona")).toHaveAccessibleDescription(/Not available while private things are hidden/);
+  });
+});
+
+describe("the first start", () => {
+  it("asks for adults before anything else, once", async () => {
+    await openFresh("/personas/new");
+    expect(screen.getByRole("heading", { name: "Welcome to Chatsuki" })).toBeVisible();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    await user.click(button("I'm 18 or over, let's go"));
+    expect(screen.getByLabelText("Name")).toBeVisible();
+    await vi.waitFor(async () => expect((await storage.get(adultType, "adult"))?.saidAt).toBeGreaterThan(0));
+  });
+
+  it("leads to the backup", async () => {
+    await openFresh("/");
+    await user.click(button("I already use Chatsuki and have a backup"));
+    expect(await screen.findByRole("button", { name: "Choose a file" })).toBeVisible();
+  });
+
+  it("isn't one where personas are, hidden ones too", async () => {
+    setHidePrivate(true);
+    await openFresh("/personas", { name: "Akane", adult: true });
+    expect(screen.getByText("Nobody here yet")).toBeVisible();
+  });
+});
+
+describe("the people who come with Chatsuki", () => {
+  beforeEach(() => void vi.stubGlobal("fetch", async () => new Response(Uint8Array.of(1, 2, 3))));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("fill in a new persona, and nothing is kept before it is created", async () => {
+    await open("/personas");
+    await user.click(button(/^Ilse/));
+    expect(await screen.findByLabelText("Name")).toHaveValue("Ilse");
+    expect(screen.getByLabelText("Age")).toHaveValue("64");
+    expect(await storage.list(personaType)).toEqual([]);
+    // Another one instead: nothing was typed that could be lost.
+    await user.click(button(/^Juno/));
+    await vi.waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Juno"));
+    expect(screen.getByLabelText("Age")).toHaveValue("38");
+    await user.click(button("Create Juno"));
+    await screen.findByText(/for good/);
+    expect(await storage.list(personaType)).toMatchObject([{ name: "Juno", spot: "moss", adult: false, portrait: expect.any(String) }]);
+    expect(await storage.list(portraitType)).toHaveLength(1);
+  });
+
+  it("step back once something was typed", async () => {
+    await open("/personas/new");
+    expect(button(/^Ilse/)).toBeVisible();
+    await user.type(screen.getByLabelText("Name"), "M");
+    expect(screen.queryByRole("button", { name: /^Ilse/ })).toBeNull();
+  });
+});
+
+describe("the search", () => {
+  const field = () => screen.getByRole("combobox", { name: "Search" });
+  const finds = () => screen.queryAllByRole("option").map((o) => o.querySelector("b")!.textContent);
+
+  it("finds personas by their instructions, shows where, and goes there", async () => {
+    await open("/search", { name: "Marek", instructions: "You open the fridge first." }, { name: "Ren" });
+    expect(finds()).toEqual(expect.arrayContaining(["Marek", "Ren", "New persona", "Appearance"]));
+    await user.type(field(), "FRIDGE");
+    expect(finds()).toEqual(["Marek"]);
+    expect(screen.getByText("fridge", { selector: "mark" })).toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Marek" })).toBeVisible();
+  });
+
+  it("doesn't know hidden personas, and hides them itself", async () => {
+    await open("/search", { name: "Akane", adult: true }, { name: "Akari" });
+    await user.type(field(), "aka");
+    expect(finds()).toEqual(["Akane", "Akari"]);
+    await user.clear(field());
+    await user.click(screen.getByRole("option", { name: "Hide private things" }));
+    expect(screen.getByRole("option", { name: "Show private things" })).toBeVisible();
+    await user.type(field(), "aka");
+    expect(finds()).toEqual(["Akari"]);
+  });
+
+  it("opens over any page with Ctrl+P and is walked through with the arrows", async () => {
+    await open("/settings/you", { name: "Mirei" }, { name: "Ren" });
+    await user.keyboard("{Control>}p{/Control}");
+    expect(field()).toHaveFocus();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(screen.getByRole("option", { name: "Ren" })).toHaveAttribute("aria-selected", "true");
+    expect(field()).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { name: "Ren" }).id);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Ren" })).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("says so when there is nothing", async () => {
+    await open("/search", { name: "Ren" });
+    await user.type(field(), "xyzzy");
+    expect(screen.getByRole("status")).toHaveTextContent("No match.");
   });
 });
 

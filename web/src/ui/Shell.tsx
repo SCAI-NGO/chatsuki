@@ -1,28 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Library, MessagesSquare, PanelLeft, Plus, SlidersHorizontal, UsersRound } from "lucide-react";
-import { useState } from "react";
+import { Library, MessagesSquare, PanelLeft, Plus, Search, SlidersHorizontal, UsersRound } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Face } from "../personas/Face";
+import { Palette } from "../search/Palette";
 import { useShownPersonas } from "../state/privacy";
 import { IconButton } from "./controls";
 import { Logo } from "./Logo";
+import { isMac, withMod } from "./shortcut";
 
 const places = [
   { to: "/chats", name: "chats", Icon: MessagesSquare },
   { to: "/personas", name: "personas", Icon: UsersRound },
   { to: "/vaults", name: "vaults", Icon: Library },
-  { to: "/settings", name: "settings", Icon: SlidersHorizontal },
+  { to: "/search", name: "search", Icon: Search },
 ] as const;
+const settings = { to: "/settings", name: "settings", Icon: SlidersHorizontal } as const;
 
 const row = (open: boolean) => `flex flex-none items-center gap-3 rounded-[10px] text-[0.9375rem] ${open ? "min-h-10 px-2.5" : "min-h-11 justify-center"}`;
 const link = (open: boolean) => ({ isActive }: { isActive: boolean }) => `${row(open)} hover:bg-line ${isActive ? "bg-line font-semibold" : "font-medium"}`;
 
-function Sidebar() {
+function Sidebar({ search }: { search: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(() => window.innerWidth >= 1024);
   const personas = useShownPersonas();
-  const place = ({ to, name, Icon }: (typeof places)[number]) => (
+  const place = ({ to, name, Icon }: (typeof places)[number] | typeof settings) => (
     <NavLink key={to} to={to} title={open ? undefined : t(`nav.${name}`)} className={link(open)}>
       <Icon size={20} strokeWidth={1.75} className="flex-none" />
       <span className={open ? "flex-1 truncate" : "sr-only"}>{t(`nav.${name}`)}</span>
@@ -42,6 +45,11 @@ function Sidebar() {
         <Plus size={20} className="flex-none" />
         <span className={open ? "truncate" : "sr-only"}>{t("nav.newPersona")}</span>
       </Link>
+      <button type="button" onClick={search} title={open ? undefined : t("nav.search")} className={`${row(open)} text-left font-medium hover:bg-line`}>
+        <Search size={20} strokeWidth={1.75} className="flex-none" />
+        <span className={open ? "flex-1 truncate" : "sr-only"}>{t("nav.search")}</span>
+        {open && <kbd className="font-sans text-[0.8125rem] text-ink3">{isMac() ? "⌘P" : `${t("nav.ctrl")} P`}</kbd>}
+      </button>
       {places.slice(0, 3).map(place)}
       <div className="mt-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-t border-line pt-3">
         {personas.map((p) => {
@@ -54,7 +62,7 @@ function Sidebar() {
           );
         })}
       </div>
-      {place(places[3])}
+      {place(settings)}
     </nav>
   );
 }
@@ -73,13 +81,28 @@ const TabBar = () => {
   );
 };
 
-/** The frame around every page: a sidebar where there is room for one, a bar at the bottom where there isn't. */
-export const Shell = () => (
-  <div className="flex h-dvh flex-col md:flex-row">
-    <Sidebar />
-    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <Outlet />
-    </main>
-    <TabBar />
-  </div>
-);
+/** The frame around every page: a sidebar where there is room for one, else a bar at the bottom of the main places. */
+export function Shell() {
+  const [searching, setSearching] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // Before the browser's Print sees it.
+    const pressed = (e: KeyboardEvent) => {
+      if (!withMod(e, "p")) return;
+      e.preventDefault();
+      setSearching((s) => !s);
+    };
+    document.addEventListener("keydown", pressed, true);
+    return () => document.removeEventListener("keydown", pressed, true);
+  }, []);
+  return (
+    <div className="flex h-dvh flex-col md:flex-row">
+      <Sidebar search={() => setSearching(true)} />
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <Outlet />
+      </main>
+      {places.some((p) => p.to === pathname) && <TabBar />}
+      {searching && <Palette close={() => setSearching(false)} />}
+    </div>
+  );
+}

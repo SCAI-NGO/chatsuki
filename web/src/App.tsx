@@ -5,7 +5,10 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { Gallery } from "./personas/Gallery";
 import { NewPersonaPage } from "./personas/NewPersonaPage";
 import { PersonaPage } from "./personas/PersonaPage";
+import { SearchPage } from "./search/SearchPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { Welcome } from "./start/Welcome";
+import { useData } from "./state/data";
 import { Button, buttonLook } from "./ui/controls";
 import { Logo } from "./ui/Logo";
 import { Empty, Page } from "./ui/Page";
@@ -48,16 +51,22 @@ function Soon({ place }: { place: "chats" | "vaults" }) {
   );
 }
 
-export const App = () => (
-  <Routes>
-    <Route element={<Shell />}>
-      <Route path="/chats" element={<Soon place="chats" />} />
-      <Route path="/vaults" element={<Soon place="vaults" />} />
-      <Route path="/personas" element={<Gallery />} />
-      <Route path="/personas/new" element={<NewPersonaPage />} />
-      <Route path="/personas/:id" element={<PersonaPage />} />
-      <Route path="/settings/:section?" element={<SettingsPage />} />
-      <Route path="*" element={<Navigate to="/personas" replace />} />
-    </Route>
-  </Routes>
-);
+export function App() {
+  // Everybody there counts, the hidden ones too: hiding must not look like a first start.
+  const first = useData((d) => !d.adult && d.personas.length === 0);
+  if (first) return <Welcome />;
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route path="/chats" element={<Soon place="chats" />} />
+        <Route path="/vaults" element={<Soon place="vaults" />} />
+        <Route path="/personas" element={<Gallery />} />
+        <Route path="/personas/new" element={<NewPersonaPage />} />
+        <Route path="/personas/:id" element={<PersonaPage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/settings/:section?" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/personas" replace />} />
+      </Route>
+    </Routes>
+  );
+}

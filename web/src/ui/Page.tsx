@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ArrowLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTitle } from "./hooks";
 
-/** The way up, on a phone, where there is no sidebar. */
+/** Back to where one came from, or up to `to` where that isn't in Chatsuki. On a phone, where there is no sidebar. */
 export function BackLink({ to, className = "" }: { to: string; className?: string }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const go = (e: MouseEvent) => {
+    // The router counts its steps there; at the first one, the browser's own back would leave Chatsuki.
+    if (!((window.history.state as { idx?: number } | null)?.idx ?? 0)) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    navigate(-1);
+  };
   return (
-    <Link to={to} aria-label={t("common.back")} className={`grid size-11 flex-none place-items-center rounded-[11px] hover:bg-soft md:hidden ${className}`}>
+    <Link to={to} replace onClick={go} aria-label={t("common.back")} className={`grid size-11 flex-none place-items-center rounded-[11px] hover:bg-soft md:hidden ${className}`}>
       <ArrowLeft size={20} />
+    </Link>
+  );
+}
+
+/** The way to the settings, on a phone; the sidebar has its own. */
+function SettingsLink() {
+  const { t } = useTranslation();
+  return (
+    <Link to="/settings" aria-label={t("nav.settings")} title={t("nav.settings")} className="grid size-11 flex-none place-items-center rounded-[11px] text-ink2 hover:bg-soft md:hidden">
+      <SlidersHorizontal size={20} strokeWidth={1.75} />
     </Link>
   );
 }
@@ -24,6 +42,7 @@ export function Page({ title, back, action, children }: { title: string; back?: 
         {back && <BackLink to={back} />}
         <h1 className="min-w-0 flex-1 truncate font-display text-2xl font-black">{title}</h1>
         {action}
+        {!back && <SettingsLink />}
       </header>
       <div data-scroller className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {children}

@@ -3,28 +3,39 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { addPersona, changePersona, useData } from "../state/data";
-import { setDraft, useDraft } from "../state/draft";
+import { isUntouched, setDraft, useDraft } from "../state/draft";
 import { Button } from "../ui/controls";
 import { Page } from "../ui/Page";
 import { Editor } from "./Editor";
 import { Hero } from "./Hero";
 import { useSpot } from "./looks";
 import { newPersona, type Persona } from "./persona";
+import { Starters } from "./Starters";
 
 export function NewPersonaPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [first] = useState(() => newPersona(useData.getState().personas));
-  const draft = useDraft() ?? first;
+  const kept = useDraft();
+  const draft = kept ?? first;
   const spot = useSpot(draft);
   const [failed, setFailed] = useState(false);
   const name = draft.name.trim();
 
   // From being kept until its own page shows, the persona and not the draft takes what is typed.
   const created = useRef(false);
-  useEffect(() => () => void (created.current && setDraft(null)), []);
+  const over = useRef(false);
+  useEffect(
+    () => () => {
+      if (!created.current) return;
+      setDraft(null);
+      over.current = true;
+    },
+    [],
+  );
   const change = (part: Partial<Persona>) => {
-    setDraft({ ...(useDraft.getState() ?? first), ...part });
+    // A picture may be read only after the page is left; it must not bring the finished draft back.
+    if (!over.current) setDraft({ ...(useDraft.getState() ?? first), ...part });
     if (created.current) changePersona(draft.id, part);
   };
 
@@ -64,7 +75,12 @@ export function NewPersonaPage() {
           </p>
         )}
         <Hero persona={draft} />
-        <Editor persona={draft} isNew change={change} />
+        {isUntouched(kept) && (
+          <div className="mx-auto max-w-[720px] px-4 pt-6 md:px-6">
+            <Starters />
+          </div>
+        )}
+        <Editor key={draft.id} persona={draft} isNew change={change} />
       </div>
     </Page>
   );

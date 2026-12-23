@@ -114,10 +114,11 @@ function Swatches({ persona, change }: EditorProps) {
 export function LookSection({ persona, change, isNew }: EditorProps) {
   const { t } = useTranslation();
   const text = (key: "name" | "tagline") => (e: React.ChangeEvent<HTMLInputElement>) => change({ [key]: e.target.value } satisfies Partial<Persona>);
+  // On a phone the keyboard would cover the ready-made people above the field.
   return (
     <>
       <div className="grid grid-cols-[1fr_7rem] gap-3 md:grid-cols-[1fr_9rem]">
-        <Labelled label={t("look.name")}>{(ids) => <input {...ids} type="text" autoFocus={isNew} autoComplete="off" maxLength={80} value={persona.name} onChange={text("name")} className={`${fieldLook} h-11.5`} />}</Labelled>
+        <Labelled label={t("look.name")}>{(ids) => <input {...ids} type="text" autoFocus={isNew && window.matchMedia("(pointer: fine)").matches} autoComplete="off" maxLength={80} value={persona.name} onChange={text("name")} className={`${fieldLook} h-11.5`} />}</Labelled>
         <AgeField persona={persona} change={change} />
       </div>
       <Labelled label={t("look.tagline")}>
