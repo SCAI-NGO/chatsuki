@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { connect, connected, field, make, test } from "./base";
+import { connect, connected, field, kept, make, test } from "./base";
 
 // The browser's microphone hears a file: 1.5 s of silence, a synthetic voice that says one sentence, silence; once
 // from the moment it is turned on, or over and over. What finds the speech in it is the real thing.
@@ -52,12 +52,14 @@ async function speechService(page: Page) {
   return got;
 }
 
-async function connectSpeech(page: Page): Promise<void> {
+async function connectSpeech(page: Page, service = "xAI"): Promise<void> {
   await page.goto("/settings/voice");
-  await page.getByRole("button", { name: "Connect: xAI" }).click();
+  await page.getByRole("button", { name: `Connect: ${service}` }).click();
   await page.getByLabel("Key", { exact: true }).fill("made-up");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  // The first voice is there without a choice.
+  await kept(page, "/settings/voice", (p) => p.getByRole("button", { name: /^(Ara|Alma)$/ }));
 }
 
 test("a persona says what is missing, reads aloud and takes dictation", async ({ page, models }) => {
@@ -69,8 +71,6 @@ test("a persona says what is missing, reads aloud and takes dictation", async ({
   await page.getByRole("link", { name: "Voice settings" }).click();
   await expect(page).toHaveURL(/settings\/voice/);
   await connectSpeech(page);
-  // The first voice is there without a choice.
-  await expect(page.getByRole("button", { name: "Ara" })).toBeVisible();
   await page.goto("/chats/new");
   await field(page).fill("Hello");
   await page.getByRole("button", { name: "Send" }).click();
@@ -89,6 +89,46 @@ test("a persona says what is missing, reads aloud and takes dictation", async ({
   expect(got.heard[0]).toBeLessThan(250_000);
 });
 
+test("ElevenLabs writes along while somebody dictates", async ({ page, models }) => {
+  const got = { tokens: 0, seconds: 0, recordings: 0 };
+  connected.add("api.elevenlabs.io");
+  await page.route("https://api.elevenlabs.io/**", async (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "/v2/voices") return route.fulfill({ headers, json: { voices: [{ voice_id: "a", name: "Alma" }], has_more: false } });
+    if (path === "/v1/single-use-token/realtime_scribe") return route.fulfill({ headers, json: { token: `once${++got.tokens}` } });
+    got.recordings++;
+    return route.fulfill({ headers, json: { text: "From the recording" } });
+  });
+  await page.routeWebSocket("wss://api.elevenlabs.io/**", (socket) => {
+    expect(socket.url()).toContain("token=once1");
+    expect(socket.url()).not.toContain("made-up");
+    socket.send(JSON.stringify({ message_type: "session_started" }));
+    socket.onMessage((m) => {
+      const { audio_base_64, commit } = JSON.parse(String(m)) as { audio_base_64: string; commit: boolean };
+      got.seconds += Buffer.from(audio_base_64, "base64").length / 32_000;
+      if (commit) socket.send(JSON.stringify({ message_type: "committed_transcript", text: "Is the lighthouse open tonight?" }));
+      else if (got.seconds > 1) socket.send(JSON.stringify({ message_type: "partial_transcript", text: "Is the lighthouse" }));
+    });
+  });
+  await make(page, "Marek");
+  await connect(page, models);
+  await connectSpeech(page, "ElevenLabs");
+  await page.goto("/chats/new");
+  await page.getByRole("button", { name: /^Dictate/ }).click();
+  const bar = page.getByRole("region", { name: /^Dictate/ });
+  await hear(bar.getByText("Is the lighthouse", { exact: true })).toBeVisible();
+  await expect(field(page)).toHaveValue("");
+  await hear(field(page)).toHaveValue("Is the lighthouse open tonight?");
+  await page.getByRole("button", { name: "Stop dictating" }).click();
+  await expect(bar).toHaveCount(0);
+  expect(got).toMatchObject({ tokens: 1, recordings: 0 });
+  // The sentence and its pause; the silence around them wasn't sent.
+  expect(got.seconds).toBeGreaterThan(2);
+  expect(got.seconds).toBeLessThan(8);
+});
+
 test("somebody talks with a persona, hands free", async ({ page, models }) => {
   const got = await speechService(page);
   await make(page, "Marek");
@@ -97,14 +137,12 @@ test("somebody talks with a persona, hands free", async ({ page, models }) => {
   await page.goto("/chats/new");
   await page.getByRole("button", { name: "Talk", exact: true }).click();
   const bar = page.getByRole("region", { name: "Talk", exact: true });
-  await hear(bar.getByText("Your turn")).toBeVisible();
   await hear(bar.getByText("I hear you.")).toBeVisible();
   await hear(bar.getByText("Marek is speaking")).toBeVisible();
   await expect(page.getByRole("article").getByText("Is the lighthouse open?")).toBeVisible();
   // And again, though the chat has an address of its own now.
-  await hear(bar.getByText("Your turn")).toBeVisible();
+  await hear.poll(() => got.heard.length).toBe(2);
   await hear(bar.getByText("Marek is speaking")).toBeVisible();
-  expect(got.heard).toHaveLength(2);
   await bar.getByRole("button", { name: "End the conversation" }).click();
   await expect(bar).toHaveCount(0);
 });

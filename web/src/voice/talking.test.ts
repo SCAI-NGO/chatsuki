@@ -98,6 +98,40 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+describe("words that come while somebody speaks", () => {
+  const spoken = { pcm: new Float32Array(16000), seconds: 1 };
+
+  it("are shown, and are what is sent; the recording stays here", async () => {
+    startLive(chat);
+    await phase("listening");
+    ears().options.onStart!();
+    ears().options.onWords!("What about");
+    expect(useLive.getState().words).toBe("What about");
+    ears().options.onEnd({ ...spoken, words: Promise.resolve("What about eggs?") });
+    await phase("speaking");
+    expect(said()[0]).toBe("What about eggs?");
+  });
+
+  it("are made from the recording if they fail", async () => {
+    words.push("What about tea?", "And milk?");
+    startLive(chat);
+    await phase("listening");
+    ears().options.onStart!();
+    ears().options.onEnd({ ...spoken, words: Promise.reject(new Error("gone")) });
+    await phase("speaking");
+    expect(said()[0]).toBe("What about tea?");
+    endLive();
+    await quiet();
+    await dictate(chat, "speech");
+    ears().options.onStart!();
+    ears().options.onWords!("And");
+    expect(useDictation.getState().words).toBe("And");
+    ears().options.onEnd({ ...spoken, words: Promise.reject(new Error("gone")) });
+    await vi.waitFor(() => expect(field()).toBe("And milk?"));
+    expect(useDictation.getState().words).toBe("");
+  });
+});
+
 describe("live voice", () => {
   it("hears, asks, speaks, and hears again; the microphone is off while the persona has its turn", async () => {
     startLive(chat);

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { listeners, pick, type ServiceId, serviceIds, services, type Speaker, speakers, SpeechError, transcribe as ask, tryKey, type VoiceList, voicesOf, wav } from "@chatsuki/voice";
+import { type Access, listeners, pick, type ServiceId, serviceIds, services, type Speaker, speakers, SpeechError, streamWords, transcribe as ask, tryKey, type VoiceList, voicesOf, wav, type WordStream } from "@chatsuki/voice";
 import { create } from "zustand";
 import type { Connection } from "../models/records";
+import { direct, via } from "../net/ways";
 import type { Persona } from "../personas/persona";
 import { useModels } from "../state/models";
 import type { Storage } from "../storage/records";
+import type { Spoken } from "./cutter";
 import { type VoiceFailure, voiceFailure } from "./failure";
 import { isKnownKey, speechKeyType, type VoiceRef, type VoiceSettings, voiceSettingsId, voiceType } from "./records";
 
@@ -38,6 +40,9 @@ const sharedKey = (service: ServiceId, connections: readonly Connection[]) => {
 const keyIn = (service: ServiceId, { keys }: Pick<Speech, "keys">, connections: readonly Connection[]) => keys.get(service) ?? sharedKey(service, connections);
 const keyOf = (service: ServiceId) => keyIn(service, useSpeech.getState(), useModels.getState().connections);
 
+/** How a service is asked. Every speech service is asked directly for now; a choice of the way belongs here. */
+const accessTo = (service: ServiceId, key = keyOf(service) ?? ""): Access => ({ key, fetch: via(direct) });
+
 /** Which services can be used, and whether by a key of their own or by a model server's. */
 export function useServices(): ReadonlyMap<ServiceId, "own" | "shared"> {
   const keys = useSpeech((s) => s.keys);
@@ -49,7 +54,7 @@ export function useServices(): ReadonlyMap<ServiceId, "own" | "shared"> {
 export async function connectSpeech(service: ServiceId, typed: string): Promise<VoiceFailure | undefined> {
   const key = typed.trim();
   try {
-    await tryKey(service, key);
+    await tryKey(service, accessTo(service, key));
   } catch (e) {
     return voiceFailure(e);
   }
@@ -95,7 +100,7 @@ export function listOf(speaker: Speaker): Promise<VoiceList> {
   const say = (now: VoiceList | VoiceFailure | "asking") => {
     if (asked.get(speaker.id) === list) useSpeech.setState(({ voices }) => ({ voices: new Map(voices).set(speaker.id, now) }));
   };
-  const list = voicesOf(speaker, keyOf(speaker.service) ?? "");
+  const list = voicesOf(speaker, accessTo(speaker.service));
   asked.set(speaker.id, list);
   say("asking");
   list.then(say, (e: unknown) => {
@@ -115,14 +120,14 @@ const usable = (ref: VoiceRef | null, key: (service: ServiceId) => string | unde
 export type Voices = Pick<Persona, "voice" | "narratorVoice">;
 export interface Speaking {
   speaker: Speaker;
-  key: string;
+  access: Access;
   voice: string;
 }
 /** Who speaks for a persona: its own voice, else the usual one. Null: there is none. */
 export function voiceOf(persona: Voices, part: "dialogue" | "narrator"): Speaking | null {
   const ref = (part === "narrator" ? usable(persona.narratorVoice) : null) ?? usable(persona.voice) ?? usable(useSpeech.getState().settings.usual);
   const speaker = ref && speakerOf(ref);
-  return speaker ? { speaker, key: keyOf(speaker.service)!, voice: ref.voice } : null;
+  return speaker ? { speaker, access: accessTo(speaker.service), voice: ref.voice } : null;
 }
 
 /** Why something with voice can't be done now; each a key under `voice.why`. */
@@ -153,5 +158,18 @@ export const listenerNow = () => pick(listeners, useSpeech.getState().settings.l
 export async function transcribe(pcm: Float32Array<ArrayBuffer>, signal?: AbortSignal): Promise<string> {
   const listener = listenerNow();
   if (!listener) throw new SpeechError("key");
-  return ask(listener, keyOf(listener.service)!, wav(pcm), signal);
+  return ask(listener, accessTo(listener.service), wav(pcm), signal);
+}
+
+/** Gives the words while somebody still speaks, for one time the microphone is on; undefined where the service can't. */
+export function wordStream(): WordStream | undefined {
+  const listener = listenerNow();
+  return listener && streamWords(listener, accessTo(listener.service));
+}
+
+/** What was said: the words that came while it was said, else what the service makes of the recording. */
+export async function wordsOf({ pcm, words }: Pick<Spoken, "pcm" | "words">, signal?: AbortSignal): Promise<string> {
+  const said = await words?.catch(() => undefined);
+  signal?.throwIfAborted();
+  return said ?? transcribe(pcm, signal);
 }

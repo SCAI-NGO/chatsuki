@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Piece, WordStream } from "@chatsuki/voice";
 import { startWorker } from "../workers";
 import { Cutter, frameMs, type Hears, joined, rate, Resampler, type Sensitivity } from "./cutter";
 import tapUrl from "./tap.worklet?worker&url";
@@ -25,6 +26,10 @@ export interface MicrophoneOptions extends Partial<Hears> {
   pauseMs: number;
   /** Every 96 ms: how likely that was speech, 0 to 1. Only in "speech". */
   onFrame?(speech: number, ms: number): void;
+  /** Gives the words while somebody still speaks (services.ts, `wordStream`). It ends with the microphone. */
+  words?: WordStream;
+  /** All the words so far of what is being said. */
+  onWords?(soFar: string): void;
   /** It was unplugged or taken away, or what listens for speech failed. It is closed then. */
   onLost(): void;
 }
@@ -81,7 +86,19 @@ export async function openMicrophone(options: MicrophoneOptions, signal?: AbortS
   source.connect(tap).connect(context.destination);
 
   const session = ++sessions;
-  const cutter = new Cutter({ onStart: () => options.onStart?.(), onEnd: options.onEnd, onMisfire: () => options.onMisfire?.(), onPause: (share) => options.onPause?.(share) }, options.sensitivity, options.pauseMs);
+  let piece: Piece | undefined;
+  const sound = (samples: Float32Array) => {
+    piece ??= options.words?.piece((soFar) => options.onWords?.(soFar));
+    piece?.add(samples);
+  };
+  const said = (pcm: Float32Array<ArrayBuffer>) => {
+    const words = piece?.end();
+    piece = undefined;
+    // Whoever doesn't want them needn't handle that none came.
+    words?.catch(() => {});
+    options.onEnd({ pcm, seconds: pcm.length / rate, ...(words && { words }) });
+  };
+  const cutter = new Cutter({ onStart: () => options.onStart?.(), onSound: sound, onEnd: ({ pcm }) => said(pcm), onMisfire: () => options.onMisfire?.(), onPause: (share) => options.onPause?.(share) }, options.sensitivity, options.pauseMs);
   const resampler = new Resampler(context.sampleRate);
   /** Everything in "hold"; else the frames whose answer is still to come. */
   const waiting: Float32Array[] = [];
@@ -107,6 +124,7 @@ export async function openMicrophone(options: MicrophoneOptions, signal?: AbortS
       ears?.terminate();
       ears = undefined;
     }
+    options.words?.close();
     options.onLost();
   }
 
@@ -119,6 +137,8 @@ export async function openMicrophone(options: MicrophoneOptions, signal?: AbortS
   tap.port.onmessage = ({ data }: MessageEvent<Float32Array<ArrayBuffer>>) =>
     resampler.feed(data, (samples) => {
       waiting.push(samples);
+      // Held for a moment by mistake, nothing of it goes anywhere.
+      if (options.words && options.mode === "hold" && waiting.length >= 5) for (const s of piece ? [samples] : waiting) sound(s);
       if (options.mode === "speech") ears?.postMessage({ session, samples } satisfies Frame);
     });
 
@@ -129,10 +149,14 @@ export async function openMicrophone(options: MicrophoneOptions, signal?: AbortS
     close(throwAway = false) {
       if (!open) return;
       end();
-      if (throwAway) return cutter.drop();
-      if (options.mode === "speech") return cutter.end();
-      const pcm = joined([...waiting, resampler.rest()]);
-      options.onEnd({ pcm, seconds: pcm.length / rate });
+      if (throwAway) cutter.drop();
+      else if (options.mode === "speech") cutter.end();
+      else {
+        const rest = resampler.rest();
+        if (piece) sound(rest);
+        said(joined([...waiting, rest]));
+      }
+      options.words?.close();
     },
   };
 }

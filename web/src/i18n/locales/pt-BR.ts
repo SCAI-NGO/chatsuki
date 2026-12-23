@@ -216,6 +216,7 @@ export default {
     piecesText: "Frases são ouvidas antes. Parágrafos soam mais naturais.",
     listening: "Ditar e conversar",
     listener: "Quem escreve o que você diz",
+    alongText: "O Scribe, da ElevenLabs, mostra suas palavras enquanto você ainda fala.",
     pauseLength: "Pausa que encerra a sua vez",
     pauseText: "Mais longa se você gosta de pensar enquanto fala.",
     surroundings: "Onde você costuma estar",

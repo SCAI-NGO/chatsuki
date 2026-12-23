@@ -71,7 +71,7 @@ async function soundOf(who: Speaking, text: string, signal: AbortSignal, anew = 
   const ask = async () => {
     // A voice that a service took away, or that must not be offered, isn't used because an old setting names it.
     if (!(await listOf(who.speaker)).voices.some((v) => v.id === who.voice)) throw new VoiceGone();
-    return speak(who.speaker, who.key, who.voice, text, signal);
+    return speak(who.speaker, who.access, who.voice, text, signal);
   };
   let sound: Blob;
   try {

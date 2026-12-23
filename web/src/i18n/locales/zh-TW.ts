@@ -216,6 +216,7 @@ export default {
     piecesText: "句子較快聽到。段落聽起來更自然。",
     listening: "聽寫與交談",
     listener: "由誰寫下你說的話",
+    alongText: "ElevenLabs 的 Scribe 會在你還在說話時就顯示文字。",
     pauseLength: "結束你發言的停頓",
     pauseText: "喜歡邊想邊說的話，就設長一點。",
     surroundings: "你通常在哪裡",

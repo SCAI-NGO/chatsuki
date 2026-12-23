@@ -41,19 +41,23 @@ function says(body: string): string {
   return "";
 }
 
-/** Sends a request, as the browser's own `fetch` does. Whoever wants another way there than the direct one, such as a proxy, gives one. */
-export type Send = (url: string, init: RequestInit) => Promise<Response>;
-
-export interface Asking {
-  service: ServiceId;
+/** What it takes to ask a service. */
+export interface Access {
   key: string;
+  /**
+   * Makes the calls: the browser's own, or one that goes another way. Required, so that nobody takes the browser's by
+   * forgetting to say. If it knows why a call can't be made, it throws an error of its own, which is passed on.
+   */
+  fetch: typeof fetch;
+}
+
+export interface Asking extends Access {
+  service: ServiceId;
   signal?: AbortSignal;
-  /** Without one the service is asked directly. */
-  send?: Send;
 }
 
 /** Asks a service. `path` begins with a slash and follows its address, or is a whole address on the same server. */
-export async function request({ service, key, signal, send = fetch }: Asking, path: string, body: FormData | object | undefined, seconds: number): Promise<Response> {
+export async function request({ service, key, signal, fetch }: Asking, path: string, body: FormData | object | undefined, seconds: number): Promise<Response> {
   const headers: Record<string, string> = service === "elevenlabs" ? { "xi-api-key": key } : { Authorization: `Bearer ${key}` };
   // The browser writes the header of a form itself, with the line between its parts.
   const form = body instanceof FormData;
@@ -61,7 +65,7 @@ export async function request({ service, key, signal, send = fetch }: Asking, pa
   const late = AbortSignal.timeout(seconds * 1000);
   let response: Response;
   try {
-    response = await send(path.startsWith("/") ? services[service].address + path : path, {
+    response = await fetch(path.startsWith("/") ? services[service].address + path : path, {
       method: body ? "POST" : "GET",
       headers,
       signal: signal ? AbortSignal.any([signal, late]) : late,
@@ -72,7 +76,8 @@ export async function request({ service, key, signal, send = fetch }: Asking, pa
       ...(body && { body: form ? body : JSON.stringify(body) }),
     });
   } catch (e) {
-    if (signal?.aborted) throw e;
+    // A browser's own says no more than that nothing came back.
+    if (signal?.aborted || !(e instanceof TypeError || e instanceof DOMException)) throw e;
     throw new SpeechError("unreachable");
   }
   if (response.ok) return response;

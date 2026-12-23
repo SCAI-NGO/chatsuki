@@ -27,7 +27,7 @@ All curated by hand, with what each can speak of TEAL. The browser asks them its
 | Service | Reads aloud | Listens |
 |---|---|---|
 | xAI | Grok (sounds and ways of speaking) | Grok |
-| ElevenLabs | Eleven v4, v4 Turbo (moods as well) | Scribe v2 |
+| ElevenLabs | Eleven v4, v4 Turbo (moods as well) | Scribe v2, and Scribe v2 Realtime while somebody speaks |
 | Mistral | – | Voxtral, in the EU |
 | nano-gpt | Grok, Eleven v4, v4 Turbo | Grok |
 
@@ -54,12 +54,24 @@ A conversation without keys: listen, write down, think, speak, listen. Chatsunde
 - After five minutes in which nobody says anything the conversation holds itself, and the microphone is off.
 - Which sentence is being spoken isn't marked in the text.
 
+### Words while somebody speaks
+
+ElevenLabs can write along (Scribe v2 Realtime), as in Kumbu²'s dictation. Whoever chooses Scribe gets it for dictation and for talking, without a setting of its own.
+
+- The browser has the key, so it gets the token for one connection itself. The key is never part of an address.
+- The detector on the device still decides what is speech, when it begins and when a turn ends; the service is told where a piece ends. So the pause and "where you are" mean the same with every service, and silence isn't sent.
+- A piece is sent once it is clear that it is speech, half a second after its beginning and with its beginning. A cough goes nowhere.
+- One connection lasts as long as the microphone is on. The service hangs up after a quarter of a minute without speech; the next piece connects again.
+- **The recording stays the safety net.** If no words come within six seconds, if the connection breaks, or if somebody speaks for longer than 34 seconds in one go (the service would cut it up at 36), the recording is sent as with any other service. Nobody has to say anything twice.
+- The words so far stand in the bar above the field, not in the field: they still change.
+
 ## 5. For other ways to talk
 
 Turns are one part (`web/src/voice/live.ts`), sound another. Whoever builds another way to talk finds:
 
 - the output with its analyser, and the microphone with one, for spectrum and level;
 - the length of the pause that ends a turn, which can change at any time;
+- the words while somebody speaks (`wordStream`, `onWords`), and what was said in the end from either way (`wordsOf`);
 - interrupting by speaking, as an option that is off.
 
 ## 6. My calls, not confirmed by Chris

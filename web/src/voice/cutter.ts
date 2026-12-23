@@ -21,14 +21,24 @@ export const pause = { least: 576, most: 11_520, usual: 1728 } as const;
 /** Kept from before the first sound was noticed, so that no syllable is missing. */
 const beforeFrames = Math.floor(800 / frameMs);
 
+/** Something somebody has said. */
+export interface Spoken {
+  pcm: Float32Array<ArrayBuffer>;
+  seconds: number;
+  /** Its words, if they were asked for while it was said. Rejects if none came: then send the recording. */
+  words?: Promise<string>;
+}
+
 export interface Hears {
   onStart(): void;
   /** Somebody has said something and then nothing for the length of the pause. */
-  onEnd(spoken: { pcm: Float32Array<ArrayBuffer>; seconds: number }): void;
+  onEnd(spoken: Spoken): void;
   /** What began was too short to be speech. */
   onMisfire(): void;
   /** How much of the closing pause has passed, 0 to 1. */
   onPause?(share: number): void;
+  /** The sound of what is being said, from its beginning, as soon as it is clear that it is speech. */
+  onSound?(samples: Float32Array): void;
 }
 
 export function joined(frames: readonly Float32Array[]): Float32Array<ArrayBuffer> {
@@ -48,6 +58,8 @@ export class Cutter {
   /** Frames of speech since it began. */
   private spoken = 0;
   private silent = 0;
+  /** How many of the frames were given to `onSound`. */
+  private told = 0;
   private readonly hears: Hears;
   sensitivity: Sensitivity;
   pauseMs: number;
@@ -70,7 +82,12 @@ export class Cutter {
         this.speaking = true;
         this.hears.onStart();
       }
-    } else if (this.speaking && speech < level.ends) {
+    }
+    if (this.spoken >= level.frames) {
+      for (const f of this.frames.slice(this.told)) this.hears.onSound?.(f);
+      this.told = this.frames.length;
+    }
+    if (this.speaking && speech < level.ends) {
       this.silent++;
       const passed = this.silent * frameMs;
       // At a slightly shorter pause than asked for, as frames have a length.
@@ -95,6 +112,7 @@ export class Cutter {
     this.speaking = false;
     this.spoken = 0;
     this.silent = 0;
+    this.told = 0;
   }
 }
 

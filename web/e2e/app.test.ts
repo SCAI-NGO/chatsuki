@@ -2,7 +2,7 @@
 import { chromium, expect, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { begin, connect, connected, field, make, test } from "./base";
+import { begin, connect, connected, field, kept, make, test } from "./base";
 import { modelServer } from "./modelServer";
 
 test("a persona is there again after a reload, with its portrait", async ({ page }) => {
@@ -478,6 +478,7 @@ test("a backup brings everything back after it was all deleted", async ({ page, 
   await field(page).fill("Which pier?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  await kept(page, "/chats", (p) => p.getByRole("main").getByRole("link", { name: /Lamps by the sea/ }));
   await writeNote(page, "Piers", "burnt down");
   await page.goto("/settings/backup");
   await page.getByRole("button", { name: "Save backup" }).click();

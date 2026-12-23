@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { isJuvenileVoice } from "./juvenile.ts";
-import { type Asking, json, request, type Send, SpeechError } from "./request.ts";
+import { type Access, type Asking, json, request, SpeechError } from "./request.ts";
 import type { ServiceId, Speaker } from "./services.ts";
 
 export interface Voice {
@@ -59,8 +59,8 @@ async function fromElevenLabs(asking: Asking): Promise<VoiceList> {
 }
 
 /** The voices a speaker has. */
-export async function voicesOf(speaker: Speaker, key: string, signal?: AbortSignal, send?: Send): Promise<VoiceList> {
-  const asking: Asking = { service: speaker.service, key, signal, send };
+export async function voicesOf(speaker: Speaker, access: Access, signal?: AbortSignal): Promise<VoiceList> {
+  const asking: Asking = { service: speaker.service, signal, ...access };
   if (speaker.service === "elevenlabs") return fromElevenLabs(asking);
   if (speaker.service === "xai") {
     const said = (await json(await request(asking, "/tts/voices", undefined, 30), signal)) as Row | null;
@@ -75,7 +75,7 @@ export async function voicesOf(speaker: Speaker, key: string, signal?: AbortSign
 }
 
 /** Rejects if the service doesn't take this key. nano-gpt shows its lists to everybody, so there a wrong one comes out with the first use. */
-export async function tryKey(service: ServiceId, key: string, signal?: AbortSignal, send?: Send): Promise<void> {
+export async function tryKey(service: ServiceId, access: Access, signal?: AbortSignal): Promise<void> {
   const cheapest: Record<ServiceId, string> = { xai: "/tts/voices", elevenlabs: "https://api.elevenlabs.io/v2/voices?page_size=1", mistral: "/models", "nano-gpt": "/models" };
-  await json(await request({ service, key, signal, send }, cheapest[service], undefined, 30), signal);
+  await json(await request({ service, signal, ...access }, cheapest[service], undefined, 30), signal);
 }
