@@ -18,6 +18,8 @@ function open(): AudioContext {
     analyser = context.createAnalyser();
     analyser.fftSize = 256;
     analyser.connect(context.destination);
+    // A new one runs by itself.
+    if (paused) void context.suspend().catch(() => {});
   }
   return context;
 }
@@ -75,7 +77,8 @@ export async function play(sound: Blob, { highpass, signal }: { /** Leaves out w
 /** Holds the sound where it is. */
 export async function pauseOutput(): Promise<void> {
   paused = true;
-  if (context?.state === "running") await context.suspend();
+  // Also while it is only just starting.
+  if (context && context.state !== "closed") await context.suspend().catch(() => {});
 }
 /** Goes on from there. */
 export async function resumeOutput(): Promise<void> {

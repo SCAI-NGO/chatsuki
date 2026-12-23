@@ -113,7 +113,8 @@ export function beginChat(persona: string): void {
 }
 
 const begunAs = (id: string) => [...useChats.getState().begun.values()].find((c) => c.id === id);
-const chatOf = (id: string) => useChats.getState().chats.find((c) => c.id === id) ?? begunAs(id);
+/** A chat, also one nobody has written in yet. */
+export const chatOf = (id: string) => useChats.getState().chats.find((c) => c.id === id) ?? begunAs(id);
 
 /** Loads the messages a chat shows, from the last one back. */
 export async function openChat(id: string): Promise<void> {

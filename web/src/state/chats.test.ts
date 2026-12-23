@@ -6,7 +6,7 @@ import { newPersona, type Persona } from "../personas/persona";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
 import { type Asked, fakeOllama } from "../test/models";
-import { beginChat, branch, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, quiet, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, tryAgain, useChats } from "./chats";
+import { beginChat, branch, chatOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, quiet, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, tryAgain, useChats } from "./chats";
 import { bookmarkType } from "../chats/bookmark";
 import { nameBookmark, toggleBookmark, useBookmarks } from "./bookmarks";
 import { addPersona, deletePersona, keepAll, startData } from "./data";
@@ -175,7 +175,8 @@ describe("another chat from here", () => {
     await renameChat(id, "Numbers");
     const [first, answer] = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip);
     const other = (await branch(answer!.id, "Numbers"))!;
-    expect(useChats.getState().chats[0]).toMatchObject({ id: other, persona: persona.id, title: "Numbers (2)", named: "user" });
+    // Not by its place: both may have been used in the same millisecond.
+    expect(chatOf(other)).toMatchObject({ persona: persona.id, title: "Numbers (2)", named: "user" });
     expect(words(other)).toEqual(["One", "Answer to Attachment: a\n```\nb\n```\n\nOne"]);
     expect(words(id)).toHaveLength(4);
     await deleteChat(id);
