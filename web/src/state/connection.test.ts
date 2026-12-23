@@ -222,6 +222,7 @@ describe("another device", () => {
     const key = await removeOthers(passphrase);
     expect(key).toBe(recoveryKeys[1]);
     expect(await one.storage.recovers(key)).toBe(true);
+    await vi.waitFor(() => expect([...world.signedIn.server.stored.values()].find((r) => r.collection === "recovery")?.value).toMatchObject({ key }));
     const again = await deviceLink();
 
     await two.load();
@@ -232,7 +233,8 @@ describe("another device", () => {
     await asked({ ask: "code", wrong: false });
     await proceed({ code: again.link });
     await synced();
-    // Opened with the passphrase, so its lock takes the new recovery key at once.
+    // Its lock takes the new recovery key the next time the passphrase is typed.
+    await two.load();
     await vi.waitFor(async () => expect(await two.storage.recovers(key)).toBe(true));
   });
 

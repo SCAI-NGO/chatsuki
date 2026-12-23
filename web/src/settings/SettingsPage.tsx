@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Archive, ChevronRight, Info, Lock, LockKeyhole, Palette, UserRound } from "lucide-react";
+import { Archive, ChevronRight, Info, Lock, LockKeyhole, MonitorSmartphone, Palette, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, useParams } from "react-router-dom";
+import { needsAttention, useConnection } from "../state/connection";
 import { lockNow, useVault } from "../state/vault";
 import { useWide } from "../ui/hooks";
-import { Page } from "../ui/Page";
+import { Attention, Page } from "../ui/Page";
 import { About } from "./About";
 import { Appearance } from "./Appearance";
 import { Backup } from "./Backup";
+import { Devices } from "./Devices";
 import { Privacy } from "./Privacy";
 import { You } from "./You";
 
@@ -15,6 +17,7 @@ export const settingsSections = [
   { id: "you", Icon: UserRound, Section: You },
   { id: "appearance", Icon: Palette, Section: Appearance },
   { id: "privacy", Icon: Lock, Section: Privacy },
+  { id: "devices", Icon: MonitorSmartphone, Section: Devices },
   { id: "backup", Icon: Archive, Section: Backup },
   { id: "about", Icon: Info, Section: About },
 ] as const;
@@ -25,6 +28,7 @@ export function SettingsPage() {
   const wide = useWide();
   const { section } = useParams();
   const locked = useVault((v) => v.locked);
+  const attention = useConnection(needsAttention);
   const open = settingsSections.find((s) => s.id === section);
   if (section && !open) return <Navigate to="/settings" replace />;
   if (wide && !open) return <Navigate to="/settings/you" replace />;
@@ -39,6 +43,7 @@ export function SettingsPage() {
             <b className="block font-semibold">{t(`settings.${id}`)}</b>
             <small className="block text-sm text-ink3">{t(`settings.${id}Text`)}</small>
           </span>
+          {id === "devices" && attention && <Attention />}
           <ChevronRight size={18} className="flex-none text-ink3 md:hidden" />
         </NavLink>
       ))}

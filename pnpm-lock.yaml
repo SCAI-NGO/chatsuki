@@ -947,7 +947,7 @@ packages:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
   hestia-client@file:web/vendor/hestia-client.tgz:
-    resolution: {integrity: sha512-92EFSgK8G4K1T0DJ/ZsFmxWsraNkA3OH+HwAty6FKmtYd/MGq3JaxTGCUk9Vr005WhdvsPJaxEnsvHpIqtfSWA==, tarball: file:web/vendor/hestia-client.tgz}
+    resolution: {integrity: sha512-3vrntZMeC2xVmF1ZM3VekLLgmksheDoMdPyJXk5wlbfdRXjkT/s1ghtHHSJOW9qeaI3EpISSMERW6iqlmu/SLw==, tarball: file:web/vendor/hestia-client.tgz}
     version: 0.1.0-source
 
   html-encoding-sniffer@7.0.0:

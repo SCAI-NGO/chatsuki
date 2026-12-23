@@ -11,3 +11,6 @@ export async function hestiaAddress(): Promise<string | undefined> {
   const said = (await answer.json().catch(() => ({}))) as { hestia?: unknown };
   return typeof said.hestia === "string" ? said.hestia : "";
 }
+
+/** A server's address as people say it. */
+export const hostOf = (address: string): string => (URL.canParse(address) ? new URL(address).host : address);

@@ -41,6 +41,7 @@ function Secret({ label, hint, error, value, change, complete, autoFocus }: { la
 export function PassphraseForm({
   known,
   fresh,
+  least = shortest,
   action,
   danger,
   submit,
@@ -49,6 +50,8 @@ export function PassphraseForm({
 }: {
   known?: string;
   fresh?: boolean;
+  /** The fewest characters a new one may have. */
+  least?: number;
   action: string;
   danger?: boolean;
   submit: (typed: { known: string; fresh: string }) => Promise<string | undefined>;
@@ -67,7 +70,7 @@ export function PassphraseForm({
     e.preventDefault();
     if (busy) return;
     // By characters as people count them, not by code units.
-    if (fresh && [...typed.fresh].length < shortest) return setWrong({ fresh: t("lock.tooShort", { n: shortest }) });
+    if (fresh && [...typed.fresh].length < least) return setWrong({ fresh: t("lock.tooShort", { n: least }) });
     if (fresh && typed.fresh !== typed.again) return setWrong({ again: t("lock.differ") });
     setBusy(true);
     try {
@@ -84,7 +87,7 @@ export function PassphraseForm({
       {known && <Secret autoFocus label={known} error={wrong.known} value={typed.known} change={set("known")} complete="current-password" />}
       {fresh && (
         <>
-          <Secret autoFocus={!known} label={t("lock.fresh")} hint={t("lock.freshText", { n: shortest })} error={wrong.fresh} value={typed.fresh} change={set("fresh")} complete="new-password" />
+          <Secret autoFocus={!known} label={t("lock.fresh")} hint={t("lock.freshText", { n: least })} error={wrong.fresh} value={typed.fresh} change={set("fresh")} complete="new-password" />
           <Secret label={t("lock.again")} error={wrong.again} value={typed.again} change={set("again")} complete="new-password" />
         </>
       )}

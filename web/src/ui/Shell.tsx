@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Face } from "../personas/Face";
 import { Palette } from "../search/Palette";
+import { isConnected, needsAttention, useConnection } from "../state/connection";
 import { useShownPersonas } from "../state/privacy";
 import { IconButton } from "./controls";
 import { Logo } from "./Logo";
+import { Attention } from "./Page";
 import { isMac, withMod } from "./shortcut";
 
 const places = [
@@ -25,11 +27,14 @@ function Sidebar({ search }: { search: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(() => window.innerWidth >= 1024);
   const personas = useShownPersonas();
+  const connected = useConnection(isConnected);
+  const attention = useConnection(needsAttention);
   const place = ({ to, name, Icon }: (typeof places)[number] | typeof settings) => (
-    <NavLink key={to} to={to} title={open ? undefined : t(`nav.${name}`)} className={link(open)}>
+    <NavLink key={to} to={to} title={open ? undefined : t(`nav.${name}`)} className={(at) => `relative ${link(open)(at)}`}>
       <Icon size={20} strokeWidth={1.75} className="flex-none" />
       <span className={open ? "flex-1 truncate" : "sr-only"}>{t(`nav.${name}`)}</span>
-      {open && name === "settings" && <small className="text-[0.8125rem] font-normal text-ink3">{t("nav.thisDevice")}</small>}
+      {name === "settings" && attention && <Attention className={open ? "" : "absolute top-1.5 right-1.5"} />}
+      {open && name === "settings" && !connected && <small className="text-[0.8125rem] font-normal text-ink3">{t("nav.thisDevice")}</small>}
     </NavLink>
   );
   return (

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isConnected, sharedRecovery, useConnection } from "../state/connection";
 import type { Vaulted } from "../storage/sealed";
 import { Logo } from "../ui/Logo";
 import { useTitle } from "../ui/hooks";
@@ -14,7 +15,8 @@ import { SetLock } from "./SetLock";
  */
 export function LockScreen({ open, start, enter }: { open: (typed: string) => Promise<Vaulted | null>; start: (storage: Vaulted, typed: string) => Promise<void>; enter: () => void }) {
   const { t } = useTranslation();
-  const [recovered, setRecovered] = useState(false);
+  const [recovered, setRecovered] = useState<"alone" | "shared">();
+  const connected = useConnection(isConnected);
   const [lost, setLost] = useState(false);
   useTitle("");
   return (
@@ -22,7 +24,7 @@ export function LockScreen({ open, start, enter }: { open: (typed: string) => Pr
       <div className="grid justify-items-center gap-3 text-center">
         <Logo size={48} />
         <h1 className="font-display text-2xl font-black">{recovered ? t("lock.recoveredTitle") : t("lock.lockedTitle")}</h1>
-        {recovered && <p className="text-ink2">{t("lock.recoveredText")}</p>}
+        {recovered && <p className="text-ink2">{recovered === "shared" && connected ? t("lock.recoveredShared") : t("lock.recoveredText")}</p>}
       </div>
       {recovered ? (
         <SetLock fresh done={enter} />
@@ -34,7 +36,7 @@ export function LockScreen({ open, start, enter }: { open: (typed: string) => Pr
             const storage = await open(known);
             if (!storage) return t("lock.wrong");
             await start(storage, known);
-            if (storage.openedBy === "recovery") setRecovered(true);
+            if (storage.openedBy === "recovery") setRecovered((await sharedRecovery()) === undefined ? "alone" : "shared");
             else enter();
           }}
         />

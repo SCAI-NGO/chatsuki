@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isConnected, useConnection } from "../state/connection";
 import { lockChoices, type LockAfter, opensWith, removeLock, setLockAfter, useVault } from "../state/vault";
 import { Button, Segmented } from "../ui/controls";
 import { PassphraseForm } from "./PassphraseForm";
@@ -12,9 +13,14 @@ type Task = "set" | "change" | "recovery" | "remove";
 export function LockSettings() {
   const { t } = useTranslation();
   const { locked, lockAfter } = useVault();
+  const connected = useConnection(isConnected);
   const [task, setTask] = useState<Task>();
   const close = () => setTask(undefined);
-  const start = (what: Task, label: string) => <Button onClick={() => setTask(what)}>{label}</Button>;
+  const start = (what: Task, label: string, disabled?: boolean) => (
+    <Button disabled={disabled} aria-describedby={disabled ? "lock-needed" : undefined} onClick={() => setTask(what)}>
+      {label}
+    </Button>
+  );
   const minutes = (n: LockAfter) => (n === 0 ? t("lock.byHand") : t("lock.minutes", { n }));
   return (
     <>
@@ -33,12 +39,17 @@ export function LockSettings() {
             <>
               {start("change", t("lock.change"))}
               {start("recovery", t("lock.newRecovery"))}
-              {start("remove", t("lock.remove"))}
+              {start("remove", t("lock.remove"), connected)}
             </>
           ) : (
             start("set", t("lock.set"))
           )}
         </div>
+      )}
+      {task === undefined && locked && connected && (
+        <p id="lock-needed" className="text-sm">
+          {t("lock.needed")}
+        </p>
       )}
       {task !== undefined && (
         <div className="rounded-xl p-4 ring-[1.5px] ring-inset ring-line">

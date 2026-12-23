@@ -6,6 +6,7 @@ import { useShownPersonas } from "../state/privacy";
 import { useData } from "../state/data";
 import { useNotes } from "../state/notes";
 import { isUntouched, useDraft } from "../state/draft";
+import { isConnected, useConnection } from "../state/connection";
 import { backupDue, remindLater, useVault } from "../state/vault";
 import { Button, buttonLook } from "../ui/controls";
 import { useWide } from "../ui/hooks";
@@ -54,14 +55,15 @@ function NewPanel({ panel: { left, width, clip } }: { panel: Panel }) {
   );
 }
 
-/** One line, once a month at most: until there is sync, this browser has the only copy. */
+/** One line, once a month at most: without a connection, this browser has the only copy. */
 function BackupReminder() {
   const { t } = useTranslation();
   const vault = useVault();
+  const connected = useConnection(isConnected);
   const people = useData((d) => d.personas[0]?.createdAt);
   const notes = useNotes((d) => (d.vaults.length > 0 ? Math.min(...d.vaults.map((v) => v.createdAt)) : undefined));
   const oldest = people === undefined || notes === undefined ? (people ?? notes) : Math.min(people, notes);
-  if (!backupDue(oldest, vault)) return null;
+  if (connected || !backupDue(oldest, vault)) return null;
   return (
     <div className="mx-auto flex max-w-[1088px] flex-wrap items-center gap-2 px-4 pt-3 md:px-6">
       <p className="min-w-48 flex-1 text-sm text-ink2">{t("backup.due")}</p>

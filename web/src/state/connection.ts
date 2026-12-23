@@ -331,6 +331,8 @@ export async function changeRecovery(passphrase: string): Promise<string> {
 export async function removeOthers(passphrase: string): Promise<string> {
   await opened();
   await hestia.vault.removeOtherDevices({ passphrase: connection!.secret });
+  // The old one opens nothing any more, even if making another one should fail.
+  await storage.put(recoveryType, { id: recoveryId, key: "" });
   return changeRecovery(passphrase);
 }
 

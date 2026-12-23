@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatLocale } from "../i18n/i18n";
 import { PassphraseForm } from "../lock/PassphraseForm";
+import { isConnected, useConnection } from "../state/connection";
 import { useData } from "../state/data";
 import { useNotes } from "../state/notes";
 import { makeBackup, restoreBackup, useVault } from "../state/vault";
@@ -82,6 +83,7 @@ function Restore() {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const nobody = useData((d) => d.personas.length === 0);
+  const connected = useConnection(isConnected);
   const empty = useNotes((d) => d.vaults.length === 0) && nobody;
   const [file, setFile] = useState<File>();
   const [opened, setOpened] = useState<OpenedBackup>();
@@ -103,13 +105,14 @@ function Restore() {
   return (
     <>
       <p>{t("backup.restoreText")}</p>
+      {connected && <p id="restore-not">{t("backup.connected")}</p>}
       {(state === "unreadable" || state === "failed") && (
         <p role="alert" className="text-danger">
           {state === "failed" ? t("lock.failed") : t("backup.unreadable")}
         </p>
       )}
       {!file && (
-        <Button className="justify-self-start" onClick={() => input.current!.click()}>
+        <Button className="justify-self-start" disabled={connected} aria-describedby={connected ? "restore-not" : undefined} onClick={() => input.current!.click()}>
           <FileUp size={18} />
           {t("backup.choose")}
         </Button>
@@ -173,6 +176,7 @@ function Restore() {
 
 export function Backup() {
   const { t } = useTranslation();
+  const connected = useConnection(isConnected);
   // Unknown until the browser has answered; some can't.
   const [persistent, setPersistent] = useState<boolean>();
   useEffect(() => {
@@ -187,7 +191,7 @@ export function Backup() {
         <Restore />
       </Block>
       <Block title={t("privacy.lossTitle")}>
-        <p>{t("privacy.loss")}</p>
+        <p>{connected ? t("privacy.lossConnected") : t("privacy.loss")}</p>
         {persistent !== undefined && <p>{persistent ? t("privacy.persistent") : t("privacy.notPersistent")}</p>}
         {persistent === false && (
           <Button className="justify-self-start" onClick={() => void navigator.storage.persist().then(setPersistent, () => {})}>
