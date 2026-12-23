@@ -135,8 +135,9 @@ function Drive({ chat, persona, back }: { chat: Chat; persona: Persona; back: st
     else talk.turns.tap();
   }, [talk]);
   const leave = () => navigate(back, { replace: true });
-  const word = phase === "off" ? t("car.start") : trouble ? t(`car.trouble.${trouble}`) : t(`car.${phase as Exclude<typeof phase, "off" | "trouble">}`);
-  const hint = phase === "off" ? t("car.startHint") : trouble ? t("car.again") : echoes && phase === "listening" ? t("car.echoes", { name }) : "";
+  // For the one moment before the talk is there, nothing: it would be read out.
+  const word = !talk ? "" : phase === "off" ? t("car.start") : trouble ? t(`car.trouble.${trouble}`) : t(`car.${phase as Exclude<typeof phase, "off" | "trouble">}`);
+  const hint = !talk ? "" : phase === "off" ? t("car.startHint") : trouble ? t("car.again") : echoes && phase === "listening" ? t("car.echoes", { name }) : "";
   const pill = "pointer-events-auto inline-flex min-h-16 items-center justify-center gap-2.5 rounded-full bg-side/80 px-6 font-semibold ring-[1.5px] ring-line ring-inset hover:ring-ink3";
 
   return (
