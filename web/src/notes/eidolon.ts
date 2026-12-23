@@ -42,7 +42,8 @@ export interface Folder {
 
 /** A vault's notes in their folders, both in Eidolon's order. */
 export function foldersOf(notes: readonly Note[]): Folder {
-  const root = "vault";
+  // Two parts, because Eidolon leaves out the archive, "/<vault>/_archive", which Chatsuki doesn't have.
+  const root = "held/vault";
   const at = new Map(notes.map((n) => [`/${root}/${n.path}`, n]));
   const folder = (f: TreeFolder): Folder => ({ name: f.name, path: f.path.slice(root.length + 2), folders: f.folders.map(folder), notes: f.notes.flatMap((n) => at.get(n.path) ?? []) });
   return folder(treeOf(new HeldVault(root, notes) as unknown as AsVault, root).root);
@@ -64,7 +65,7 @@ export async function findInNotes(vaults: readonly NoteVault[], notes: readonly 
   const at = new Map(notes.map((n) => [`/${n.vault}/${n.path}`, n]));
   const found = new Map<Note, FoundNote>();
   // Several sections of one note may hold it.
-  for (const hit of await search.find(typed.trim(), { max: max * 5 })) {
+  for (const hit of await search.find(typed.trim(), { max: max * 5, archive: true })) {
     const note = at.get(hit.path);
     if (note && !found.has(note)) found.set(note, { note, line: hit.snippet });
   }

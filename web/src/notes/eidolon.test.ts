@@ -35,3 +35,9 @@ describe("a vault's notes through Eidolon", () => {
     expect(await findInNotes([v], [after], "clocks")).toHaveLength(1);
   });
 });
+
+it("hides nothing: a folder that is Kumbu²'s archive is a folder like any other here", async () => {
+  const old = { ...noteType.fresh("old"), vault: "v", path: "_archive/Old.md", text: "bergamot" };
+  expect(foldersOf([old]).folders).toMatchObject([{ name: "_archive", path: "_archive", notes: [old] }]);
+  expect(await findInNotes([{ ...vaultType.fresh("v"), name: "V" }], [old], "bergamot")).toMatchObject([{ note: old }]);
+});
