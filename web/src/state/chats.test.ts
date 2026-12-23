@@ -6,7 +6,9 @@ import { newPersona, type Persona } from "../personas/persona";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
 import { type Asked, fakeOllama } from "../test/models";
-import { beginChat, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, quiet, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, useChats } from "./chats";
+import { beginChat, branch, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, quiet, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, tryAgain, useChats } from "./chats";
+import { bookmarkType } from "../chats/bookmark";
+import { nameBookmark, toggleBookmark, useBookmarks } from "./bookmarks";
 import { addPersona, deletePersona, keepAll, startData } from "./data";
 import { connect, disconnect, loadOffers, useModels } from "./models";
 import { addNote, addVault, changeVault, useNotes } from "./notes";
@@ -138,6 +140,72 @@ describe("a chat", () => {
     await send(id, persona, "Again");
     await settle();
     expect(useChats.getState().chats[0]!.title).toBe("Supper");
+  });
+});
+
+describe("files", () => {
+  const files = [{ name: "list.md", text: "- eggs" }];
+  it("go along, wait with what is typed, and stay when the words are changed", async () => {
+    const id = begin();
+    setUnsentFiles(`new:${persona.id}`, files);
+    await keepAll();
+    await startData(storage);
+    expect(useChats.getState().unsentFiles.get(`new:${persona.id}`)).toEqual(files);
+    setUnsentFiles(`new:${persona.id}`, []);
+    await keepAll();
+    expect(await storage.list(unsentType)).toEqual([]);
+    beginChat(persona.id);
+    const now = useChats.getState().begun.get(persona.id)!.id;
+    expect(now).not.toBe(id);
+    await send(now, persona, "", files);
+    expect(asked.filter((a) => !isTitle(a))[0]!.messages.at(-1)!.content).toBe("Attachment: list.md\n```\n- eggs\n```");
+    expect(useChats.getState().chats[0]!.title).not.toBe("");
+    const first = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip)[0]!;
+    await rewrite(first.id, persona, "What is missing?");
+    expect(asked.filter((a) => !isTitle(a)).at(-1)!.messages.at(-1)!.content).toMatch(/- eggs\n```\n\nWhat is missing\?$/);
+    await settle();
+  });
+});
+
+describe("another chat from here", () => {
+  it("begins as this one did, and neither needs the other", async () => {
+    const id = begin();
+    await send(id, persona, "One", [{ name: "a", text: "b" }]);
+    await send(id, persona, "Two");
+    await renameChat(id, "Numbers");
+    const [first, answer] = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip);
+    const other = (await branch(answer!.id, "Numbers"))!;
+    expect(useChats.getState().chats[0]).toMatchObject({ id: other, persona: persona.id, title: "Numbers (2)", named: "user" });
+    expect(words(other)).toEqual(["One", "Answer to Attachment: a\n```\nb\n```\n\nOne"]);
+    expect(words(id)).toHaveLength(4);
+    await deleteChat(id);
+    await startData(storage);
+    await openChat(other);
+    const [copy] = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip);
+    expect(copy).toEqual({ ...first, id: copy!.id, chat: other });
+    await send(other, persona, "Three");
+    expect(words(other)).toHaveLength(4);
+    const third = await branch(copy!.id, "Numbers (2)");
+    expect(useChats.getState().chats.find((c) => c.id === third)!.title).toBe("Numbers (3)");
+    await settle();
+  });
+});
+
+describe("bookmarks", () => {
+  it("are kept by message, named, taken away, and go with their chat", async () => {
+    const id = begin();
+    await send(id, persona, "One");
+    const [question, answer] = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip);
+    await toggleBookmark(question!);
+    await toggleBookmark(answer!);
+    await nameBookmark(answer!.id, " The point ");
+    await startData(storage);
+    expect(useBookmarks.getState().get(answer!.id)).toMatchObject({ chat: id, name: "The point" });
+    await toggleBookmark(question!);
+    expect((await storage.list(bookmarkType)).map((b) => b.id)).toEqual([answer!.id]);
+    await deleteChat(id);
+    expect(await storage.list(bookmarkType)).toEqual([]);
+    expect(useBookmarks.getState().size).toBe(0);
   });
 });
 

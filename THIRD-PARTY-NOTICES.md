@@ -6,12 +6,13 @@ Chatsuki is licensed under AGPL-3.0-or-later. It contains or builds on the work 
 - **Eidolon** (`@second-circuit/eidolon`, Second Circuit – Association for digital freedom of thought, LGPL-3.0-or-later) puts notes into folders and searches them. The build's list holds the GPL's text for it; what the LGPL adds is below. Unchanged, from [Kumbu²'s repository](https://github.com/SCAI-NGO/kumbukumbu/tree/master/packages/eidolon-core).
 - **hestia-client** (Second Circuit – Association for digital freedom of thought, Apache-2.0) brings sealed data to a Hestia server and back. Its file in `web/vendor` is built from [Hestia's repository](https://github.com/SCAI-NGO/hestia), unchanged. **qr** (MIT or Apache-2.0) draws the code for another device.
 - **CodeMirror** (MIT) is the notes' editor, **react-markdown** and **remark-gfm** (MIT) show them.
+- **KaTeX** with its fonts and **remark-math** (MIT) draw formulas. **highlight.js** (BSD-3-Clause), through **lowlight** (MIT), gives code its colours.
 - **Argon2id** for the passphrase: hash-wasm (MIT) and @noble/hashes (MIT). They run in a worker, which the build's list leaves out, so their licence texts are below.
 - **Colour schemes.** Published palettes, with text colours adjusted for contrast: Catppuccin, Dracula, Everforest, Gruvbox, Nord, One, Rosé Pine, Solarized and Tokyo Night. They are used by their colour values; no code was taken.
 - **Embedding model.** `packages/embeddings` downloads snowflake-arctic-embed-m-v2.0 (Snowflake Inc., Apache-2.0) in 8-bit ONNX form. It isn't part of this repository or the image.
 - **ONNX Runtime Web** (Microsoft, MIT) and **Transformers.js** (Hugging Face, Apache-2.0) run the model. The app uses the first of them to find speech; its licence text is below.
 - **Silero VAD** (Silero Team, MIT) finds speech, in the form in which **vad-web** (ricky0123, ISC) publishes it. Only the model is used. It is loaded by a worker, so the licence texts are below.
-- **Chatsundere** and **Kumbu²**, by the same maintainer: the cryptographic building blocks, the persona's texts, TEAL and the embedding engine come from the first, the theming, the languages' mechanism, the editor's formats and the release process from the second.
+- **Chatsundere** and **Kumbu²**, by the same maintainer: the cryptographic building blocks, the persona's texts, TEAL, the reading of formulas and the embedding engine come from the first, the theming, the languages' mechanism, the editor's formats and the release process from the second.
 - **The portraits of the ready-made personas** (`web/src/personas/starters/`) were made for this project with an image generator (GPT Image, through ElevenLabs). They show nobody real.
 - **The image** is built on nginx (BSD-2-Clause) in the `nginxinc/nginx-unprivileged` image (Apache-2.0), on Alpine Linux.
 

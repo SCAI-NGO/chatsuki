@@ -198,6 +198,22 @@
       font-size: 1em;
     }
   }
+  & .code-block {
+    background: var(--soft);
+    border-radius: 10px;
+    overflow: hidden;
+    & pre {
+      padding-top: 0;
+      background: none;
+      border-radius: 0;
+    }
+  }
+  & .katex {
+    font-size: 1.1em;
+  }
+  & .katex-display {
+    margin: 0.3em 0;
+  }
   & table {
     display: block;
     overflow-x: auto;
@@ -213,4 +229,40 @@
   & hr {
     border-color: var(--line);
   }
+}
+
+/* Code in colours: the few there are, so that every scheme stays readable. */
+.hljs-comment,
+.hljs-quote {
+  color: var(--ink3);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-type,
+.hljs-name,
+.hljs-section,
+.hljs-doctag,
+.hljs-meta .hljs-keyword {
+  color: var(--spot);
+}
+.hljs-title,
+.hljs-section,
+.hljs-strong {
+  font-weight: 600;
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-meta,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--ink2);
+}
+.hljs-deletion {
+  color: var(--danger);
+}
+.hljs-emphasis {
+  font-style: italic;
 }

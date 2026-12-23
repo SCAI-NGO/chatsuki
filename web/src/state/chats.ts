@@ -3,12 +3,14 @@ import { answer, type Call, chat as ask, contextOf, type Effort, effortFor, type
 import { stripTeal } from "@chatsuki/voice";
 import { create } from "zustand";
 import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
+import type { Attached } from "../chats/attached";
 import { type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
 import { aboutVaults, type Hands, type OpenVault, openVaults, toolsFor, useTool } from "../notes/tools";
 import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
+import { dropBookmarks } from "./bookmarks";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
 import { useHidePrivate } from "./privacy";
@@ -35,8 +37,10 @@ interface Chats {
   /** Why the last answer didn't come, by chat. */
   failed: ReadonlyMap<string, Failure>;
   unsent: ReadonlyMap<string, string>;
+  /** What is to go along with it. */
+  unsentFiles: ReadonlyMap<string, readonly Attached[]>;
 }
-export const useChats = create<Chats>(() => ({ chats: [], begun: new Map(), messages: new Map(), coming: new Map(), failed: new Map(), unsent: new Map() }));
+export const useChats = create<Chats>(() => ({ chats: [], begun: new Map(), messages: new Map(), coming: new Map(), failed: new Map(), unsent: new Map(), unsentFiles: new Map() }));
 
 const changed = <V>(map: ReadonlyMap<string, V>, id: string, value: V | undefined): ReadonlyMap<string, V> => {
   const next = new Map(map);
@@ -74,7 +78,15 @@ export async function startChats(from: Storage, currentGeneral: () => General): 
   answers.clear();
   loadingAll = undefined;
   waitingUnsent = new Set();
-  useChats.setState({ begun: new Map(), messages: new Map(), coming: new Map(), failed: new Map(), unsent: new Map((await storage.list(unsentType)).map((u) => [u.id, u.text])) });
+  const typed = await storage.list(unsentType);
+  useChats.setState({
+    begun: new Map(),
+    messages: new Map(),
+    coming: new Map(),
+    failed: new Map(),
+    unsent: new Map(typed.filter((u) => u.text).map((u) => [u.id, u.text])),
+    unsentFiles: new Map(typed.filter((u) => u.files.length > 0).map((u) => [u.id, u.files])),
+  });
   await loadChats();
   storage.watch(chatType.collection, () => void loadChanged());
 }
@@ -318,17 +330,17 @@ async function nameChat(chatId: string, persona: Persona, model: ModelRef): Prom
   if (title && chatOf(chatId)?.named === "start") await changeChat(chatId, { title, named: "model" });
 }
 
-/** Sends what somebody wrote. */
-export async function send(chatId: string, persona: Persona, text: string): Promise<void> {
+/** Sends what somebody wrote, or only files. */
+export async function send(chatId: string, persona: Persona, text: string, files: readonly Attached[] = []): Promise<void> {
   const chat = chatOf(chatId);
-  if (!chat || !text.trim() || answers.has(chatId)) return;
-  await say(chat, persona, chat.tip, text);
+  if (!chat || !(text.trim() || files.length > 0) || answers.has(chatId)) return;
+  await say(chat, persona, chat.tip, text, files);
 }
 
-async function say(chat: Chat, persona: Persona, before: string | null, text: string): Promise<void> {
-  const message = { ...newMessage(chat.id, before, "user"), text: text.trim() };
+async function say(chat: Chat, persona: Persona, before: string | null, text: string, files: readonly Attached[]): Promise<void> {
+  const message = { ...newMessage(chat.id, before, "user"), text: text.trim(), files: [...files] };
   try {
-    await add(message, chat.title ? {} : { title: titleFrom(text) });
+    await add(message, chat.title ? {} : { title: titleFrom(text.trim() || files[0]!.name) });
   } catch {
     fail(chat.id, { trouble: "unsaved", detail: "" });
     return;
@@ -337,11 +349,12 @@ async function say(chat: Chat, persona: Persona, before: string | null, text: st
 }
 
 /** Another version of something the user wrote, and an answer to it. The first one stays. */
-export async function rewrite(id: string, persona: Persona, text: string): Promise<void> {
+export async function rewrite(id: string, persona: Persona, text: string, files?: readonly Attached[]): Promise<void> {
   const old = useChats.getState().messages.get(id);
   const chat = old && chatOf(old.chat);
-  if (!old || !chat || !text.trim() || answers.has(chat.id)) return;
-  await say(chat, persona, old.before, text);
+  const along = files ?? old?.files ?? [];
+  if (!old || !chat || !(text.trim() || along.length > 0) || answers.has(chat.id)) return;
+  await say(chat, persona, old.before, text, along);
 }
 
 /** Another answer in the place of this one, which stays; or the answer that never came. */
@@ -360,6 +373,41 @@ export const showVersion = async (chatId: string, message: string): Promise<void
   fail(chatId, undefined);
   await changeChat(chatId, { tip: endFrom(useChats.getState().messages, message) });
 };
+
+/** The name with the next free number behind it. */
+export function numbered(name: string, taken: readonly string[]): string {
+  const bare = name.replace(/ \(\d+\)$/, "");
+  for (let n = 2; ; n++) if (!taken.includes(`${bare} (${n})`)) return `${bare} (${n})`;
+}
+
+/**
+ * A chat of its own that begins as this one did, up to a message, and gives its id. The messages are copied: either
+ * chat can be deleted without the other.
+ */
+export async function branch(from: string, title: string): Promise<string | undefined> {
+  const { chats, messages } = useChats.getState();
+  const old = chatOf(messages.get(from)?.chat ?? "");
+  if (!old) return undefined;
+  const now = Date.now();
+  const chat: Chat = { ...old, id: crypto.randomUUID(), title: numbered(title, chats.map((c) => c.title)), named: "user", createdAt: now, usedAt: now };
+  let before: string | null = null;
+  const copies = pathTo(messages, from).map((m) => {
+    const copy = { ...m, id: crypto.randomUUID(), chat: chat.id, before };
+    before = copy.id;
+    return copy;
+  });
+  chat.tip = before;
+  try {
+    for (const m of copies) await storage.put(messageType, m);
+    await storage.put(chatType, chat);
+  } catch {
+    for (const m of copies) await storage.delete(messageType, m.id).catch(() => {});
+    fail(old.id, { trouble: "unsaved", detail: "" });
+    return undefined;
+  }
+  useChats.setState((now) => ({ chats: [chat, ...now.chats.filter((c) => c.id !== chat.id)].sort(byUse), messages: new Map([...now.messages, ...copies.map((m) => [m.id, m] as const)]) }));
+  return chat.id;
+}
 
 export const stopAnswer = (chatId: string): void => answers.get(chatId)?.stop.abort();
 
@@ -382,8 +430,10 @@ export async function deleteChat(id: string): Promise<void> {
   // Not from memory: other devices may have written some since.
   const own = (await storage.list(messageType)).filter((m) => m.chat === id);
   for (const m of own) await storage.delete(messageType, m.id);
+  await dropBookmarks(id);
   await storage.delete(chatType, id);
   setUnsent(id, "");
+  setUnsentFiles(id, []);
   useChats.setState(({ chats, messages }) => ({ chats: chats.filter((c) => c.id !== id), messages: new Map([...messages].filter(([, m]) => m.chat !== id)) }));
 }
 
@@ -391,6 +441,7 @@ export async function deleteChat(id: string): Promise<void> {
 export async function deleteChatsWith(persona: string): Promise<void> {
   setBegun(persona, undefined);
   setUnsent(`new:${persona}`, "");
+  setUnsentFiles(`new:${persona}`, []);
   for (const c of useChats.getState().chats.filter((c) => c.persona === persona)) await deleteChat(c.id);
 }
 
@@ -400,6 +451,16 @@ export const unsentKey = (chat: Chat): string => (chat.tip === null ? `new:${cha
 export function setUnsent(key: string, text: string): void {
   if ((useChats.getState().unsent.get(key) ?? "") === text) return;
   useChats.setState(({ unsent }) => ({ unsent: changed(unsent, key, text || undefined) }));
+  keepUnsentSoon(key);
+}
+
+export function setUnsentFiles(key: string, files: readonly Attached[]): void {
+  if (files.length === 0 && !useChats.getState().unsentFiles.has(key)) return;
+  useChats.setState(({ unsentFiles }) => ({ unsentFiles: changed(unsentFiles, key, files.length > 0 ? files : undefined) }));
+  keepUnsentSoon(key);
+}
+
+function keepUnsentSoon(key: string): void {
   waitingUnsent.add(key);
   clearTimeout(unsentTimer);
   unsentTimer = setTimeout(() => void keepUnsent().catch(() => {}), 1_000);
@@ -409,8 +470,9 @@ export async function keepUnsent(): Promise<void> {
   clearTimeout(unsentTimer);
   for (const id of [...waitingUnsent]) {
     waitingUnsent.delete(id);
-    const text = useChats.getState().unsent.get(id);
-    if (text) await storage.put(unsentType, { id, text });
+    const text = useChats.getState().unsent.get(id) ?? "";
+    const files = useChats.getState().unsentFiles.get(id) ?? [];
+    if (text || files.length > 0) await storage.put(unsentType, { id, text, files: [...files] });
     else await storage.delete(unsentType, id);
   }
 }

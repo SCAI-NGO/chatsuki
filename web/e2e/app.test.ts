@@ -171,6 +171,100 @@ test("a chat: written, answered, named, found and still there after a reload", a
   await expect(page.getByText("The barnacle keeper says: And the other?")).toBeInViewport();
 });
 
+const ask = async (page: Page, words: string) => {
+  await field(page).fill(words);
+  await page.getByRole("button", { name: "Send" }).click();
+};
+
+test("files and notes go along with a message", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await writeNote(page, "Harbour", "The pier is green.");
+  await page.goto("/chats/new");
+  await page.getByRole("button", { name: "Add a file or a note" }).click();
+  await page.getByTestId("attach").setInputFiles([{ name: "lamps.csv", mimeType: "text/csv", buffer: Buffer.from("lamp,oil\nred,3") }, { name: "portrait.png", mimeType: "image/png", buffer: readFileSync(join(import.meta.dirname, "portrait.png")) }]);
+  await expect(page.getByRole("alert")).toHaveText("portrait.png isn't text. Only text can be added so far.");
+  await page.getByRole("button", { name: "Add a file or a note" }).click();
+  await page.getByRole("button", { name: /^Harbour/ }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // Not sent yet, and still there.
+  await page.waitForTimeout(1300);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Harbour.md", exact: true })).toBeVisible();
+  await ask(page, "What is in them?");
+  await expect(page.getByText("The barnacle keeper says: What is in them?")).toBeVisible();
+  const sent = models.asked.find((a) => a.messages.at(-1)!.content.includes("What is in them?"))!.messages.at(-1)!.content;
+  expect(sent).toContain("Attachment: lamps.csv\n```\nlamp,oil\nred,3\n```");
+  expect(sent).toContain("The pier is green.");
+  await page.getByRole("button", { name: "lamps.csv", exact: true }).click();
+  await expect(page.getByText("red,3")).toBeVisible();
+});
+
+test("code has colours and becomes a file, formulas are drawn", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await page.goto("/chats/new");
+  models.say(["Look:", "", "```python", "def lamp(n):", '    return "red" * n', "```", "", "It costs $5 or $6.", "", "$$\\sqrt{x^2 + \\vec{y}} = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}$$", "", "And \\(\\frac{a}{b}\\), but \\(\\nonsense{\\)."].join("\n"));
+  await ask(page, "Show me");
+  await expect(page.locator(".hljs-keyword").first()).toHaveText("def");
+  const colour = (at: string) => page.locator(at).first().evaluate((e) => getComputedStyle(e).color);
+  expect(await colour(".hljs-keyword")).not.toBe(await colour(".code-block code"));
+  await expect(page.locator(".katex-display .katex")).toBeVisible();
+  await expect(page.locator(".katex")).toHaveCount(2);
+  // The formula's parts are where they belong: the numerator above the denominator.
+  const [a, b] = await Promise.all(["a", "b"].map((l) => page.locator(".katex-html .mfrac .mathnormal", { hasText: l }).boundingBox()));
+  expect(a!.y).toBeLessThan(b!.y - 4);
+  await expect(page.getByText("It costs $5 or $6.")).toBeVisible();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save as a file" }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/\.py$/);
+  expect(readFileSync(await file.path(), "utf8")).toContain('return "red" * n');
+});
+
+test("a message is marked, found again, taken along and written down", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await writeNote(page, "Harbour", "Green.");
+  await page.goto("/chats/new");
+  for (const words of ["One", "Two", "Three"]) {
+    await ask(page, words);
+    await expect(page.getByText(`The barnacle keeper says: ${words}`)).toBeVisible();
+  }
+  const first = page.getByRole("article").filter({ hasText: "says: One" });
+  await first.getByRole("button", { name: "Bookmark", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  await page.waitForTimeout(200);
+  await page.goto("/chats");
+  await page.getByRole("link", { name: "Bookmarks" }).click();
+  await page.getByRole("button", { name: /^Rename: The barnacle/ }).click();
+  await page.keyboard.type("Of lamps");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Of lamps/ }).click();
+  await expect(first).toBeInViewport();
+  // From the chat's own list as well, and what the user wrote.
+  await page.getByRole("button", { name: /^Lamps by the sea/ }).click();
+  await expect(page.getByRole("button", { name: /^Of lamps/ })).toBeVisible();
+  await page.getByRole("button", { name: /^What you wrote/ }).click();
+  await page.getByRole("button", { name: /^Three/ }).click();
+  await expect(page.getByText("says: Three")).toBeInViewport();
+  await first.getByRole("button", { name: "More" }).click();
+  await first.getByRole("button", { name: "Save as a note" }).click();
+  await first.getByRole("button", { name: "Fogmoor" }).click();
+  await expect(first.getByRole("link", { name: /^Saved in Fogmoor/ })).toBeVisible();
+  await first.getByRole("button", { name: "New chat from here" }).click();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea (2)" })).toBeVisible();
+  await expect(page.getByText("says: Two")).toHaveCount(0);
+  await ask(page, "Four");
+  await expect(page.getByText("says: Four")).toBeVisible();
+  await page.getByRole("button", { name: /^Lamps by the sea \(2\)/ }).click();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save as Markdown" }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/^lamps-by-the-sea-2-\d{4}-\d\d-\d\d\.md$/);
+  expect(readFileSync(await file.path(), "utf8")).toMatch(/One[\s\S]*Four/);
+});
+
 test("another answer and another question stand beside the first", async ({ page, models }) => {
   await make(page, "Marisol");
   await connect(page, models);
@@ -245,7 +339,7 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/vaults", "/search", "/settings", "/settings/models", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
@@ -501,10 +595,12 @@ test("chats with an adult persona go out of sight with it", async ({ page, model
   await field(page).fill("One");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  await page.getByRole("button", { name: "Bookmark", exact: true }).last().click();
+  await page.waitForTimeout(200);
   const chat = page.url();
   await page.goto("/settings/privacy");
   await page.getByRole("switch", { name: "Hide private things" }).click();
-  for (const path of ["/chats", chat, "/chats/new"]) {
+  for (const path of ["/chats", chat, "/chats/new", "/chats/bookmarks"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await expect(page.getByText(/Lamps|Marisol|barnacle/), path).toHaveCount(0);

@@ -7,3 +7,6 @@ export const shortTime = (at: number): string =>
   new Intl.DateTimeFormat(formatLocale(), dayOf(at) === dayOf(Date.now()) ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }).format(at);
 export const longDay = (at: number): string => new Intl.DateTimeFormat(formatLocale(), { weekday: "long", day: "numeric", month: "long" }).format(at);
 export const sameDay = (a: number, b: number): boolean => dayOf(a) === dayOf(b);
+export const longDayAndYear = (at: number): string => new Intl.DateTimeFormat(formatLocale(), { dateStyle: "full" }).format(at);
+/** When exactly, for one message. */
+export const dayAndTime = (at: number): string => new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short" }).format(at);
