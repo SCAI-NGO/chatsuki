@@ -26,3 +26,14 @@ export function readable(colour: string, grounds: readonly string[], light: bool
   }
   return light ? "#000000" : "#ffffff";
 }
+
+export type Rgb = readonly [number, number, number];
+/** The colour as light on a dark ground: at 0 as it is, at 1 as strong as a neon tube of its hue. */
+export function neon(hex: string, vivid: number): Rgb {
+  const rgb = channels(hex);
+  const [high, low] = [Math.max(...rgb), Math.min(...rgb)];
+  if (high === low) return rgb as unknown as Rgb;
+  // The same hue with nothing of white in it but a little, so that it still shines.
+  const pure = rgb.map((v) => 40 + ((v - low) / (high - low)) * 215);
+  return rgb.map((v, i) => Math.round(v + (pure[i]! - v) * vivid)) as unknown as Rgb;
+}
