@@ -15,3 +15,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0009](0009-accounts-live-in-hestia.md) | Accounts live in Hestia, and never open anything |
 | [0010](0010-notes-are-chatsukis-own-sealed-records.md) | Notes are Chatsuki's own sealed records, read with Eidolon |
 | [0011](0011-hestias-format-for-what-leaves-the-device.md) | Hestia's format for what leaves the device, our own for what stays |
+| [0012](0012-measure-what-a-model-can-do.md) | Measure what a model can do, on the server it runs on |
