@@ -9,6 +9,7 @@ RUN npm install -g pnpm@10.32.1
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY web/package.json web/
+COPY web/vendor web/vendor
 COPY packages/crypto/package.json packages/crypto/
 COPY packages/embeddings/package.json packages/embeddings/
 COPY packages/models/package.json packages/models/
@@ -23,6 +24,7 @@ RUN CHATSUKI_VERSION="$VERSION" CHATSUKI_GIT_SHA="$GIT_SHA" pnpm -C web build \
 
 FROM nginxinc/nginx-unprivileged:1.30-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/50-hestia.sh /docker-entrypoint.d/
 COPY --from=build /src/web/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

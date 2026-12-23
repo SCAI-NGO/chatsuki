@@ -5,7 +5,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 ## 1. Principles
 
 - **Whoever runs a server for Chatsuki learns nothing from it.** Encryption happens in the browser, before anything is stored, and later before anything is sent.
-- **No other address but the model servers you connect.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)). An end-to-end test fails on any other request.
+- **No other address but the model servers you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)). An end-to-end test fails on any other request.
 - **A promise is made when it is kept.** What is missing stands in §5 and in the app itself (Settings, Privacy).
 
 ## 2. Threats
@@ -13,6 +13,8 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Who | Can they read a person's data? |
 |---|---|
 | Whoever runs the web server, or takes it over **and only looks** | No. The server hands out files and receives nothing. |
+| Whoever runs the Hestia for several devices, or its admin | No. They see what §4 lists. They can delete or hold back data, and shut somebody out. If the same person runs the web server, the line about changing the app holds too: they could change the app. |
+| Another person on the same Hestia | No. Each has a space of their own under a key of their own. |
 | Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, the chat, and the notes a persona opens in vaults you gave it. A model can't answer what it can't read. On your own hardware that is you. |
 | Somebody on the way to a model server | Over https, no. Over plain http, which servers at home use, whoever is in the same network can. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. See §5, client integrity. |
@@ -31,7 +33,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 - **Slots** wrap the vault key, each another way. A new way in is a new slot.
   - `device`, without an app lock: an AES-256-GCM key that the browser keeps, likewise as an object without readable bytes.
   - `passphrase`, with a lock: a key derived with Argon2id (64 MiB, 3 passes, a random salt), in a worker that ends with it.
-  - `recovery`, with a lock: 32 random bytes, written as groups with a check, shown once and never stored.
+  - `recovery`, with a lock: 32 random bytes, written as groups with a check. Without a connection to other devices it is shown once and never stored; with one, see below.
 - **Setting, changing or removing the lock makes a new vault key** and seals everything anew, in one step. No device slot remains beside a lock ([ADR 0006](adr/0006-a-new-vault-key-with-every-change-of-the-lock.md)).
 - **Locking** loads the page anew, so that keys and readable content leave memory. It happens by hand, after a time without use, and whenever the app is closed.
 - **A backup** is the sealed records with the passphrase's and recovery key's slots and a sealed manifest, which shows a record that is missing, added or exchanged ([ADR 0008](adr/0008-a-backup-is-the-sealed-records-as-they-are.md)). Without a lock it gets a passphrase of its own.
@@ -41,7 +43,19 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 - **Padding** hides the exact length.
 - The sealed format is frozen by a fixture (`packages/crypto/test/record-v1.json`), a backup's by another (`backup-v1.json`): a change that can't open today's records or files fails the tests.
 
-The keys of model servers are fields of such records: sealed on the disk, and part of a backup.
+**What goes to other devices** is sealed a second time over, not twice inside each other: a record is opened on the device and sealed for the way by `hestia-client` ([ADR 0011](adr/0011-hestias-format-for-what-leaves-the-device.md)), under a key that only the devices have.
+
+- **The synced key** is made on the first device. On each one it lies wrapped with 32 random bytes, and both lie among the sealed records. So do the access to the server and everything else about the connection. With the app locked, no script finds any of it.
+- **A connected device has an app lock** with a passphrase of at least 12 characters, and keeps it as long as it is connected.
+- **The account's password** is typed on Hestia's page and checked there with OPAQUE. It opens nothing: whoever knows it gets sealed data.
+- **A new device** needs the account and a code from a device that is in, or the recovery key. The code works once and for ten minutes. It stands behind the `#` of a link, so it reaches no server, and leaves the address when the page opens.
+- **One recovery key** opens the lock of all devices and brings the synced key back. It is kept as a sealed, synced record, so it can be shown again after the passphrase was typed. Whoever has a device open and its passphrase has everything anyway.
+- **"Sign out all others"** ends their access, changes the synced key and makes a new recovery key. What a lost device already holds stays on it, behind its lock.
+- **Another account in the same browser** gets nothing and gives nothing: each account's data has a name of its own at Hestia, and Chatsuki stops where it isn't the one it knows.
+- **What the server can try:** an older record than one already seen, or one that doesn't open, is never taken over. The device keeps its own.
+- On the way to Hestia's page and back, for a few minutes at most, the tab's session storage holds the proof that this page asked, and the device code. Both are removed on return.
+
+The keys of model servers are fields of such records: sealed on the disk, part of a backup, and on all of a person's connected devices.
 
 Portraits are drawn anew in the browser before they are kept, which drops the camera's data and the place.
 
@@ -49,10 +63,11 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `chats`, `messages`, `settings`, for a moment `drafts` and `unsent`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `chats`, `messages`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
 | The browser's history and session files | The app's addresses, with the random ids of personas, chats, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
 | A model server you connected | What is sent to it, your network address, and the address Chatsuki runs at. What it keeps is up to it |
+| The Hestia for several devices | The account's name; how many records there are, which of them are of the same kind, and their padded sizes; to whoever watches it run also when something is written and by which device, and network addresses. No names of kinds, no ids of Chatsuki's, no content: [what Hestia sees](https://github.com/SCAI-NGO/hestia/blob/master/docs/plaintext-declaration.md) |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
 An app address holds the random id of a persona, a chat, a vault or a note. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
@@ -63,7 +78,7 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 
 | Requirement | State |
 |---|---|
-| Encryption at the client, no plaintext at the operator | Done: there is nothing at the operator. Chats go past it, to the model server |
+| Encryption at the client, no plaintext at the operator | Done: the web server has nothing, the Hestia only sealed records. Chats go past both, to the model server |
 | Encryption at rest, keys wrapped, keys per purpose | Done |
 | Free software under a strong copyleft licence | Done: AGPL-3.0-or-later |
 | No logging, no telemetry | Done |
@@ -74,10 +89,10 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 | Disclosure policy, `security.txt` | Done |
 | Deletion by destroying keys | Done: "Delete everything". Deleting one persona deletes its records |
 | App lock and recovery key | Done |
-| Key rotation | Done on one device: every change of the lock. With sync it needs a design |
+| Key rotation | Done: the device's key with every change of the lock, the synced key with "Sign out all others" |
 | A second copy | Done: the encrypted backup |
-| Several devices | Missing; comes with sync |
-| Sign-in without showing the server a password (OPAQUE) | Missing; there is no sign-in yet |
+| Several devices | Done, through Hestia, which awaits its own audit |
+| Sign-in without showing the server a password (OPAQUE) | Done, on Hestia's page |
 | A client the operator can't swap unnoticed | Missing. Reproducible builds make a swap provable, not visible |
 | Audit per release | [Self-audit of 23 December 2026](audits/2026-12-23-self-audit.md) done. One by somebody who didn't write the code is due before the first release that anybody relies on |
 

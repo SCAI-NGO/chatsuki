@@ -268,3 +268,21 @@ it("keeps an answer that is coming and what was being typed when the app locks",
   await keepAll();
   expect(await storage.list(unsentType)).toEqual([]);
 });
+
+it("shows in an open chat what another device has written, and deletes that too", async () => {
+  const heard = new Set<() => void>();
+  storage = { ...storage, watch: (collection, changed) => (collection === "chats" && heard.add(changed), () => {}) };
+  await startData(storage);
+  const id = begin();
+  await send(id, persona, "Hi");
+  await settle();
+  const last = useChats.getState().chats[0]!.tip;
+  await storage.put(messageType, { ...messageType.fresh("a"), chat: id, before: last, text: "From the phone" });
+  await storage.put(messageType, { ...messageType.fresh("b"), chat: id, before: "a", by: "persona", text: "Hello, phone" });
+  await storage.change(chatType, id, { tip: "b" });
+  for (const h of heard) h();
+  await vi.waitFor(() => expect(words(id).slice(-2)).toEqual(["From the phone", "Hello, phone"]));
+  await storage.put(messageType, { ...messageType.fresh("c"), chat: id, before: "b", text: "Unseen" });
+  await deleteChat(id);
+  expect(await storage.list(messageType)).toEqual([]);
+});

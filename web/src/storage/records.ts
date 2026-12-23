@@ -26,6 +26,12 @@ export interface SyncRule<T extends Kept> {
   copy?(row: T, id: string): T;
   /** What this record can't do without: it isn't deleted as long as the record is there. */
   needs?(row: T): Place[];
+  /** What this record is a part of: it goes with it, also if it was written elsewhere at the same time. */
+  partOf?(row: T): Place;
+  /** Deleted stays deleted, also if somebody changed it elsewhere. Without it, what was changed comes back. */
+  deletionWins?: boolean;
+  /** Has the last word on fields (`both`) that two devices changed, where the last change isn't the right one. */
+  settle?(both: ReadonlySet<string>, mine: T, theirs: T): Partial<T>;
 }
 
 /** A kind of record: its collection and its fields, declared once. */
@@ -57,8 +63,11 @@ export function recordType<T extends Kept>(collection: string, fields: Fields<T>
   };
 }
 
-/** What is about this device's connection to a server: what it knows of each record there, and its access. */
-export const deviceCollections: readonly string[] = ["sync", "device"];
+/**
+ * What is about the connection to a server: what this device knows of each record there, its access, and the recovery
+ * key of all its devices. A backup leaves them out: it opens in its own way, and connects nobody.
+ */
+export const connectionCollections: readonly string[] = ["sync", "device", "recovery"];
 
 /** The only way to anything that is kept. Features ask it, never the database, so that sync can come in beneath them. */
 export interface Storage {
