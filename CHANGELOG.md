@@ -9,6 +9,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 ### New
 
 - **Chats.** Answers appear word by word, with the model's thoughts folded above them. Answer again or change what you wrote: every version stays, and you can go back to it. Chats are encrypted, searchable and part of the backup.
+- **How it is said.** Personas laugh, sigh, whisper and tease: TEAL from Chatsundere is in every chat and shows as emojis and styles.
 - **Your own models.** Connect Ollama, llama.cpp, vLLM or a service with an OpenAI-style address; an address is enough. One model for everybody, another for one persona or one chat. What you write goes from your browser straight there. The model server has to allow web pages, and Chatsuki says how.
 - **Chatsuki finds out what a model can do**: whether and how much it thinks, whether it uses tools and sees pictures. On your own hardware that happens by itself after the first answer; where tokens cost money it names their number and waits for you.
 - **Personas on one page.** Look, character, chats, memory and model are one page without sub-pages. A name is enough to begin, every change saves itself, and what depends on a choice opens right below it.

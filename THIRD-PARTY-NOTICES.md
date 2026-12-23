@@ -9,7 +9,7 @@ Chatsuki is licensed under AGPL-3.0-or-later. It contains or builds on the work 
 - **Colour schemes.** Published palettes, with text colours adjusted for contrast: Catppuccin, Dracula, Everforest, Gruvbox, Nord, One, Rosé Pine, Solarized and Tokyo Night. They are used by their colour values; no code was taken.
 - **Embedding model.** `packages/embeddings` downloads snowflake-arctic-embed-m-v2.0 (Snowflake Inc., Apache-2.0) in 8-bit ONNX form. It isn't part of this repository or the image.
 - **ONNX Runtime Web** (Microsoft, MIT) and **Transformers.js** (Hugging Face, Apache-2.0) run the model. They aren't in the app yet.
-- **Chatsundere** and **Kumbu²**, by the same maintainer: the cryptographic building blocks, the persona's texts and the embedding engine come from the first, the theming, the languages' mechanism, the editor's formats and the release process from the second.
+- **Chatsundere** and **Kumbu²**, by the same maintainer: the cryptographic building blocks, the persona's texts, TEAL and the embedding engine come from the first, the theming, the languages' mechanism, the editor's formats and the release process from the second.
 - **The portraits of the ready-made personas** (`web/src/personas/starters/`) were made for this project with an image generator (GPT Image, through ElevenLabs). They show nobody real.
 - **The image** is built on nginx (BSD-2-Clause) in the `nginxinc/nginx-unprivileged` image (Apache-2.0), on Alpine Linux.
 

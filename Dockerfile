@@ -12,6 +12,7 @@ COPY web/package.json web/
 COPY packages/crypto/package.json packages/crypto/
 COPY packages/embeddings/package.json packages/embeddings/
 COPY packages/models/package.json packages/models/
+COPY packages/voice/package.json packages/voice/
 RUN pnpm install --frozen-lockfile --filter @chatsuki/web...
 COPY version.txt LICENSE THIRD-PARTY-NOTICES.md ./
 COPY packages packages

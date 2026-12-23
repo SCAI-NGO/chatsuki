@@ -95,7 +95,29 @@
   }
 }
 
-/* A note, or later a message, as it is read. */
+/* How a persona says something (teal/). */
+.teal-italic,
+.teal-whisper,
+.teal-singing {
+  font-style: italic;
+}
+.teal-whisper {
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}
+.teal-bold {
+  font-weight: 600;
+}
+.teal-slow {
+  letter-spacing: 0.08em;
+}
+.teal-singing::before {
+  content: "♪ ";
+}
+.teal-singing::after {
+  content: " ♪";
+}
+
+/* A note or a message, as it is read. */
 .markdown {
   line-height: 1.65;
   overflow-wrap: anywhere;
