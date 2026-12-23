@@ -30,6 +30,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **Vaults.** Keep notes, stories or a whole world in vaults: Markdown in folders, with an editor that knows headings, lists, tasks and tables. Ctrl+E (⌘E on a Mac) switches between writing and reading. The format is that of Kumbu² and Obsidian.
 - **Two tabs, one note.** If the same text is changed in two tabs at once, both versions are kept, one as a copy marked "conflict".
 - **Who may use a vault.** Give a persona a vault to read, or to read and write, on the persona's page or on the vault's. A chat can open more of them. In the answer you see what was looked up and written, with a link to the note, and undo it with one tap.
+- **Trigger phrases.** Give a note phrases, and it comes into a chat by itself when one of them comes up: the lorebooks of Chatsundere, for the people and places of a world. It works with every model, also one that can't use tools, only where the chat may read the vault, and you see at the message which note came along and why.
 - **Search** finds notes by their title and text, and personas, also by a word in their instructions, settings and commands. It is a place of its own on a phone and opens over any page with Ctrl+P (⌘P on a Mac).
 - **A first page** that says what Chatsuki is and that it is for adults, with the way to a backup for those who already use it.
 - **29 colour schemes** for day and night, with Chatsuki's own as the default. Each persona has a colour that reads on all of them.

@@ -10,6 +10,7 @@ import { Confirmed } from "../ui/Confirmed";
 import { fieldLook, IconButton, Labelled } from "../ui/controls";
 import { BackLink } from "../ui/Page";
 import { withMod } from "../ui/shortcut";
+import { Phrases } from "./Phrases";
 import { folderOf, forbiddenSigns, type Note, pathOf, placeProblem, tidyFolder, titleOf } from "./note";
 
 // The editor and the Markdown reader are the largest parts of the app; only who opens a note waits for them.
@@ -82,7 +83,7 @@ export function NoteView({ note, others }: { note: Note; others: readonly Note[]
         </p>
       )}
       {more && (
-        <div className="grid flex-none gap-4 border-b border-line bg-side px-4 py-4 lg:px-6">
+        <div className="grid max-h-[65%] flex-none gap-4 overflow-y-auto overscroll-contain border-b border-line bg-side px-4 py-4 lg:px-6">
           <Labelled label={t("notes.folder")} hint={t("notes.folderText")} error={problem === "folder" ? said(problem) : undefined}>
             {(ids) => (
               <>
@@ -95,6 +96,7 @@ export function NoteView({ note, others }: { note: Note; others: readonly Note[]
               </>
             )}
           </Labelled>
+          <Phrases note={note} />
           <p className="text-sm text-ink3">{t("notes.changed", { date: new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short" }).format(note.writtenAt) })}</p>
           <Confirmed
             action={t("notes.remove")}

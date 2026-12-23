@@ -211,6 +211,20 @@ export function turnsFor(persona: Persona, instructions: string, path: readonly 
   return [{ role: "system", text: instructions }, ...said.slice(from)];
 }
 
+/** The messages the model reads for sure, however much is left out of a long chat: the last ones, for half its room. */
+export function stillRead(path: readonly Message[], room: number | null): Message[] {
+  if (room === null) return [...path];
+  let left = room / 2;
+  let from = path.length;
+  while (from > 0) {
+    const { text, files, steps } = path[from - 1]!;
+    left -= tokensOf(withFiles(text, files)) + (steps.length > 0 ? tokensOf(JSON.stringify(steps)) : 0);
+    if (left < 0) break;
+    from--;
+  }
+  return path.slice(from);
+}
+
 const shortest = 60;
 /** The first words of a message, as a title until there is a better one. */
 export function titleFrom(words: string): string {

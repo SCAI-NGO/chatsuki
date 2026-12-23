@@ -10,7 +10,7 @@ import { toggleBookmark, useBookmarks } from "../state/bookmarks";
 import { showVersion } from "../state/chats";
 import { Said } from "../teal/Said";
 import { Button, IconButton, TextArea } from "../ui/controls";
-import { type Attached } from "./attached";
+import { type Attached, givenBy } from "./attached";
 import { type Message, plainText } from "./chat";
 import { Files } from "./Files";
 import { piecesOf, type Step } from "./step";
@@ -148,7 +148,7 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite, branc
       </p>
       <div className="-mr-2.5 flex items-center">
         {versions && <Versions message={message} all={versions} disabled={busy} />}
-        <IconButton label={t("talk.edit")} className={small} disabled={busy} onClick={() => (setText(message.text), setFiles(message.files))}>
+        <IconButton label={t("talk.edit")} className={small} disabled={busy} onClick={() => (setText(message.text), setFiles(givenBy(message.files)))}>
           <Pencil {...icon} />
         </IconButton>
         {message.text && <CopyButton text={plainText(message)} />}
