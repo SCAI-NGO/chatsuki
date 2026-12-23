@@ -29,7 +29,7 @@ Everything about taste is a number in `web/src/car/tuning.ts`. The demo has a sl
 
 ## 3. Turns
 
-1. The microphone hands over a piece after every breath (0.6 s). It is transcribed at once, so the end of a turn costs no waiting for it.
+1. The microphone hands over a piece after every breath (0.6 s). It is transcribed at once, so the end of a turn costs no waiting for it. Where the service can write along ([ADR 0018](../../adr/0018-words-while-somebody-speaks.md)), its words are there almost as soon as the piece ends; if none come, the recording is sent.
 2. The words say how long the pause may be: the user's setting (1.7 s) times 0.6 after a finished sentence, times 2.2 after "and", "um" or a comma. Lists of words for all twelve languages, no second model.
 3. **A mistake costs nothing.** The microphone stays open while the reply is thought out. Whoever goes on talking takes the turn back: the reply is dropped, and the question asked anew with everything in it, as another version of the same message. A cough changes nothing, because only words count.
 4. While the persona speaks the microphone is closed. That can be changed.
