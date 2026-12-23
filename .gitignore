@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.log
+*.tsbuildinfo
+.env
+.DS_Store
+.idea/
+.vscode/
+.superpowers/
+.claude/worktrees/
+# The embedding model, fetched by packages/embeddings/scripts/fetch-model.mjs
+packages/embeddings/public/model/
+web/public/model/
+# Playwright
+test-results/
+playwright-report/

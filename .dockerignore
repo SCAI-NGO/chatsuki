@@ -1,0 +1,10 @@
+.git/
+.github/
+.claude/
+.superpowers/
+docs/
+**/node_modules/
+**/dist/
+**/test-results/
+**/public/model/
+.env
