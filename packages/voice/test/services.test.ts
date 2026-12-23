@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listeners, pick, speak, speakers, transcribe, voicesOf, wav } from "../src/index.ts";
+import { listeners, pick, speak, speakers, transcribe, tryKey, voicesOf, wav } from "../src/index.ts";
 
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -152,4 +152,21 @@ it("writes WAV", async () => {
   const letters = (at: number) => String.fromCharCode(...new Uint8Array(view.buffer, at, 4));
   expect([letters(0), letters(8), letters(36), view.getUint32(24, true), view.getUint32(40, true)]).toEqual(["RIFF", "WAVE", "data", 16_000, 8]);
   expect([0, 1, 2, 3].map((n) => view.getInt16(44 + n * 2, true))).toEqual([0, 32767, -32768, 32767]);
+});
+
+describe("another way to a service", () => {
+  it("is taken for every request, and the direct one isn't", async () => {
+    const direct = service(() => sound());
+    const sent: string[] = [];
+    const send = async (url: string) => {
+      sent.push(new URL(url).pathname);
+      return url.endsWith("/tts") ? sound() : Response.json({ text: "Hello", voices: [] });
+    };
+    await speak(speaker("xai/grok-tts"), "k", "eve", "Hello", undefined, send);
+    await transcribe(listener("xai/grok-stt"), "k", wav(new Float32Array(1)), undefined, send);
+    await voicesOf(speaker("elevenlabs/eleven_v4"), "k", undefined, send);
+    await tryKey("mistral", "k", undefined, send);
+    expect(sent).toEqual(["/v1/tts", "/v1/stt", "/v2/voices", "/v1/models"]);
+    expect(direct).toEqual([]);
+  });
 });

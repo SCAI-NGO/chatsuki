@@ -35,6 +35,11 @@ import { titleOfChat } from "./ChatsPage";
 import { withAccess } from "../notes/note";
 import { AccessList } from "../notes/AccessList";
 import { openVaults } from "../notes/tools";
+import { finishDictation, useDictation } from "../voice/dictation";
+import { useVoiceHere } from "../voice/here";
+import { DictateButton, LiveButton, useAloud, VoiceBar } from "../voice/InChat";
+import { useLive } from "../voice/live";
+import { wakeOutput } from "../voice/output";
 import { ComingAnswer, Mine, Theirs } from "./MessageView";
 import { longDay, sameDay, shortTime } from "./time";
 
@@ -259,8 +264,16 @@ function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Cha
   const box = useRef<HTMLDivElement>(null);
   const size = useMemo(() => files.reduce((n, f) => n + tokensOf(f.text), 0), [files]);
   const empty = !text.trim() && files.length === 0;
-  const submit = () => {
-    if (busy || !ready || empty) return;
+  const dictating = useDictation((d) => d.chat === chat.id && d.phase !== "off");
+  const live = useLive((l) => l.chat === chat.id);
+  const submit = async () => {
+    if (busy || !ready || (empty && !dictating)) return;
+    // The answer may be read aloud, and only a tap gives a page its voice.
+    wakeOutput();
+    // What was just said belongs to the message.
+    if (dictating && !(await finishDictation())) return;
+    const text = useChats.getState().unsent.get(key) ?? "";
+    if (!text.trim() && files.length === 0) return;
     setUnsent(key, "");
     change([]);
     setAdding(false);
@@ -272,7 +285,7 @@ function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Cha
     // On a phone's keyboard Enter is a new line; there is a button beside it. With Ctrl it sends everywhere.
     if (!e.ctrlKey && !e.metaKey && window.matchMedia("(pointer: coarse)").matches) return;
     e.preventDefault();
-    submit();
+    void submit();
   };
   const paste = (e: ClipboardEvent) => {
     const pasted = [...e.clipboardData.files];
@@ -305,12 +318,15 @@ function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Cha
           <Plus size={22} strokeWidth={1.75} className={adding ? "rotate-45" : ""} />
         </IconButton>
         <TextArea aria-label={label} placeholder={label} rows={1} value={text} disabled={!ready} onChange={(e) => setUnsent(key, e.target.value)} onKeyDown={press} onPaste={paste} className="max-h-[40dvh] rounded-[22px]! overflow-y-auto!" />
+        {ready && !live && <DictateButton chat={chat.id} />}
         {busy ? (
           <IconButton label={t("talk.stop")} className="rounded-full! bg-ink text-bg!" onClick={() => stopAnswer(chat.id)}>
             <Square size={16} fill="currentColor" />
           </IconButton>
+        ) : ready && empty && !dictating && !live ? (
+          <LiveButton chat={chat.id} persona={persona} />
         ) : (
-          <IconButton label={t("talk.send")} disabled={!ready || empty} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={submit}>
+          <IconButton label={t("talk.send")} disabled={!ready || (empty && !dictating)} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={() => void submit()}>
             <ArrowUp size={20} />
           </IconButton>
         )}
@@ -348,6 +364,8 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
   const [all, setAll] = useState(false);
   const { path, places } = useMemo(() => ({ path: pathTo(messages, coming ? coming.before : chat.tip), places: versions(messages, chat.id) }), [messages, chat.tip, chat.id, coming?.before, coming === undefined]);
   const busy = coming !== undefined;
+  useVoiceHere(chat.id);
+  useAloud(coming?.id, chat.id, persona);
   const last = path.at(-1);
   const shown = all ? path : path.slice(-shownAtFirst);
 
@@ -544,6 +562,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
           </IconButton>
         )}
         <VaultsShut chat={chat} persona={persona} />
+        <VoiceBar chat={chat.id} persona={persona} />
         <Composer chat={chat} persona={persona} busy={busy} ready={hasModel} room={room} sent={toEnd} given={given} />
       </div>
     </div>

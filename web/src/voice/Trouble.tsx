@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useTranslation } from "react-i18next";
+import type { VoiceFailure } from "./failure";
+
+/** What went wrong with a voice or a microphone, and what helps. */
+export function VoiceTrouble({ failure: { trouble, detail } }: { failure: VoiceFailure }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="grid min-w-0 gap-1.5 text-[0.9375rem] leading-snug text-ink2">
+      <p>
+        <b className="text-danger">{t(`voice.trouble.${trouble}`)}</b> {t(`voice.trouble.${trouble}Why`)}
+      </p>
+      {detail && <p className="rounded-lg bg-soft px-3 py-2 text-sm [overflow-wrap:anywhere]">{detail}</p>}
+    </div>
+  );
+}

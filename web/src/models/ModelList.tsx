@@ -62,7 +62,7 @@ export function Offers({ connection, chosen, choose }: { connection: Connection;
   if (!Array.isArray(offered))
     return (
       <div className="grid justify-items-start gap-3 py-2">
-        <Trouble failure={offered} address={connection.address} />
+        <Trouble failure={offered} address={connection.address} way={connection.way} />
         <Button onClick={() => void loadOffers(connection.id)}>{t("start.again")}</Button>
       </div>
     );

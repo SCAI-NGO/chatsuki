@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { type Asking, json, request, SpeechError } from "./request.ts";
+import { type Asking, json, request, type Send, SpeechError } from "./request.ts";
 import type { Speaker } from "./services.ts";
 import { stripTeal } from "./teal.ts";
 
@@ -27,8 +27,8 @@ const audio = async (response: Response, signal?: AbortSignal): Promise<Blob> =>
 const safeInPath = (id: string) => id !== "" && id !== "." && id !== ".." && !/[/\\?#]/.test(id);
 
 /** One piece of text as speech. TEAL that this speaker can't speak is taken out first. */
-export async function speak(speaker: Speaker, key: string, voice: string, text: string, signal?: AbortSignal): Promise<Blob> {
-  const asking: Asking = { service: speaker.service, key, signal };
+export async function speak(speaker: Speaker, key: string, voice: string, text: string, signal?: AbortSignal, send?: Send): Promise<Blob> {
+  const asking: Asking = { service: speaker.service, key, signal, send };
   const said = stripTeal(text, speaker.teal);
   const ask = (path: string, body: object) => request(asking, path, body, 120).then((r) => audio(r, signal));
   if (speaker.service === "xai") return ask("/tts", { text: said, voice_id: voice, language: "auto" });

@@ -4,7 +4,10 @@ import { useTranslation } from "react-i18next";
 import { ConnectForm } from "../models/ConnectForm";
 import { CheckState, Offers } from "../models/ModelList";
 import { type Connection, nameOf } from "../models/records";
-import { changeConnection, chooseUsual, disconnect, useModels } from "../state/models";
+import { Trouble } from "../models/Trouble";
+import { WayChoice } from "../models/WayChoice";
+import type { Way } from "../net/ways";
+import { changeConnection, chooseUsual, chooseWay, disconnect, type Failure, useModels } from "../state/models";
 import { Block } from "../ui/Block";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, Switch } from "../ui/controls";
@@ -15,6 +18,11 @@ function Connected({ connection }: { connection: Connection }) {
   const { t } = useTranslation();
   const usual = useModels((m) => m.usual);
   const [open, setOpen] = useState(false);
+  const [closed, setClosed] = useState<{ way: Way; failure: Failure }>();
+  const take = async (way: Way) => {
+    const failure = await chooseWay(connection.id, way);
+    setClosed(failure && { way, failure });
+  };
   const name = nameOf(connection);
   return (
     <section aria-label={name} className="rounded-2xl p-4 ring-[1.5px] ring-line">
@@ -34,6 +42,8 @@ function Connected({ connection }: { connection: Connection }) {
       {open && (
         <div className="grid gap-4 pt-3">
           <Switch label={t("models.own")} hint={t("models.ownText")} on={connection.own} change={(own) => void changeConnection(connection.id, { own })} />
+          <WayChoice way={connection.way} change={(way) => void take(way)} address={connection.address} />
+          {closed && <Trouble failure={closed.failure} address={connection.address} way={closed.way} />}
           <ConnectForm known={connection} done={() => setOpen(false)} />
           <Confirmed action={t("models.remove")} question={t("models.removeQuestion", { name })} why={t("models.removeText")} run={() => void disconnect(connection.id)} />
         </div>

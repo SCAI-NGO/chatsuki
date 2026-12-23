@@ -1,4 +1,4 @@
-# 0017. The words decide when a turn ends, and a turn can be taken back
+# 0019. The words decide when a turn ends, and a turn can be taken back
 
 - **Date:** 2026-12-23
 - **Status:** Accepted

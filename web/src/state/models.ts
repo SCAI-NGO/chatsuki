@@ -2,6 +2,7 @@
 import { about, type Kind, type Offer, offers, probe, recognise, type Server, ServerError, tidyAddress, type Trouble } from "@chatsuki/models";
 import { create } from "zustand";
 import { type Connection, connectionType, type KnownModel, knownId, knownType, type ModelRef, usualId, usualType } from "../models/records";
+import { allow, direct, sameWay, via, type Way } from "../net/ways";
 import type { Storage } from "../storage/records";
 
 /** Why something with a server didn't work. */
@@ -61,16 +62,21 @@ export async function startModels(from: Storage, whenQuiet: () => Promise<void>)
 export const connectionOf = (ref: ModelRef | null) => useModels.getState().connections.find((c) => c.id === ref?.connection);
 export const profileOf = (ref: ModelRef | null) => (ref ? (useModels.getState().known.get(knownId(ref))?.profile ?? null) : null);
 
+/** A connection as something to ask, by the way it goes. */
+export const serverOf = ({ address, key, kind, way }: Connection): Server => ({ address, key, kind, fetch: via(way) });
+
 /** Finds out what is at an address and keeps it. */
-export async function connect(typed: string, key: string): Promise<Connection | Failure> {
+export async function connect(typed: string, key: string, way: Way = direct): Promise<Connection | Failure> {
   const address = tidyAddress(typed);
   if (!address) return { trouble: "address", detail: "" };
   try {
-    const { kind } = await recognise(address, key.trim());
-    const offered = await offers({ address, key: key.trim(), kind });
+    await allow(way, address);
+    const server = await recognise({ address, key: key.trim(), fetch: via(way) });
+    const { kind } = server;
+    const offered = await offers(server);
     const before = useModels.getState().connections.find((c) => c.address === address);
     const own: Record<Kind, boolean> = { ollama: true, llamacpp: true, vllm: true, openai: false };
-    const connection: Connection = { id: crypto.randomUUID(), own: own[kind], createdAt: Date.now(), ...before, address, key: key.trim(), kind };
+    const connection: Connection = { id: crypto.randomUUID(), own: own[kind], createdAt: Date.now(), ...before, address, key: key.trim(), kind, way };
     await storage.put(connectionType, connection);
     useModels.setState((m) => ({ connections: [...m.connections.filter((c) => c.id !== connection.id), connection].sort((a, b) => a.createdAt - b.createdAt), offered: withValue(m.offered, connection.id, offered) }));
     // A single model needs no choice.
@@ -84,6 +90,21 @@ export async function connect(typed: string, key: string): Promise<Connection | 
 export async function changeConnection(id: string, change: Partial<Pick<Connection, "own">>): Promise<void> {
   const row = await storage.change<Connection>(connectionType, id, change);
   if (row) useModels.setState((m) => ({ connections: m.connections.map((c) => (c.id === id ? row : c)) }));
+}
+
+/** Has a connection go another way from now on, if that way may ask its address. */
+export async function chooseWay(id: string, way: Way): Promise<Failure | undefined> {
+  const connection = useModels.getState().connections.find((c) => c.id === id);
+  if (!connection || sameWay(connection.way, way)) return undefined;
+  try {
+    await allow(way, connection.address);
+    const row = await storage.change<Connection>(connectionType, id, { way });
+    if (row) useModels.setState((m) => ({ connections: m.connections.map((c) => (c.id === id ? row : c)) }));
+  } catch (e) {
+    return failureOf(e);
+  }
+  void loadOffers(id, true);
+  return undefined;
 }
 
 /** The connection with all that was found out about its models. */
@@ -112,7 +133,7 @@ export async function loadOffers(id: string, anew = false): Promise<void> {
   if (!connection || (Array.isArray(before) && !anew)) return;
   const say = (now: Offer[] | Failure | "asking") => useModels.setState((m) => ({ offered: withValue(m.offered, id, now) }));
   if (!before) say("asking");
-  const asked = offers(connection)
+  const asked = offers(serverOf(connection))
     .then(say, (e: unknown) => say(failureOf(e)))
     .finally(() => asking.delete(id));
   asking.set(id, asked);
@@ -148,8 +169,7 @@ export function check(ref: ModelRef): Promise<void> {
   last = last.then(async () => {
     try {
       stop.signal.throwIfAborted();
-      const server: Server = connection;
-      const profile = await probe(server, ref.model, { signal: stop.signal, turn: quiet, step: (done, of) => say({ done, of }) });
+      const profile = await probe(serverOf(connection), ref.model, { signal: stop.signal, turn: quiet, step: (done, of) => say({ done, of }) });
       const known = { id, connection: ref.connection, model: ref.model, profile };
       if (!connectionOf(ref)) return;
       await storage.put(knownType, known);
@@ -188,6 +208,6 @@ export async function freshen(ref: ModelRef): Promise<void> {
   await loadOffers(ref.connection);
   if (!isFree(ref)) return;
   const profile = profileOf(ref);
-  const same = profile && (await about(connection, ref.model).then((a) => a.mark === profile.mark, () => true));
+  const same = profile && (await about(serverOf(connection), ref.model).then((a) => a.mark === profile.mark, () => true));
   if (!same) await check(ref);
 }

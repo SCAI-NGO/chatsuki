@@ -56,7 +56,7 @@ const overdue = () => {
 };
 const lockIfOverdue = () => void (overdue() && lockNow());
 
-/** Somebody is using the app: a touch, or a voice where nobody touches anything. */
+/** Somebody uses the app: they touched it, or talk with it. */
 export function stillUsed(): void {
   // The first touch after a long sleep mustn't count as use before anybody has looked at the clock.
   if (overdue()) {

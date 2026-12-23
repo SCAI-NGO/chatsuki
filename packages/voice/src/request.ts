@@ -41,14 +41,19 @@ function says(body: string): string {
   return "";
 }
 
+/** Sends a request, as the browser's own `fetch` does. Whoever wants another way there than the direct one, such as a proxy, gives one. */
+export type Send = (url: string, init: RequestInit) => Promise<Response>;
+
 export interface Asking {
   service: ServiceId;
   key: string;
   signal?: AbortSignal;
+  /** Without one the service is asked directly. */
+  send?: Send;
 }
 
 /** Asks a service. `path` begins with a slash and follows its address, or is a whole address on the same server. */
-export async function request({ service, key, signal }: Asking, path: string, body: FormData | object | undefined, seconds: number): Promise<Response> {
+export async function request({ service, key, signal, send = fetch }: Asking, path: string, body: FormData | object | undefined, seconds: number): Promise<Response> {
   const headers: Record<string, string> = service === "elevenlabs" ? { "xi-api-key": key } : { Authorization: `Bearer ${key}` };
   // The browser writes the header of a form itself, with the line between its parts.
   const form = body instanceof FormData;
@@ -56,7 +61,7 @@ export async function request({ service, key, signal }: Asking, path: string, bo
   const late = AbortSignal.timeout(seconds * 1000);
   let response: Response;
   try {
-    response = await fetch(path.startsWith("/") ? services[service].address + path : path, {
+    response = await send(path.startsWith("/") ? services[service].address + path : path, {
       method: body ? "POST" : "GET",
       headers,
       signal: signal ? AbortSignal.any([signal, late]) : late,

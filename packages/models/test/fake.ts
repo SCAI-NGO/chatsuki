@@ -28,4 +28,4 @@ export function serve(answers: Answers, other = () => new Response("not found", 
   return asked;
 }
 
-export const at = (kind: Server["kind"], key = ""): Server => ({ address: "http://models.test", kind, key });
+export const at = (kind: Server["kind"], key = ""): Server => ({ address: "http://models.test", kind, key, fetch: (to, init) => fetch(to, init) });

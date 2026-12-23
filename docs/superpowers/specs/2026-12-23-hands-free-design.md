@@ -3,7 +3,7 @@
 - **Date:** 23 December 2026
 - **Asked for by:** Chris: a mode for the car in which nobody has to press or look. The spectrum is in the lines around an orb, the orb is the loudness meter, the microphone shows as well, and talking over the persona can be switched off. Built ahead of being judged; Chris tests it with sound on 24 December.
 - **Idea of the look:** Ann, in her fork of Chatsundere. The drawing here is new.
-- **Decision record:** [0017](../../adr/0017-the-words-decide-when-a-turn-ends.md)
+- **Decision record:** [0019](../../adr/0019-the-words-decide-when-a-turn-ends.md)
 - **Builds on:** the microphone, the speech services and the reading aloud of [TEAL and voice](2026-12-23-teal-and-voice-design.md). It has turns of its own, not live voice's.
 
 ## 1. What there is

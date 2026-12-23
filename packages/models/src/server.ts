@@ -12,7 +12,15 @@ export interface Server {
   kind: Kind;
   /** Empty: it asks for none. */
   key: string;
+  /**
+   * Makes the calls: the browser's own, or one that goes another way. Required, so that nobody takes the browser's by
+   * forgetting to say. If it knows why a call can't be made, it throws a ServerError; anything else means that nothing
+   * came back.
+   */
+  fetch: typeof fetch;
 }
+/** What is needed to ask it anything. */
+type Asked = Omit<Server, "kind">;
 
 /** Why a server gave no answer that can be used. */
 export type Trouble =
@@ -25,7 +33,13 @@ export type Trouble =
   /** Too much asked of it at the moment. */
   | "busy"
   /** It answered with an error; `detail` is its own words. */
-  | "refused";
+  | "refused"
+  /** Who was to make the call isn't there: the computer at home is off, or no longer connected. */
+  | "away"
+  /** Who was to make the call may not call this address yet; `detail` is the address. */
+  | "forbidden"
+  /** Who was to make the call takes only addresses with https. */
+  | "plain";
 
 export class ServerError extends Error {
   override name = "ServerError";
@@ -86,7 +100,7 @@ const says = (body: string): string => {
 };
 
 /** Asks a server; an answer that is an error is thrown. */
-export async function ask(server: Pick<Server, "address" | "key">, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+export async function ask(server: Asked, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let response: Response;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -105,9 +119,9 @@ export async function ask(server: Pick<Server, "address" | "key">, path: string,
       // Lets a page that came over https ask a plain http address at home, where the browser knows how (Chromium).
       ...(space && { targetAddressSpace: space }),
     };
-    response = await fetch(server.address + path, options);
+    response = await server.fetch(server.address + path, options);
   } catch (e) {
-    if (signal?.aborted) throw e;
+    if (signal?.aborted || e instanceof ServerError) throw e;
     throw new ServerError("unreachable");
   }
   if (response.ok) return response;
@@ -117,7 +131,7 @@ export async function ask(server: Pick<Server, "address" | "key">, path: string,
 }
 
 /** What a server answers, if it is JSON. Some answer every path they don't know with a web page and "200 OK". */
-export async function askJson(server: Pick<Server, "address" | "key">, path: string, body?: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {
+export async function askJson(server: Asked, path: string, body?: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const response = await ask(server, path, body, signal);
   let said: unknown;
   try {
@@ -135,8 +149,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
 /** Finds out what runs at an address. */
-export async function recognise(address: string, key: string, signal?: AbortSignal): Promise<Server> {
-  const at = { address, key };
+export async function recognise(at: Asked, signal?: AbortSignal): Promise<Server> {
   // All of them know this list, and two sign it.
   const listed = await askJson(at, "/v1/models", undefined, signal).catch((e: unknown) => {
     if (e instanceof ServerError && (e.trouble === "stranger" || e.status === 404)) return undefined;

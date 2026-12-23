@@ -4,6 +4,8 @@ import { pathTo } from "../chats/chat";
 import type { Persona } from "../personas/persona";
 import { rewrite, send, stopAnswer, tryAgain, useChats } from "../state/chats";
 import { stillUsed } from "../state/vault";
+import { dropDictation } from "../voice/dictation";
+import { endLive } from "../voice/live";
 import { type Microphone, openMicrophone } from "../voice/microphone";
 import { outputAnalyser, wakeOutput } from "../voice/output";
 import { transcribe, useSpeech } from "../voice/services";
@@ -37,9 +39,12 @@ class Ear {
   }
 }
 
+/** A piece of what was said, at 16 kHz. */
+type Pcm = Float32Array<ArrayBuffer>;
+
 /** One conversation without hands: the turns, tied to the microphone, the chat and the persona's voice. */
 export interface Talk {
-  turns: Turns<Float32Array>;
+  turns: Turns<Pcm>;
   /** Call it in a tap: the browser lets nothing sound before one. */
   start(): void;
   leave(): void;
@@ -107,7 +112,7 @@ export function talkIn(chatId: string, persona: () => Persona, changed: () => vo
       openMicrophone(
         {
           mode: "speech",
-          sensitivity: useSpeech.getState().sensitivity,
+          sensitivity: useSpeech.getState().settings.sensitivity,
           pauseMs: tuning.turns.breath,
           onStart: () => turns.started(),
           onEnd: ({ pcm }) => turns.closed(pcm),
@@ -177,7 +182,7 @@ export function talkIn(chatId: string, persona: () => Persona, changed: () => vo
     },
   };
 
-  const turns = new Turns<Float32Array>(
+  const turns = new Turns<Pcm>(
     ports,
     () => {
       const { pause, mayBarge } = useCarSettings.getState();
@@ -193,6 +198,10 @@ export function talkIn(chatId: string, persona: () => Persona, changed: () => vo
   return {
     turns,
     start() {
+      // One conversation at a time: the chat may have been speaking or listening.
+      endLive();
+      dropDictation();
+      stopSpeaking();
       wakeOutput();
       signs ??= new AudioContext();
       void signs.resume().catch(() => {});

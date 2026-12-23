@@ -13,7 +13,8 @@ import { asProperties, schemeFor } from "../theme/schemes";
 import { spotOn, spots } from "../theme/spots";
 import { Switch } from "../ui/controls";
 import { useTitle } from "../ui/hooks";
-import { useCanListen, useCanSpeak } from "../voice/services";
+import { useVoiceHere } from "../voice/here";
+import { useCanListen, useCanSpeak, type VoiceGap } from "../voice/services";
 import { holdScreen, letScreen } from "../voice/wakeLock";
 import { Meter } from "./levels";
 import { Orb } from "./orb";
@@ -104,6 +105,7 @@ function Drive({ chat, persona, back }: { chat: Chat; persona: Persona; back: st
   personaNow.current = persona;
   const [talk, setTalk] = useState<Talk>();
   const foot = useRef<HTMLDivElement>(null);
+  useVoiceHere(chat.id);
   // Only a tap in Chatsuki brings this; a reload loses the right to make a sound and asks for another.
   const tapped = (from as { tapped?: boolean } | null)?.tapped === true;
 
@@ -170,19 +172,18 @@ function Drive({ chat, persona, back }: { chat: Chat; persona: Persona; back: st
   );
 }
 
-/** Why the mode can't begin here, as a text key; null: it can. The chat's button asks the same. */
-export function useCarReason(chat: Chat, persona: Persona): "model" | "listen" | "speak" | null {
+/** Why the mode can't begin here; null: it can. */
+function useReason(chat: Chat, persona: Persona): "noModel" | VoiceGap | null {
   const usual = useModels((m) => m.usual);
   const connections = useModels((m) => m.connections);
   const deaf = useCanListen();
   const mute = useCanSpeak(persona);
-  if (!choiceOf(chat, persona, usual, connections).model) return "model";
-  return deaf ? "listen" : mute ? "speak" : null;
+  return choiceOf(chat, persona, usual, connections).model ? (deaf ?? mute) : "noModel";
 }
 
 function Checked({ chat, persona }: { chat: Chat; persona: Persona }) {
   const { t } = useTranslation();
-  const reason = useCarReason(chat, persona);
+  const reason = useReason(chat, persona);
   const back = chat.tip === null ? `/chats/new/${persona.id}` : `/chats/${chat.id}`;
   const [loaded, setLoaded] = useState(false);
   useEffect(() => void openChat(chat.id).finally(() => setLoaded(true)), [chat.id]);
@@ -190,10 +191,12 @@ function Checked({ chat, persona }: { chat: Chat; persona: Persona }) {
   return (
     <div className="grid h-full place-content-center justify-items-center gap-4 px-6 text-center">
       <h1 className="font-display text-2xl font-black">{t("car.open")}</h1>
-      <p className="max-w-md text-ink2">{t(`car.needs.${reason}`, { name: persona.name || t("gallery.unnamed") })}</p>
-      <Link to={reason === "model" ? "/settings/models" : "/settings/voice"} className="inline-flex min-h-11 items-center underline underline-offset-4">
-        {t("nav.settings")}
-      </Link>
+      <p className="max-w-md text-ink2">{reason === "noModel" ? t("car.needs") : t(`voice.why.${reason}`)}</p>
+      {reason !== "noMicrophone" && (
+        <Link to={reason === "noModel" ? "/settings/models" : "/settings/voice"} className="inline-flex min-h-11 items-center underline underline-offset-4">
+          {t("nav.settings")}
+        </Link>
+      )}
       <Link to={back} className="inline-flex min-h-11 items-center text-ink2 underline underline-offset-4">
         {t("car.leave")}
       </Link>
