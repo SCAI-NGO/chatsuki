@@ -455,8 +455,8 @@ test("locking by hand keeps the persona that was being made", async ({ page }, i
   }
   await page.getByRole("link", { name: "New persona" }).first().click();
   await page.getByLabel("Name", { exact: true }).fill("Mar");
-  if (!(await page.getByRole("link", { name: "Settings" }).isVisible())) await page.getByRole("link", { name: "Back", exact: true }).click();
-  await page.getByRole("link", { name: "Settings" }).click();
+  if (!(await page.getByRole("link", { name: /^Settings/ }).isVisible())) await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page.getByRole("link", { name: /^Settings/ }).click();
   await page.getByRole("button", { name: "Lock now" }).click();
   await expect(page.getByRole("heading", { name: "Chatsuki is locked" })).toBeVisible();
   await page.goto("/personas/new");
