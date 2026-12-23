@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-23
 - **Version:** to be set; nothing of it is in 0.1.0
-- **Status:** Proposed. §3 waits for Chris
+- **Status:** Accepted in its main point: accounts live in Hestia (Chris, 2026-12-23). The calls in §11 can still be corrected
 - **Asked for by:** Chris: Chatsuki must work for several people, "because there will be closed groups of users that share an instance". Chatsundere's administration and invitations are to be the model, if they fit.
 - **Read for it:** Chatsundere at `0fab153` (`apps/auth-service`, `apps/admin-client`), Hestia at `498ef8a` (design, ADRs, `apps/core`, `packages/vault`), the storage and vault key designs of 22 and 23 December
 
@@ -33,9 +33,7 @@ So accounts belong to the server that stores the data. The app itself needs no d
 | For | Built once. Hestia has the OPAQUE sign-in, the tables for people and roles, sessions, sealed storage and "sign out all others" already. Every other app on Hestia gets groups too | Independent of Hestia's schedule | Nothing to build |
 | Against | Groups come when Chatsuki talks to Hestia, not before | Sync, storage, relay and sign-in a second time, with a second audit. [ADR 0001](../../adr/0001-the-first-version-has-no-backend.md) avoided exactly that | Every member sets up a backend. For a family that is the end of it |
 
-**Recommended: A.** Chatsuki stays without a server of its own, and "several backends" stays true: a group needs Hestia, a person alone can use any of them. The Cloudflare package and a synced folder know one secret for one person, so they can't serve a group.
-
-The rest of this design assumes A. §4, §6 and §7 hold for B as well.
+**Decided by Chris, 2026-12-23: A**, as recommended. Chatsuki stays without a server of its own, and "several backends" stays true: a group needs Hestia, a person alone can use any of them. The Cloudflare package and a synced folder know one secret for one person, so they can't serve a group.
 
 ## 4. What comes from Chatsundere
 
