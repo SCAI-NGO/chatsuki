@@ -63,6 +63,7 @@ jobs:
       - run: mv hestia "$RUNNER_TEMP/hestia"
       - run: npm install -g bun@1.4.5
       - run: pnpm -C "$RUNNER_TEMP/hestia" install --frozen-lockfile
+      - run: pnpm -C "$RUNNER_TEMP/hestia" --filter hestia-web... build
       # What the app is built with must be what that source makes.
       - run: |
           pnpm -C "$RUNNER_TEMP/hestia" --filter hestia-client pack-file

@@ -67,7 +67,7 @@ pnpm build                                    # type check and build
 pnpm -C web exec playwright install chromium  # once
 pnpm -C web e2e                               # in a real browser, against the last build
 BASE_URL=http://localhost:8080 pnpm -C web e2e   # against a running image, with its headers
-# with a real Hestia: a checkout of web/vendor/HESTIA_COMMIT with its packages installed, Bun, and an image started
+# with a real Hestia: a checkout of web/vendor/HESTIA_COMMIT after `pnpm install` and `pnpm build`, Bun, and an image started
 # with CHATSUKI_HESTIA=http://localhost:8790
 HESTIA_DIR=../hestia BASE_URL=http://localhost:8080 pnpm -C web e2e hestia
 

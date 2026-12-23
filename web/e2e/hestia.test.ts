@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// With a real Hestia: two people with two devices each. HESTIA_DIR is a checkout of it with its packages installed, at
+// With a real Hestia: two people with two devices each. HESTIA_DIR is a checkout of it after `pnpm install` and `pnpm build`, at
 // the commit in web/vendor/HESTIA_COMMIT, and the Chatsuki at BASE_URL has HESTIA_URL as its CHATSUKI_HESTIA.
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { type ChildProcess, spawn } from "node:child_process";
