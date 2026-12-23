@@ -45,6 +45,24 @@ describe("making a persona", () => {
     expect(await storage.list(personaType)).toMatchObject([{ name: "Marek", tonality: true, adult: false, age: null }]);
   });
 
+  it("keeps what is typed while it is being created", async () => {
+    await open("/personas/new");
+    await user.type(screen.getByLabelText("Name"), "Marek");
+    let finish = () => {};
+    const put = storage.put;
+    storage.put = async (type, record) => {
+      await new Promise<void>((done) => (finish = done));
+      await put(type, record);
+    };
+    await user.click(button("Create Marek"));
+    await user.type(screen.getByLabelText("Instructions"), "Ask first.");
+    finish();
+    await screen.findByText(/for good/);
+    expect(screen.getByLabelText("Instructions")).toHaveValue("Ask first.");
+    await saveNow();
+    expect(await storage.list(personaType)).toMatchObject([{ name: "Marek", instructions: "Ask first." }]);
+  });
+
   it("makes nobody under 18", async () => {
     await open("/personas/new");
     await user.type(screen.getByLabelText("Name"), "Marek");

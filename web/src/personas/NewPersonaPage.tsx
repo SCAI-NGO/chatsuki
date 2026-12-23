@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { create } from "zustand";
-import { addPersona, useData } from "../state/data";
+import { addPersona, changePersona, useData } from "../state/data";
 import { Button } from "../ui/controls";
 import { Page } from "../ui/Page";
 import { Editor } from "./Editor";
@@ -36,6 +36,9 @@ export function NewPersonaPage() {
       setFailed(true);
       return;
     }
+    // Keeping it takes a moment, in which more may have been typed.
+    const { id: _, createdAt: __, ...typed } = useDraft.getState() ?? draft;
+    if (useDraft.getState() !== draft) changePersona(draft.id, typed);
     setDraft(null);
     navigate(`/personas/${draft.id}`, { replace: true });
   };
