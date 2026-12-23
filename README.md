@@ -42,6 +42,8 @@ pnpm -C web exec playwright install chromium  # once
 pnpm -C web e2e                               # in a real browser, against the last build
 BASE_URL=http://localhost:8080 pnpm -C web e2e   # against a running image, with its headers
 
+pnpm -C packages/models live localhost:11434 some-model   # what it finds out about a real model
+
 pnpm -C packages/embeddings fetch-model       # about 310 MB, once
 pnpm -C packages/embeddings smoke             # the embedding engine with the real model
 ```
@@ -51,6 +53,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `web/` | The app: React, Vite, Tailwind |
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
+| `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do. The app doesn't use it yet |
 | `deploy/` | The web server's configuration |
 | `docs/` | Security architecture, decisions (`adr/`), audits, designs |
 
