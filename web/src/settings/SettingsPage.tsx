@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ChevronRight, Info, Lock, Palette, UserRound } from "lucide-react";
+import { Archive, ChevronRight, Info, Lock, LockKeyhole, Palette, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, useParams } from "react-router-dom";
+import { lockNow, useVault } from "../state/vault";
 import { useWide } from "../ui/hooks";
 import { Page } from "../ui/Page";
 import { About } from "./About";
 import { Appearance } from "./Appearance";
+import { Backup } from "./Backup";
 import { Privacy } from "./Privacy";
 import { You } from "./You";
 
@@ -13,6 +15,7 @@ const sections = [
   { id: "you", Icon: UserRound, Section: You },
   { id: "appearance", Icon: Palette, Section: Appearance },
   { id: "privacy", Icon: Lock, Section: Privacy },
+  { id: "backup", Icon: Archive, Section: Backup },
   { id: "about", Icon: Info, Section: About },
 ] as const;
 
@@ -21,6 +24,7 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const wide = useWide();
   const { section } = useParams();
+  const locked = useVault((v) => v.locked);
   const open = sections.find((s) => s.id === section);
   if (section && !open) return <Navigate to="/settings" replace />;
   if (wide && !open) return <Navigate to="/settings/you" replace />;
@@ -36,6 +40,12 @@ export function SettingsPage() {
           <ChevronRight size={18} className="flex-none text-ink3 md:hidden" />
         </NavLink>
       ))}
+      {locked && (
+        <button type="button" onClick={() => void lockNow()} className="flex min-h-15 items-center gap-3.5 rounded-xl px-3 text-left font-semibold hover:bg-soft">
+          <LockKeyhole size={20} strokeWidth={1.75} className="flex-none text-ink2" />
+          {t("lock.now")}
+        </button>
+      )}
     </nav>
   );
   if (!wide && !open) return <Page title={t("settings.title")}>{list}</Page>;

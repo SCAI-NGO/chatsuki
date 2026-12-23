@@ -13,7 +13,7 @@ export const useWide = (): boolean => {
   );
 };
 
-/** The tab's title: the page, then the app. */
+/** The tab's title: the page, then the app. The browser's history keeps it unencrypted, so nothing private goes in. */
 export function useTitle(title: string): void {
   useEffect(() => {
     document.title = title ? `${title} · Chatsuki` : "Chatsuki";

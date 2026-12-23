@@ -9,6 +9,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
+- **App lock** with a passphrase and a recovery key, and **encrypted backups** as one file.
 - **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no other address, no access log.
 
 What it protects against, and what it doesn't yet: [docs/security-architecture.md](docs/security-architecture.md).
@@ -23,7 +24,7 @@ Browsers allow encryption only over https or on `localhost`. On a server, put a 
 
 Until 0.1.0 is released there is no `:latest` image; build it with `docker build -t chatsuki .`.
 
-There is one copy of your data: the browser's. Clearing the browser's data deletes it.
+Your data is in the browser, and clearing the browser's data deletes it. Save a backup from time to time (Settings, Backup).
 
 ## Develop
 
@@ -45,10 +46,10 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | Folder | What |
 |---|---|
 | `web/` | The app: React, Vite, Tailwind |
-| `packages/crypto` | Vault key, sealed records, recovery key |
+| `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
 | `deploy/` | The web server's configuration |
-| `docs/` | Security architecture, decisions (`adr/`), designs |
+| `docs/` | Security architecture, decisions (`adr/`), audits, designs |
 
 ## Images and releases
 

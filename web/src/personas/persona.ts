@@ -72,6 +72,8 @@ const fields: Fields<Persona> = {
 };
 
 export const personaType = recordType<Persona>("personas", fields);
+/** A persona still being made, kept while the app is locked. */
+export const draftType = recordType<Persona>("drafts", fields);
 
 /** A persona's picture, beside it and not in it, so that a list of personas doesn't read every picture. */
 export interface Portrait {

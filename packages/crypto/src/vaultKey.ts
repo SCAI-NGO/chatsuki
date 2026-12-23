@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Bytes, framed, randomBytes, SealError } from "./bytes.ts";
-import type { RecoveryKey } from "./recoveryKey.ts";
+import { readRecoveryKey, type RecoveryKey } from "./recoveryKey.ts";
 
 /**
  * The vault key in use: every other key is derived from it, and it can't be read back out. Its bytes exist only while
@@ -13,9 +13,34 @@ export interface Vault {
 
 /** The vault key wrapped one way. Each slot opens the same vault: another one is added without touching a record. */
 export interface Slot {
-  kind: "device" | "recovery";
+  kind: "device" | "recovery" | "passphrase";
   nonce: Bytes;
   wrapped: Bytes;
+  /** How a `passphrase` slot's key comes from the passphrase. */
+  kdf?: KdfParams;
+}
+
+/** Argon2id's parameters as RFC 9106 names them: memory in KiB, passes, lanes. Kept with each slot, so they can rise. */
+export interface KdfParams {
+  name: "argon2id";
+  salt: Bytes;
+  m: number;
+  t: number;
+  p: number;
+}
+
+/** Argon2id, 32 bytes long. WebCrypto has none in every browser, so whoever uses this package brings it. */
+export type Kdf = (passphrase: string, params: KdfParams) => Promise<Bytes>;
+
+/** RFC 9106's second recommendation, with one lane: WebAssembly runs on one thread, so more would only cost time. */
+const kdfStrength = { name: "argon2id", m: 65_536, t: 3, p: 1 } as const;
+
+/** Parameters may come from a file somebody else made: none may take all memory or hours. */
+export function isKdfParams(v: unknown): v is KdfParams {
+  if (typeof v !== "object" || v === null) return false;
+  const { name, salt, m, t, p } = v as Record<string, unknown>;
+  const within = (n: unknown, low: number, high: number) => Number.isInteger(n) && (n as number) >= low && (n as number) <= high;
+  return name === "argon2id" && salt instanceof Uint8Array && salt.length === 16 && within(p, 1, 4) && within(m, 8 * (p as number), 262_144) && within(t, 1, 10);
 }
 
 const keyBytes = 32;
@@ -66,5 +91,50 @@ export async function recoveryWrappingKey(vaultId: string, recovery: RecoveryKey
     { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"],
+  );
+}
+
+async function passphraseWrappingKey(passphrase: string, params: KdfParams, kdf: Kdf): Promise<CryptoKey> {
+  // The same words can be typed as different code points, depending on the keyboard.
+  const bytes = await kdf(passphrase.normalize("NFC"), params);
+  if (bytes.length !== 32) throw new Error("The passphrase's key has the wrong size.");
+  try {
+    return await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  } finally {
+    bytes.fill(0);
+  }
+}
+
+/** A slot that a passphrase opens, with a salt of its own. */
+export async function passphraseSlot(vaultId: string, bytes: Bytes, passphrase: string, kdf: Kdf): Promise<Slot> {
+  const params: KdfParams = { ...kdfStrength, salt: randomBytes(16) };
+  return { ...(await wrapKey(vaultId, "passphrase", bytes, await passphraseWrappingKey(passphrase, params, kdf))), kdf: params };
+}
+
+export async function recoverySlot(vaultId: string, bytes: Bytes, recovery: RecoveryKey): Promise<Slot> {
+  return wrapKey(vaultId, "recovery", bytes, await recoveryWrappingKey(vaultId, recovery));
+}
+
+/**
+ * Opens a vault with what a person typed, a passphrase or the recovery key: the two can't be mistaken for each other,
+ * so nobody has to say which it is. Null: it opens neither slot.
+ */
+export async function openWith(vaultId: string, slots: readonly Slot[], typed: string, kdf: Kdf): Promise<{ vault: Vault; by: "passphrase" | "recovery" } | null> {
+  const attempt = async (by: "passphrase" | "recovery", keyOf: (slot: Slot) => Promise<CryptoKey>) => {
+    const slot = slots.find((s) => s.kind === by);
+    if (!slot) return null;
+    try {
+      return { vault: await openSlot(vaultId, slot, await keyOf(slot)), by };
+    } catch (e) {
+      if (e instanceof SealError) return null;
+      throw e;
+    }
+  };
+  return (
+    (await attempt("recovery", async () => recoveryWrappingKey(vaultId, readRecoveryKey(typed)))) ??
+    (await attempt("passphrase", async (slot) => {
+      if (!isKdfParams(slot.kdf)) throw new SealError("The passphrase's slot is damaged.");
+      return passphraseWrappingKey(typed, slot.kdf, kdf);
+    }))
   );
 }

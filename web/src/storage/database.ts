@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { SealedRecord, Slot } from "@chatsuki/crypto";
 
-/** The vault's id and its key's slots; the `device` slot's wrapping key beside them, which no script can read out. */
+/**
+ * The vault's id and its key's slots. Without a lock, the `device` slot's wrapping key stands beside them, which no
+ * script can read out; with one, neither the slot nor the key is here.
+ */
 export interface VaultRow {
   row: "vault";
   id: string;
   slots: Slot[];
-  deviceKey: CryptoKey;
+  deviceKey?: CryptoKey;
+}
+
+/** The vault this tab opened isn't the one in the database any more: another tab changed its key or deleted it. */
+export class VaultGone extends Error {
+  override name = "VaultGone";
 }
 
 const done = <T>(request: IDBRequest<T>) =>
@@ -63,20 +71,61 @@ export class Database {
     return done(this.db.transaction("records").objectStore("records").get([collection, id]));
   }
 
+  /** The vault's row and every record, as they were at one moment. */
+  async all(): Promise<{ row: VaultRow | undefined; records: SealedRecord[] }> {
+    const tx = this.db.transaction(["records", "vault"]);
+    const [row, records] = await Promise.all([done(tx.objectStore("vault").get("vault")), done(tx.objectStore("records").getAll())]);
+    return { row, records };
+  }
+
+  /** A transaction on both, for as long as the vault is this one: nothing sealed for another may be written. */
+  private async change(vaultId: string): Promise<{ tx: IDBTransaction; records: IDBObjectStore; vault: IDBObjectStore }> {
+    const tx = this.db.transaction(["records", "vault"], "readwrite", { durability: "strict" });
+    const vault = tx.objectStore("vault");
+    const row = (await done(vault.get("vault"))) as VaultRow | undefined;
+    if (row?.id !== vaultId) throw new VaultGone("The vault was changed in another tab.");
+    return { tx, records: tx.objectStore("records"), vault };
+  }
+
   /** Writes the record if the kept one is its predecessor. False: another tab was faster, and nothing was written. */
-  async replace(record: SealedRecord): Promise<boolean> {
-    const tx = this.db.transaction("records", "readwrite", { durability: "strict" });
-    const store = tx.objectStore("records");
-    const kept = (await done(store.get([record.collection, record.id]))) as SealedRecord | undefined;
+  async replace(vaultId: string, record: SealedRecord): Promise<boolean> {
+    const { tx, records } = await this.change(vaultId);
+    const kept = (await done(records.get([record.collection, record.id]))) as SealedRecord | undefined;
     const next = (kept?.revision ?? 0) + 1 === record.revision;
-    if (next) store.put(record);
+    if (next) records.put(record);
     await finished(tx);
     return next;
   }
 
-  async delete(collection: string, id: string): Promise<void> {
-    const tx = this.db.transaction("records", "readwrite", { durability: "strict" });
-    tx.objectStore("records").delete([collection, id]);
+  async delete(vaultId: string, collection: string, id: string): Promise<void> {
+    const { tx, records } = await this.change(vaultId);
+    records.delete([collection, id]);
+    await finished(tx);
+  }
+
+  /**
+   * Puts this row and these records in place of everything, in one step: a crash leaves the old or the new, never a
+   * mixture. False: `seen` isn't what is kept any more, and nothing was written.
+   */
+  async exchange(vaultId: string, seen: readonly SealedRecord[], row: VaultRow, next: readonly SealedRecord[]): Promise<boolean> {
+    const { tx, records, vault } = await this.change(vaultId);
+    // Every sealing has its own nonce, so equal nonces mean nothing was written since.
+    const nonces = (all: readonly SealedRecord[]) => all.map((r) => r.nonce.join()).sort().join(" ");
+    const same = nonces((await done(records.getAll())) as SealedRecord[]) === nonces(seen);
+    if (same) {
+      records.clear();
+      for (const record of next) records.put(record);
+      vault.put(row);
+    }
+    await finished(tx);
+    return same;
+  }
+
+  /** Deletes the vault's key and every record. Whatever still lies about on the disk can't be opened any more. */
+  async clear(): Promise<void> {
+    const tx = this.db.transaction(["records", "vault"], "readwrite", { durability: "strict" });
+    tx.objectStore("vault").clear();
+    tx.objectStore("records").clear();
     await finished(tx);
   }
 }

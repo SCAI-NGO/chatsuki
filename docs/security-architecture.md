@@ -14,21 +14,30 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 |---|---|
 | Whoever runs the web server, or takes it over **and only looks** | No. The server hands out files and receives nothing. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. See §5, client integrity. |
-| Somebody with a copy of the browser's database, without the browser's key store | They see what §4 lists, no content. |
-| Somebody who can use the browser profile, or malware on the device | **Yes.** There is no app lock yet, and the device's key opens the vault without a question. |
+| Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase. |
+| Somebody at the device, with an app lock set | While it is locked, no. While it is open, yes. |
+| Somebody at the device, or with a copy of its disk, without an app lock | **Yes.** The device's key lies in the same browser and opens the vault without a question. |
+| Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
-| A script brought in through a text (cross-site scripting) | React writes text as text. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected. |
+| A script brought in through a text (cross-site scripting) | React writes text as text. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the address of the passphrase's worker. |
 
 ## 3. Encryption
 
 `packages/crypto` holds all of it and uses only the browser's Web Crypto.
 
-- **The vault key** is 32 random bytes, made at the first start. It is never derived from a password or a login.
-- **Slots** wrap the vault key, each another way. 0.1.0 has one, `device`: an AES-256-GCM key that the browser keeps as an object no script can read the bytes of. The `recovery` slot (32 random bytes, written as groups with a check) exists in the package and isn't offered yet. A new way in is a new slot; no record changes for it.
+- **The vault key** is 32 random bytes, made at the first start. It is never derived from a password or a login. In use, it is an object whose bytes no script can read.
+- **Slots** wrap the vault key, each another way. A new way in is a new slot.
+  - `device`, without an app lock: an AES-256-GCM key that the browser keeps, likewise as an object without readable bytes.
+  - `passphrase`, with a lock: a key derived with Argon2id (64 MiB, 3 passes, a random salt), in a worker that ends with it.
+  - `recovery`, with a lock: 32 random bytes, written as groups with a check, shown once and never stored.
+- **Setting, changing or removing the lock makes a new vault key** and seals everything anew, in one step. No device slot remains beside a lock ([ADR 0006](adr/0006-a-new-vault-key-with-every-change-of-the-lock.md)).
+- **Locking** loads the page anew, so that keys and readable content leave memory. It happens by hand, after a time without use, and whenever the app is closed.
+- **A backup** is the sealed records with the passphrase's and recovery key's slots and a sealed manifest, which shows a record that is missing, added or exchanged ([ADR 0008](adr/0008-a-backup-is-the-sealed-records-as-they-are.md)). Without a lock it gets a passphrase of its own.
+- **"Delete everything"** deletes the key and the records. What the disk still holds of them is unreadable without the passphrase or recovery key; without a lock, the deleted device key may itself linger until the browser tidies up.
 - **Records** are sealed with AES-256-GCM under a key derived (HKDF-SHA-256) for their collection. Vault, collection, id, revision and format are authenticated with them, so a record can't be moved or relabelled. A random nonce of 96 bits per sealing stays safe far beyond the number of writes one vault sees.
 - **Ids** are an HMAC of the record's own id under a key of their own.
 - **Padding** hides the exact length.
-- The sealed format is frozen by a fixture (`packages/crypto/test/record-v1.json`): a change that can't open today's records fails the tests.
+- The sealed format is frozen by a fixture (`packages/crypto/test/record-v1.json`), a backup's by another (`backup-v1.json`): a change that can't open today's records or files fails the tests.
 
 Portraits are drawn anew in the browser before they are kept, which drops the camera's data and the place.
 
@@ -36,8 +45,9 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 
 | Where | What |
 |---|---|
-| The browser's database | The names of the collections (`personas`, `portraits`, `settings`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `settings`, for a moment `drafts`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
+| The browser's history and session files | The app's addresses, with personas' random ids, and the pages' titles, which name no persona. Text fields are kept out of the session files by `autocomplete="off"` |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
 An app address holds a persona's random id. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
@@ -55,16 +65,20 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 | Pinned dependencies, actions and base images | Done |
 | Reproducible build | Done for the app's files; CI builds twice and compares |
 | Bill of materials and provenance per release | Done in the image build |
-| Signed releases | Ready; signing starts when the repository is public, as each signature enters a public log |
+| Signed releases | Ready: the repository is public, so the next published image is signed |
 | Disclosure policy, `security.txt` | Done |
-| Deletion by destroying keys | Deleting a persona deletes its records. Destroying the vault key as one step comes with the app lock |
-| App lock, recovery key, several devices, key rotation | Missing. The slots are made for the first three; rotation needs a design |
+| Deletion by destroying keys | Done: "Delete everything". Deleting one persona deletes its records |
+| App lock and recovery key | Done |
+| Key rotation | Done on one device: every change of the lock. With sync it needs a design |
+| A second copy | Done: the encrypted backup |
+| Several devices | Missing; comes with sync |
 | Sign-in without showing the server a password (OPAQUE) | Missing; there is no sign-in yet |
 | A client the operator can't swap unnoticed | Missing. Reproducible builds make a swap provable, not visible |
-| Audit per release | Missing; due before the first release that anybody relies on |
+| Audit per release | [Self-audit of 23 December 2026](audits/2026-12-23-self-audit.md) done. One by somebody who didn't write the code is due before the first release that anybody relies on |
 
 ## 6. Rules for changes
 
 - Plaintext reaches the disk only through `openStorage`. A new kind of record is a new collection, never a field beside the sealed ones.
+- A page's title names nothing private, and a text field says `autocomplete="off"`: the browser writes both to the disk unencrypted. An end-to-end test searches its files.
 - A new request to another address, a looser policy header or a new thing in §4 is a decision with a record in `docs/adr/`.
 - A change of the sealed format gets a new format number, and the old one keeps opening.
