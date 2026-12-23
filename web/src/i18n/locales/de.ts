@@ -189,6 +189,7 @@ export default {
     piecesText: "Sätze sind schneller zu hören. Absätze klingen natürlicher.",
     listening: "Diktieren und Sprechen",
     listener: "Wer aufschreibt, was du sagst",
+    alongText: "Scribe von ElevenLabs zeigt deine Worte schon, während du sprichst.",
     pauseLength: "Pause, die deinen Satz beendet",
     pauseText: "Länger, wenn du beim Sprechen gern nachdenkst.",
     surroundings: "Wo du meistens bist",

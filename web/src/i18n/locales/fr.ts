@@ -189,6 +189,7 @@ export default {
     piecesText: "Les phrases s'entendent plus tôt. Les paragraphes sonnent plus naturels.",
     listening: "Dicter et parler",
     listener: "Qui met par écrit ce que vous dites",
+    alongText: "Scribe, d’ElevenLabs, affiche vos mots pendant que vous parlez encore.",
     pauseLength: "Pause qui termine votre tour",
     pauseText: "Plus longue si vous aimez réfléchir en parlant.",
     surroundings: "Où vous êtes d'habitude",

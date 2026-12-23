@@ -61,6 +61,24 @@ describe("what somebody says", () => {
     expect(heard).toHaveLength(2);
   });
 
+  it("is told as it is said, with what was before, but not before it is clear that it is speech", () => {
+    let told = 0;
+    const made = new Cutter({ onStart() {}, onEnd: () => (told += 1000), onMisfire: () => (told = -1), onSound: () => told++ }, "medium", 576);
+    const feed = (speech: number, times: number) => {
+      for (let n = 0; n < times; n++) made.feed(frame(), speech);
+    };
+    feed(0, 40);
+    feed(0.9, 4);
+    expect(told).toBe(0);
+    feed(0.9, 1);
+    expect(told).toBe(8 + 5);
+    feed(0, 6);
+    expect(told).toBe(1000 + 8 + 5 + 6);
+    feed(0.9, 2);
+    feed(0, 6);
+    expect(told).toBe(-1);
+  });
+
   it("comes at once when the microphone is closed, or not at all", () => {
     const { made, heard, feed } = cutter();
     feed(0.9, 10);

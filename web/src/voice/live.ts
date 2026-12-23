@@ -3,11 +3,12 @@ import { create } from "zustand";
 import { chatOf, send, stopAnswer, useChats } from "../state/chats";
 import { useData } from "../state/data";
 import { stillUsed } from "../state/vault";
+import type { Spoken } from "./cutter";
 import { dropDictation } from "./dictation";
 import { type VoiceFailure, voiceFailure } from "./failure";
 import { type Microphone, openMicrophone } from "./microphone";
 import { outputAnalyser, wakeOutput } from "./output";
-import { transcribe, useSpeech } from "./services";
+import { useSpeech, wordsOf, wordStream } from "./services";
 import { pauseSpeaking, resumeSpeaking, speakAlong, stopSpeaking, useSpeaking } from "./speaking";
 import { holdScreen, letScreen } from "./wakeLock";
 
@@ -20,8 +21,10 @@ interface Live {
   failure: VoiceFailure | null;
   /** How much of the silence has passed that ends one's turn, 0 to 1. */
   pause: number;
+  /** What is being said, word by word, if the service can do that. */
+  words: string;
 }
-const off: Live = { chat: null, phase: "off", held: false, failure: null, pause: 0 };
+const off: Live = { chat: null, phase: "off", held: false, failure: null, pause: 0, words: "" };
 export const useLive = create<Live>(() => off);
 
 /** So long nobody says anything before it holds by itself: no microphone stays on in an empty room. */
@@ -82,6 +85,8 @@ async function openEars(mine: Session): Promise<void> {
         mode: "speech",
         sensitivity,
         pauseMs,
+        words: wordStream(),
+        onWords: (words) => useLive.getState().phase === "hearing" && show(mine, { words }),
         onStart: () => {
           stillUsed();
           clearTimeout(mine.quiet);
@@ -89,7 +94,7 @@ async function openEars(mine: Session): Promise<void> {
           // Only silent for now: it may be a cough.
           mine.over = phase === "listening" ? undefined : phase;
           if (mine.over) pauseSpeaking();
-          show(mine, { phase: "hearing", pause: 0 });
+          show(mine, { phase: "hearing", pause: 0, words: "" });
         },
         onMisfire: () => {
           if (mine.over) resumeSpeaking();
@@ -98,12 +103,12 @@ async function openEars(mine: Session): Promise<void> {
           mine.over = undefined;
         },
         onPause: (pause) => show(mine, { pause }),
-        onEnd: ({ pcm }) => {
+        onEnd: (spoken) => {
           stillUsed();
           if (mine.over) interrupt(mine);
           mine.over = undefined;
           if (!barge()) shut(mine);
-          void write(mine, pcm);
+          void write(mine, spoken);
         },
         onLost: () => {
           mine.microphone = undefined;
@@ -130,14 +135,14 @@ function fail(mine: Session, failure: VoiceFailure): void {
 }
 
 /** Writes down what was said and sends it. */
-async function write(mine: Session, pcm: Float32Array<ArrayBuffer>): Promise<void> {
+async function write(mine: Session, spoken: Pick<Spoken, "pcm" | "words">): Promise<void> {
   const turn = ++mine.turn;
   const late = () => session !== mine || mine.turn !== turn;
-  mine.said = pcm;
+  mine.said = spoken.pcm;
   show(mine, { phase: "transcribing", failure: null, pause: 0 });
   let text: string;
   try {
-    text = await transcribe(pcm, mine.stop.signal);
+    text = await wordsOf(spoken, mine.stop.signal);
   } catch (e) {
     if (!late()) fail(mine, voiceFailure(e));
     return;
@@ -262,7 +267,7 @@ export function resumeLive(): void {
 /** After a failure: writes down once more what was said, or listens again. */
 export function tryLiveAgain(): void {
   const mine = session;
-  if (mine && useLive.getState().phase === "failed") void (mine.said ? write(mine, mine.said) : listen(mine));
+  if (mine && useLive.getState().phase === "failed") void (mine.said ? write(mine, { pcm: mine.said }) : listen(mine));
 }
 /** After a failure: forgets what was said and listens. */
 export function listenAnew(): void {

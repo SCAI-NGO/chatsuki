@@ -189,6 +189,7 @@ export default {
     piecesText: "Las frases se oyen antes. Los párrafos suenan más naturales.",
     listening: "Dictar y hablar",
     listener: "Quién escribe lo que dices",
+    alongText: "Scribe, de ElevenLabs, muestra tus palabras mientras aún hablas.",
     pauseLength: "Pausa que termina tu turno",
     pauseText: "Más larga si te gusta pensar mientras hablas.",
     surroundings: "Dónde sueles estar",

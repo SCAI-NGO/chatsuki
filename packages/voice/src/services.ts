@@ -45,6 +45,8 @@ export interface Listener {
   service: ServiceId;
   model: string;
   name: string;
+  /** The model that gives the words while somebody still speaks, if the service has one. */
+  stream?: string;
 }
 
 /** In the order in which one is taken if nobody chose: the fewest in between come first. */
@@ -62,7 +64,7 @@ export const listeners: readonly Listener[] = [
   { id: "mistral/voxtral-mini-latest", service: "mistral", model: "voxtral-mini-latest", name: "Voxtral" },
   { id: "xai/grok-stt", service: "xai", model: "", name: "Grok" },
   { id: "nano-gpt/xai/speech-to-text/v1", service: "nano-gpt", model: "xai/speech-to-text/v1", name: "Grok" },
-  { id: "elevenlabs/scribe_v2", service: "elevenlabs", model: "scribe_v2", name: "Scribe" },
+  { id: "elevenlabs/scribe_v2", service: "elevenlabs", model: "scribe_v2", name: "Scribe", stream: "scribe_v2_realtime" },
 ];
 
 /** The chosen one if its service has a key, else the first that has one. */

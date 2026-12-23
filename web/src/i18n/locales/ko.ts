@@ -189,6 +189,7 @@ export default {
     piecesText: "문장은 더 빨리 들려요. 문단은 더 자연스러워요.",
     listening: "받아쓰기와 대화",
     listener: "말을 받아 적는 서비스",
+    alongText: "ElevenLabs의 Scribe는 말하는 동안 바로 단어를 보여 줍니다.",
     pauseLength: "차례를 끝내는 침묵",
     pauseText: "생각하며 말하는 편이면 길게 하세요.",
     surroundings: "주로 있는 곳",

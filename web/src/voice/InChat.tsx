@@ -139,6 +139,13 @@ const Says = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
+/** The words that came so far; of many the last. A screen reader gets them when they are all there. */
+const Words = ({ children }: { children: string }) => (
+  <span aria-hidden="true" className="flex max-h-[2lh] flex-col justify-end overflow-hidden text-ink [overflow-wrap:anywhere]">
+    {children}
+  </span>
+);
+
 function Failed({ children, close }: { children: ReactNode; close: () => void }) {
   const { t } = useTranslation();
   return (
@@ -153,11 +160,12 @@ function Failed({ children, close }: { children: ReactNode; close: () => void })
 
 function LiveBar({ persona }: { persona: Persona }) {
   const { t } = useTranslation();
-  const { phase, held, failure, pause } = useLive();
+  const { phase, held, failure, pause, words } = useLive();
   const speaking = useSpeaking();
   const name = persona.name || t("gallery.unnamed");
   const trouble = failure ?? speaking.failure;
   const again = failure ? tryLiveAgain : tryPieceAgain;
+  const following = words && !held && (phase === "hearing" || phase === "transcribing");
   const theirs = phase === "thinking" || phase === "speaking";
   return (
     <Bar label={t("voice.live")}>
@@ -169,7 +177,8 @@ function LiveBar({ persona }: { persona: Persona }) {
         <>
           <Level of={liveAnalyser} quiet={held || phase === "opening" || phase === "transcribing" || phase === "thinking"} />
           <Says>
-            {held ? t("voice.lives.held") : phase !== "off" && phase !== "failed" && t(`voice.lives.${phase}`, { name })}
+            <span className={following ? "sr-only" : ""}>{held ? t("voice.lives.held") : phase !== "off" && phase !== "failed" && t(`voice.lives.${phase}`, { name })}</span>
+            {following && <Words>{words}</Words>}
             {phase === "hearing" && (
               <span aria-hidden="true" className="mt-1 block h-1 max-w-40 overflow-hidden rounded-full bg-line">
                 <span style={{ width: `${100 * (1 - pause)}%` }} className="block h-full rounded-full bg-spot" />
@@ -245,7 +254,7 @@ function ReadingBar() {
 
 function DictationBar() {
   const { t } = useTranslation();
-  const { phase, hold, failure } = useDictation();
+  const { phase, hold, words, failure } = useDictation();
   if (failure)
     return (
       <Bar label={t("voice.dictate")}>
@@ -257,7 +266,10 @@ function DictationBar() {
   return (
     <Bar label={t("voice.dictate")}>
       <Level of={dictationAnalyser} quiet={phase === "opening" || phase === "writing"} />
-      <Says>{phase !== "off" && t(phase === "listening" && hold ? "voice.dictation.hold" : `voice.dictation.${phase}`)}</Says>
+      <Says>
+        <span className={words ? "sr-only" : ""}>{phase !== "off" && t(phase === "listening" && hold ? "voice.dictation.hold" : `voice.dictation.${phase}`)}</span>
+        {words && <Words>{words}</Words>}
+      </Says>
       <IconButton label={t("voice.discard")} onClick={dropDictation}>
         <X size={20} />
       </IconButton>

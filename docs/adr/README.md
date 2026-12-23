@@ -21,3 +21,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0015](0015-teal-in-every-chat.md) | TEAL in every chat, stored as the model wrote it |
 | [0016](0016-speech-is-found-on-the-device.md) | Speech is found on the device, and heard and spoken by services the user connects |
 | [0017](0017-every-call-names-its-way.md) | Every call names its way, and never takes another |
+| [0018](0018-words-while-somebody-speaks.md) | Words while somebody speaks come over a connection of their own |

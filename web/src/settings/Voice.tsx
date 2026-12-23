@@ -94,7 +94,7 @@ export function Voice() {
       {ears.length > 0 && (
         <Block title={t("voice.listening")}>
           {ears.length > 1 && (
-            <Labelled label={t("voice.listener")}>
+            <Labelled label={t("voice.listener")} hint={ears.some((l) => l.stream) ? t("voice.alongText") : undefined}>
               {(ids) => (
                 <select {...ids} value={(ears.find((l) => l.id === listener) ?? listenerNow() ?? ears[0]!).id} onChange={(e) => void changeVoice({ listener: e.target.value })} className={`${fieldLook} h-11.5`}>
                   {ears.map((l) => (

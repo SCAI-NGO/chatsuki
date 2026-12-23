@@ -189,6 +189,7 @@ export default {
     piecesText: "Sentensi husikika mapema. Aya husikika asilia zaidi.",
     listening: "Kuandika kwa sauti na kuzungumza",
     listener: "Nani anaandika unachosema",
+    alongText: "Scribe ya ElevenLabs huonyesha maneno yako ukiwa bado unaongea.",
     pauseLength: "Kimya kinachomaliza zamu yako",
     pauseText: "Kirefu zaidi ukipenda kufikiri unapozungumza.",
     surroundings: "Mahali ulipo kwa kawaida",

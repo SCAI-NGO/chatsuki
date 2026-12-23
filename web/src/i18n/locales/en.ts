@@ -187,6 +187,7 @@ export default {
     piecesText: "Sentences are heard sooner. Paragraphs sound more natural.",
     listening: "Dictating and talking",
     listener: "Who writes down what you say",
+    alongText: "Scribe from ElevenLabs shows your words while you are still speaking.",
     pauseLength: "Pause that ends your turn",
     pauseText: "Longer if you like to think while you talk.",
     surroundings: "Where you usually are",

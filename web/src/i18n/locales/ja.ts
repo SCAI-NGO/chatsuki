@@ -189,6 +189,7 @@ export default {
     piecesText: "文ごとは早く聞こえます。段落ごとはより自然に聞こえます。",
     listening: "音声入力と会話",
     listener: "言葉を書き起こすサービス",
+    alongText: "ElevenLabs の Scribe は、話している途中から言葉を表示します。",
     pauseLength: "発言の終わりとみなす間",
     pauseText: "考えながら話すなら長めに。",
     surroundings: "普段いる場所",

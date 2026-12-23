@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { chatOf, setUnsent, unsentKey, useChats } from "../state/chats";
 import { type VoiceFailure, voiceFailure } from "./failure";
 import { type Microphone, openMicrophone } from "./microphone";
-import { transcribe, useSpeech } from "./services";
+import { useSpeech, wordsOf, wordStream } from "./services";
 import { stopSpeaking } from "./speaking";
 
 interface Dictation {
@@ -12,10 +12,12 @@ interface Dictation {
   phase: "off" | "opening" | "listening" | "hearing" | "writing";
   /** The microphone is on for as long as the button is held. */
   hold: boolean;
+  /** What is being said, word by word, if the service can do that. */
+  words: string;
   /** Stays until the next attempt or until it is put away. */
   failure: VoiceFailure | null;
 }
-const off: Dictation = { chat: null, phase: "off", hold: false, failure: null };
+const off: Dictation = { chat: null, phase: "off", hold: false, words: "", failure: null };
 export const useDictation = create<Dictation>(() => off);
 
 /** So long nobody says anything before the microphone goes off by itself. */
@@ -60,7 +62,7 @@ export async function dictate(chat: string, mode: "speech" | "hold"): Promise<vo
     clearTimeout(mine.quiet);
     if (mode === "speech") mine.quiet = setTimeout(() => void (session === mine && finishDictation()), silence);
   };
-  useDictation.setState({ chat, phase: "opening", hold: mode === "hold", failure: null });
+  useDictation.setState({ chat, phase: "opening", hold: mode === "hold", words: "", failure: null });
   try {
     const { sensitivity, pauseMs } = useSpeech.getState().settings;
     const microphone = await openMicrophone(
@@ -68,6 +70,8 @@ export async function dictate(chat: string, mode: "speech" | "hold"): Promise<vo
         mode,
         sensitivity,
         pauseMs,
+        words: wordStream(),
+        onWords: (words) => show({ words }),
         onStart: () => {
           clearTimeout(mine.quiet);
           show({ phase: "hearing" });
@@ -76,16 +80,21 @@ export async function dictate(chat: string, mode: "speech" | "hold"): Promise<vo
           waitForWords();
           show({ phase: "listening" });
         },
-        onEnd: ({ pcm, seconds }) => {
+        onEnd: (spoken) => {
           if (!mine.finished) {
             waitForWords();
             show({ phase: "listening" });
           }
           // A button touched by mistake.
-          if (seconds < 0.3) return;
-          const text = transcribe(pcm, signal);
+          if (spoken.seconds < 0.3) return;
+          const text = wordsOf(spoken, signal);
           text.catch(() => {});
-          mine.written = mine.written.then(async () => addTo(chat, await text)).catch(fail);
+          mine.written = mine.written
+            .then(async () => {
+              addTo(chat, await text);
+              show({ words: "" });
+            })
+            .catch(fail);
         },
         onLost: () => fail(null),
       },
