@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useTranslation } from "react-i18next";
+import { useWays, type Way } from "../net/ways";
 import type { Failure } from "../state/models";
 
 const code = "mt-1.5 block w-full overflow-x-auto rounded-lg bg-soft px-3 py-2 font-mono text-[0.8125rem] whitespace-pre text-ink select-all";
 
 /** What went wrong with a server, and what to do about it. */
-export function Trouble({ failure: { trouble, detail }, address }: { failure: Failure; address?: string }) {
+export function Trouble({ failure: { trouble, detail }, address, way }: { failure: Failure; address?: string; way?: Way }) {
   const { t } = useTranslation();
+  const ways = useWays((w) => w.offered.length > 0);
   const origin = window.location.origin;
   // A page that came over https may ask only https, or this device and the home network.
   const blocked = trouble === "unreachable" && window.location.protocol === "https:" && address?.startsWith("http:");
+  const isDirect = !way || way.by === "direct";
   return (
     <div role="alert" className="grid gap-2 text-[0.9375rem] leading-snug text-ink2">
       <p>
-        <b className="text-danger">{t(`trouble.${trouble}`)}</b> {(trouble !== "refused" || detail) && t(`trouble.${trouble}Why`)}
+        <b className="text-danger">{t(`trouble.${trouble}`)}</b> {trouble === "unreachable" && !isDirect ? t("trouble.running") : (trouble !== "refused" || detail) && t(`trouble.${trouble}Why`)}
       </p>
       {detail && <p className="rounded-lg bg-soft px-3 py-2 text-sm [overflow-wrap:anywhere]">{detail}</p>}
-      {trouble === "unreachable" && (
+      {trouble === "unreachable" && isDirect && (
         <>
           <ul className="grid list-disc gap-1.5 pl-5">
             <li>{t("trouble.running")}</li>
@@ -25,6 +28,7 @@ export function Trouble({ failure: { trouble, detail }, address }: { failure: Fa
               {t("trouble.letIn")}
               <code className={code}>{`OLLAMA_ORIGINS=${origin}`}</code>
             </li>
+            {address?.startsWith("https:") && ways && <li>{t("trouble.otherWay")}</li>}
           </ul>
           <details>
             <summary className="cursor-pointer font-semibold">{t("trouble.where")}</summary>

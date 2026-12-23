@@ -5,7 +5,7 @@ import { answer, offers, probe, recognise, tidyAddress } from "../src/index.ts";
 const [typed = "", ...wanted] = process.argv.slice(2);
 const address = tidyAddress(typed);
 if (!address) throw new Error("Usage: node live/run.ts <address> [model ...], with a key in MODELS_KEY");
-const server = await recognise(address, process.env.MODELS_KEY ?? "");
+const server = await recognise({ address, key: process.env.MODELS_KEY ?? "", fetch });
 console.log(server.address, server.kind, await offers(server));
 for (const model of wanted) {
   const began = Date.now();

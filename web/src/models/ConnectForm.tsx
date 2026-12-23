@@ -2,10 +2,12 @@
 import { addressSpace, tidyAddress } from "@chatsuki/models";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { direct, type Way } from "../net/ways";
 import { connect, type Failure } from "../state/models";
 import { Button, fieldLook, Labelled } from "../ui/controls";
 import type { Connection } from "./records";
 import { Trouble } from "./Trouble";
+import { WayChoice } from "./WayChoice";
 
 const exampleAddress = "localhost:11434";
 
@@ -14,6 +16,7 @@ export function ConnectForm({ known, done }: { known?: Connection; done?: () => 
   const { t } = useTranslation();
   const [typed, setTyped] = useState(known?.address ?? "");
   const [key, setKey] = useState("");
+  const [way, setWay] = useState<Way>(known?.way ?? direct);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   const address = tidyAddress(typed);
@@ -22,7 +25,7 @@ export function ConnectForm({ known, done }: { known?: Connection; done?: () => 
     e.preventDefault();
     setBusy(true);
     setFailure(undefined);
-    const made = await connect(typed, key);
+    const made = await connect(typed, key, known?.way ?? way);
     setBusy(false);
     if ("trouble" in made) {
       setFailure(made);
@@ -42,7 +45,8 @@ export function ConnectForm({ known, done }: { known?: Connection; done?: () => 
       <Labelled label={t("models.key")} hint={t("models.keyText")}>
         {(ids) => <input {...ids} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} className={`${fieldLook} h-11`} />}
       </Labelled>
-      {failure && <Trouble failure={failure} address={address} />}
+      {!known && <WayChoice way={way} change={setWay} address={address} />}
+      {failure && <Trouble failure={failure} address={address} way={known?.way ?? way} />}
       <Button type="submit" look="main" className="justify-self-start" disabled={busy || !typed.trim()}>
         {busy ? t("models.connecting") : t("models.connect")}
       </Button>
