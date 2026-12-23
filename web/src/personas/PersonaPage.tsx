@@ -79,7 +79,8 @@ function Remove({ persona }: { persona: Persona }) {
 
 function Shown({ persona }: { persona: Persona }) {
   const { t } = useTranslation();
-  useTitle(persona.name || t("gallery.unnamed"));
+  // Never the name: browsers write titles into their history, readable for everybody who has the disk.
+  useTitle(t("nav.personas"));
   return (
     <div data-scroller style={useSpot(persona)} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <Hero persona={persona} back="/personas" />

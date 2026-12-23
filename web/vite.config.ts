@@ -16,6 +16,8 @@ export default defineConfig({
   define: { __VERSION__: JSON.stringify(version) },
   // No source is inlined as data: URLs: the server's policy allows fonts and pictures from its own files only.
   build: { assetsInlineLimit: 0, license: { fileName: "third-party-licences.md" } },
+  // The passphrase's worker loads its slower twin only where it needs it.
+  worker: { format: "es" },
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],

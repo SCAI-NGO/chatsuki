@@ -3,16 +3,23 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newPersona, personaType, portraitType } from "../personas/persona";
-import { Database } from "./database";
-import type { Storage } from "./records";
-import { openStorage } from "./sealed";
+import { Database, type VaultRow } from "./database";
+import { type Kdf, newRecoveryKey, openRecord, openSlot, writeRecoveryKey } from "@chatsuki/crypto";
+import { destroyStorage, openBackup, openStorage, type Vaulted } from "./sealed";
 
-const open: (Storage & { close(): void })[] = [];
+const open: Vaulted[] = [];
 let number = 0;
 const name = () => `test-${++number}`;
 const start = async (db: string) => {
-  const s = await openStorage(db);
-  open.push(s);
+  const s = await openWith(db);
+  if (!s) throw new Error("It is locked.");
+  return s;
+};
+// The real Argon2id takes most of a second each time; kdf.test.ts has it.
+const kdf: Kdf = async (passphrase, { salt }) => new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...salt, ...new TextEncoder().encode(passphrase)])));
+const openWith = async (db: string, typed?: string) => {
+  const s = await openStorage(db, typed, kdf);
+  if (s) open.push(s);
   return s;
 };
 afterEach(() => open.splice(0).forEach((s) => s.close()));
@@ -94,6 +101,189 @@ describe("sealed storage", () => {
     await a.put(personaType, newPersona());
     await vi.waitFor(() => expect(personas).toHaveBeenCalledTimes(1));
     expect(portraits).not.toHaveBeenCalled();
+  });
+});
+
+describe("the lock", () => {
+  const locked = async () => {
+    const db = name();
+    const s = await start(db);
+    const p = { ...newPersona(), name: "Ilse" };
+    await s.put(personaType, p);
+    const recovery = newRecoveryKey();
+    await s.lock("four grey herons", recovery);
+    return { db, s, p, recovery: writeRecoveryKey(recovery) };
+  };
+
+  it("lets nobody in without the passphrase or the recovery key", async () => {
+    const { db, p, recovery } = await locked();
+    for (const typed of [undefined, "", "four grey heron", writeRecoveryKey(newRecoveryKey())]) expect(await openWith(db, typed)).toBeNull();
+    const [byPassphrase, byRecovery] = [await openWith(db, "four grey herons"), await openWith(db, recovery)];
+    expect([byPassphrase!.openedBy, byRecovery!.openedBy]).toEqual(["passphrase", "recovery"]);
+    for (const s of [byPassphrase, byRecovery]) expect(await s!.list(personaType)).toEqual([p]);
+  });
+
+  it("leaves nothing in the database that opens it: no device key, and no record under the key that was beside them", async () => {
+    const db = name();
+    const s = await start(db);
+    await s.put(personaType, newPersona());
+    const raw = await Database.open(db);
+    const before = await raw.all();
+    await s.lock("four grey herons", newRecoveryKey());
+    const after = await raw.all();
+    raw.close();
+    expect(after.row).not.toHaveProperty("deviceKey");
+    expect(after.row!.slots.map((x) => x.kind)).toEqual(["passphrase", "recovery"]);
+    expect(after.row!.id).not.toBe(before.row!.id);
+    const old = await cryptoOpen(before.row!);
+    expect(await openRecord(old, before.records[0]!)).toBeTruthy();
+    for (const r of after.records) await expect(openRecord(old, r)).rejects.toThrow();
+  });
+
+  it("goes on working where it was set, and says so", async () => {
+    const { s, p } = await locked();
+    expect(s.locked).toBe(true);
+    await s.change(personaType, p.id, { tagline: "Edits" });
+    expect(await s.list(personaType)).toEqual([{ ...p, tagline: "Edits" }]);
+    expect(await s.opens("four grey herons")).toBe(true);
+    expect(await s.opens("wrong")).toBe(false);
+  });
+
+  it("doesn't take the recovery key for the passphrase when it is asked for that", async () => {
+    const { s, recovery } = await locked();
+    expect(await s.opens(recovery)).toBe(false);
+  });
+
+  it("forgets the old passphrase and recovery key when they change", async () => {
+    const { db, s, p, recovery } = await locked();
+    await s.lock("two red foxes", newRecoveryKey());
+    for (const old of ["four grey herons", recovery]) expect(await openWith(db, old)).toBeNull();
+    expect(await (await openWith(db, "two red foxes"))!.list(personaType)).toEqual([p]);
+  });
+
+  it("goes away again", async () => {
+    const { db, s, p } = await locked();
+    await s.unlock();
+    expect(s.locked).toBe(false);
+    expect(await (await start(db)).list(personaType)).toEqual([p]);
+  });
+
+  it("loses nothing that is written while it is set", async () => {
+    const db = name();
+    const s = await start(db);
+    const people = Array.from({ length: 12 }, (_, i) => ({ ...newPersona(), name: `p${i}` }));
+    await Promise.all(people.slice(0, 4).map((p) => s.put(personaType, p)));
+    await Promise.all([
+      ...people.slice(4, 8).map((p) => s.put(personaType, p)),
+      s.lock("four grey herons", newRecoveryKey()),
+      ...people.slice(8).map((p) => s.put(personaType, p)),
+      s.change(personaType, people[0]!.id, { tagline: "changed" }),
+      s.list(personaType),
+    ]);
+    const kept = await (await openWith(db, "four grey herons"))!.list(personaType);
+    expect(kept.map((p) => p.name).sort()).toEqual(people.map((p) => p.name).sort());
+    expect(kept.find((p) => p.id === people[0]!.id)!.tagline).toBe("changed");
+  });
+
+  it("tells the other tabs to open anew, and lets them write nothing with the old key", async () => {
+    const db = name();
+    const [a, b] = [await start(db), await start(db)];
+    const heard = vi.fn();
+    b.onMessage(heard);
+    await a.lock("four grey herons", newRecoveryKey());
+    await expect(b.put(personaType, newPersona())).rejects.toThrow(/another tab/);
+    await expect(b.delete(personaType, "x")).rejects.toThrow(/another tab/);
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledWith("reopen"));
+    expect(await a.list(personaType)).toEqual([]);
+  });
+
+  it("deletes everything, open or not", async () => {
+    const { db, s } = await locked();
+    await destroyStorage(db);
+    await expect(s.put(personaType, newPersona())).rejects.toThrow();
+    const raw = await Database.open(db);
+    expect(await raw.all()).toEqual({ row: undefined, records: [] });
+    raw.close();
+    expect(await (await start(db)).list(personaType)).toEqual([]);
+  });
+});
+
+/** The vault as somebody opens it who has a copy of its row and the browser's key store. */
+const cryptoOpen = (row: VaultRow) => openSlot(row.id, row.slots[0]!, row.deviceKey!);
+
+describe("a backup", () => {
+  const filled = async () => {
+    const s = await start(name());
+    const portrait = { id: "face", type: "image/webp", bytes: Uint8Array.of(1, 2, 3) };
+    const p = { ...newPersona(), name: "Ilse", portrait: "face" };
+    await s.put(portraitType, portrait);
+    await s.put(personaType, p);
+    // A kind of record that this version doesn't know.
+    await s.put({ ...personaType, collection: "voices" }, { ...newPersona(), id: "v" });
+    return { s, p, portrait };
+  };
+
+  it("brings everything back on another device, without its key coming along", async () => {
+    const { s, p, portrait } = await filled();
+    const file = await s.backup(1_800_000_000_000, "six blue doors");
+    expect(await openBackup(file, "six blue door", kdf)).toBeNull();
+    const opened = (await openBackup(file, "six blue doors", kdf))!;
+    expect(opened.madeAt).toBe(1_800_000_000_000);
+    const db = name();
+    const other = await start(db);
+    await other.put(personaType, { ...newPersona(), name: "goes" });
+    await other.restore(opened);
+    expect(await other.list(personaType)).toEqual([p]);
+    expect(await other.list(portraitType)).toEqual([portrait]);
+    expect(await other.list({ ...personaType, collection: "voices" })).toHaveLength(1);
+    // How the device opens has nothing to do with the file.
+    expect((await openWith(db))!.openedBy).toBe("device");
+    await other.change(personaType, p.id, { tagline: "goes on" });
+    expect((await other.get(personaType, p.id))!.tagline).toBe("goes on");
+  });
+
+  it("of a locked app opens with its passphrase and recovery key, also after they changed", async () => {
+    const { s, p } = await filled();
+    const recovery = newRecoveryKey();
+    await s.lock("four grey herons", recovery);
+    const file = await s.backup(1);
+    await s.lock("two red foxes", newRecoveryKey());
+    expect(await openBackup(file, "two red foxes", kdf)).toBeNull();
+    for (const typed of ["four grey herons", writeRecoveryKey(recovery)]) {
+      const opened = (await openBackup(file, typed, kdf))!;
+      await s.restore(opened);
+      expect(await s.list(personaType)).toEqual([p]);
+    }
+    expect(await s.opens("two red foxes")).toBe(true);
+  });
+
+  it("without a lock is never made without a passphrase", async () => {
+    const { s } = await filled();
+    await expect(s.backup(1)).rejects.toThrow();
+  });
+
+  it("raises every revision when it comes back, so that none is used twice", async () => {
+    const db = name();
+    const s = await start(db);
+    const p = { ...newPersona(), name: "Ren" };
+    await s.put(personaType, p);
+    const opened = (await openBackup(await s.backup(1, "six blue doors"), "six blue doors", kdf))!;
+    for (let i = 0; i < 4; i++) await s.change(personaType, p.id, { age: 20 + i });
+    await s.restore(opened);
+    const raw = await Database.open(db);
+    expect((await raw.list("personas")).map((r) => r.revision)).toEqual([6]);
+    raw.close();
+    expect(await s.get(personaType, p.id)).toEqual(p);
+  });
+
+  it("that was tampered with changes nothing", async () => {
+    const { s } = await filled();
+    const bytes = new Uint8Array(await (await s.backup(1, "six blue doors")).arrayBuffer());
+    await expect(openBackup(new Blob([bytes.slice(0, -5)]), "six blue doors", kdf)).rejects.toThrow();
+    const opened = (await openBackup(new Blob([bytes]), "six blue doors", kdf))!;
+    opened.records[1]!.sealed[9]! ^= 1;
+    await expect(s.restore(opened)).rejects.toThrow();
+    expect(await s.list(personaType)).toHaveLength(1);
   });
 });
 

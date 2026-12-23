@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Page, test as base } from "@playwright/test";
+import { chromium, expect, type Page, test as base } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Every test also fails on an error in the console, which is where a breach of the server's policy shows, and on a
@@ -70,6 +71,32 @@ test("nothing readable is kept in the browser", async ({ page }) => {
   expect(kept.join("\n")).not.toMatch(/Zebulonia|tonality/);
 });
 
+test("the browser writes nothing readable to its own files either: history, sessions, saved forms", async ({ baseURL, locale }, info) => {
+  test.skip(info.project.name !== "desktop", "the files are the same");
+  const profile = info.outputPath("profile");
+  // The browser itself: Playwright's light one keeps no history.
+  const context = await chromium.launchPersistentContext(profile, { baseURL, locale, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM, args: ["--headless=new"] } : { channel: "chromium" }) });
+  const page = context.pages()[0]!;
+  await make(page, "Zebulonia");
+  await page.getByLabel("What for").fill("Quillworts");
+  await page.getByLabel("Instructions", { exact: true }).fill("Marmalade at midnight");
+  await page.goto("/settings/you");
+  await page.getByLabel("About me").fill("Tangerine groves");
+  await page.goto("/settings/privacy");
+  await page.getByRole("button", { name: "Set up a lock" }).click();
+  await page.getByRole("button", { name: "Show what is typed" }).first().click();
+  await page.getByLabel("New passphrase").fill("Persimmon hill");
+  // The session is written every few seconds.
+  await page.waitForTimeout(3000);
+  await page.goto("/settings/about");
+  await context.close();
+  const files = readdirSync(profile, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+  const holding = (word: string) => files.filter((f) => [Buffer.from(word), Buffer.from(word, "utf16le")].some((w) => readFileSync(f).includes(w))).map((f) => f.slice(profile.length));
+  // That it did write its history, so that finding nothing means something.
+  expect(holding("/settings/you").join()).toMatch(/History.*Session/);
+  for (const word of ["Zebulonia", "Quillworts", "Marmalade", "Tangerine", "Persimmon"]) expect(holding(word), word).toEqual([]);
+});
+
 test("two tabs show the same", async ({ page, context }) => {
   await make(page, "Ren");
   const other = await context.newPage();
@@ -91,11 +118,110 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/settings", "/settings/appearance", "/settings/privacy", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/settings", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
+});
+
+/** Sets a lock and gives the recovery key. */
+async function lock(page: Page, passphrase: string): Promise<string> {
+  await page.goto("/settings/privacy");
+  await page.getByRole("button", { name: "Set up a lock" }).click();
+  await page.getByLabel("New passphrase").fill(passphrase);
+  await page.getByLabel("Once more").fill(passphrase);
+  await page.getByRole("button", { name: "Next" }).click();
+  const key = await page.getByTestId("recovery-key").innerText();
+  await page.getByRole("button", { name: "I have saved it" }).click();
+  await expect(page.getByRole("button", { name: "Remove lock" })).toBeVisible();
+  return key;
+}
+
+async function open(page: Page, typed: string): Promise<void> {
+  await page.getByLabel("Passphrase or recovery key").fill(typed);
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+}
+
+test("the lock keeps everybody out who has neither passphrase nor recovery key", async ({ page, context }) => {
+  await make(page, "Zebulonia");
+  const other = await context.newPage();
+  await other.goto("/personas");
+  const worker = page.waitForResponse(/kdfWorker-/);
+  const key = await lock(page, "four grey herons");
+  // This script alone may compile WebAssembly, and it reaches nothing.
+  if (process.env.BASE_URL) expect((await worker).headers()["content-security-policy"]).toMatch(/^default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; base/);
+  // The other tab locks with it.
+  await expect(other.getByRole("heading", { name: "Chatsuki is locked" })).toBeVisible();
+  await other.close();
+  await page.goto("/personas");
+  await expect(page.getByRole("heading", { name: "Chatsuki is locked" })).toBeVisible();
+  await expect(page.getByText("Zebulonia")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await open(page, "four grey hens");
+  await expect(page.getByRole("alert")).toHaveText("This doesn't open it. Check for typing mistakes.");
+  await open(page, "four grey herons");
+  await expect(page.getByRole("main").getByText("Zebulonia")).toBeVisible();
+
+  // Who comes in by the recovery key chooses a new passphrase, and the used key is done with.
+  await page.reload();
+  await open(page, key);
+  await expect(page.getByRole("heading", { name: "Choose a new passphrase" })).toBeVisible();
+  await page.getByLabel("New passphrase").fill("two red foxes");
+  await page.getByLabel("Once more").fill("two red foxes");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "I have saved it" }).click();
+  await expect(page.getByRole("main").getByText("Zebulonia")).toBeVisible();
+  await page.reload();
+  await open(page, key);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await open(page, "two red foxes");
+  await expect(page.getByRole("main").getByText("Zebulonia")).toBeVisible();
+});
+
+test("locking by hand keeps the persona that was being made", async ({ page }) => {
+  await lock(page, "four grey herons");
+  await page.getByRole("link", { name: "New persona" }).or(page.getByRole("link", { name: "Personas" })).first().click();
+  if (!page.url().endsWith("/new")) await page.getByRole("link", { name: "New persona" }).first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Mar");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Lock now" }).click();
+  await expect(page.getByRole("heading", { name: "Chatsuki is locked" })).toBeVisible();
+  await page.goto("/personas/new");
+  await open(page, "four grey herons");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Mar");
+});
+
+test("a backup brings everything back after it was all deleted", async ({ page }) => {
+  await page.goto("/personas/new");
+  await page.getByLabel("Name", { exact: true }).fill("Marek");
+  await page.getByTestId("portrait").setInputFiles(join(import.meta.dirname, "portrait.png"));
+  await expect(page.getByRole("img", { name: "Portrait of Marek" })).toBeVisible();
+  await page.getByRole("button", { name: "Create Marek" }).click();
+  await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
+  await page.goto("/settings/backup");
+  await page.getByRole("button", { name: "Save backup" }).click();
+  await page.getByLabel("New passphrase").fill("six blue doors");
+  await page.getByLabel("Once more").fill("six blue doors");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save backup" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^chatsuki-\d{4}-\d\d-\d\d\.chatsuki$/);
+  await expect(page.getByText(/Last backup:/)).toBeVisible();
+  const path = await file.path();
+
+  await page.goto("/settings/privacy");
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Nobody here yet")).toBeVisible();
+
+  await page.getByRole("link", { name: "Restore a backup" }).click();
+  await page.getByTestId("backup").setInputFiles(join(import.meta.dirname, "portrait.png"));
+  await open(page, "six blue doors");
+  await expect(page.getByRole("alert")).toContainText("not a whole backup");
+  await page.getByTestId("backup").setInputFiles(path);
+  await open(page, "six blue doors");
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await page.getByRole("main").getByText("Marek").click();
+  await expect(page.getByRole("img", { name: "Portrait of Marek" })).toHaveJSProperty("naturalWidth", 819);
 });
 
 test("the server's headers let nothing foreign in", async ({ request }) => {
@@ -107,6 +233,7 @@ test("the server's headers let nothing foreign in", async ({ request }) => {
     expect(headers["cross-origin-embedder-policy"], path).toBe("require-corp");
     expect(headers["x-content-type-options"], path).toBe("nosniff");
   }
+  expect((await request.get("/")).headers()["content-security-policy"]).not.toContain("wasm");
   expect((await request.get("/assets/none.js")).status()).toBe(404);
   expect((await request.get("/.well-known/security.txt")).ok()).toBe(true);
 });

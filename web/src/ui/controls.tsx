@@ -94,7 +94,10 @@ export function Labelled({ label, hint, error, children }: { label: string; hint
   );
 }
 
-/** A text that grows with what is in it, so that all of it can be read without scrolling inside a box. */
+/**
+ * A text that grows with what is in it, so that all of it can be read without scrolling inside a box. Without
+ * autoComplete="off" the browser writes what is in it to its session files, unencrypted, to restore the tab.
+ */
 export function TextArea({ value, rows = 3, className = "", ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -106,5 +109,5 @@ export function TextArea({ value, rows = 3, className = "", ...rest }: TextareaH
     area.style.height = `${area.scrollHeight}px`;
     if (scroller) scroller.scrollTop = top;
   }, [value]);
-  return <textarea ref={ref} rows={rows} value={value} className={`${fieldLook} block resize-none overflow-hidden py-2.5 font-reading leading-relaxed ${className}`} {...rest} />;
+  return <textarea autoComplete="off" ref={ref} rows={rows} value={value} className={`${fieldLook} block resize-none overflow-hidden py-2.5 font-reading leading-relaxed ${className}`} {...rest} />;
 }

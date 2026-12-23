@@ -9,3 +9,6 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0003](0003-seal-every-record-from-the-first.md) | Seal every record from the first one on |
 | [0004](0004-embeddings-in-eight-bits.md) | Embeddings in eight bits, for the model and the vectors |
 | [0005](0005-the-adults-only-rule-has-no-switch.md) | The adults-only rule has no switch |
+| [0006](0006-a-new-vault-key-with-every-change-of-the-lock.md) | Make a new vault key with every change of the lock |
+| [0007](0007-argon2id-in-a-worker-of-its-own.md) | Derive the passphrase's key with Argon2id, in a worker of its own |
+| [0008](0008-a-backup-is-the-sealed-records-as-they-are.md) | A backup is the sealed records as they are |

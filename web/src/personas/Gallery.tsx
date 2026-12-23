@@ -3,7 +3,9 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useShownPersonas } from "../state/privacy";
-import { buttonLook } from "../ui/controls";
+import { useData } from "../state/data";
+import { backupDue, remindLater, useVault } from "../state/vault";
+import { Button, buttonLook } from "../ui/controls";
 import { useWide } from "../ui/hooks";
 import { Empty, Page } from "../ui/Page";
 import { Picture } from "./Face";
@@ -49,6 +51,23 @@ function NewPanel({ panel: { left, width, clip } }: { panel: Panel }) {
   );
 }
 
+/** One line, once a month at most: until there is sync, this browser has the only copy. */
+function BackupReminder() {
+  const { t } = useTranslation();
+  const vault = useVault();
+  const oldest = useData((d) => d.personas[0]?.createdAt);
+  if (!backupDue(oldest, vault)) return null;
+  return (
+    <div className="mx-auto flex max-w-[1088px] flex-wrap items-center gap-2 px-4 pt-3 md:px-6">
+      <p className="min-w-48 flex-1 text-sm text-ink2">{t("backup.due")}</p>
+      <Link to="/settings/backup" className={buttonLook("quiet")}>
+        {t("backup.toBackup")}
+      </Link>
+      <Button onClick={() => void remindLater()}>{t("common.later")}</Button>
+    </div>
+  );
+}
+
 /** Everybody there is, in the panels of a manga page. */
 export function Gallery() {
   const { t } = useTranslation();
@@ -65,12 +84,16 @@ export function Gallery() {
       <Page title={t("nav.personas")}>
         <Empty title={t("gallery.emptyTitle")} text={t("gallery.emptyText")}>
           {add}
+          <Link to="/settings/backup" className="mt-3 inline-flex min-h-11 items-center text-sm text-ink2 underline underline-offset-4 hover:text-ink">
+            {t("backup.restoreTitle")}
+          </Link>
         </Empty>
       </Page>
     );
   const room = personas.length % per > 0;
   return (
     <Page title={t("nav.personas")} action={add}>
+      <BackupReminder />
       <div className="@container mx-auto grid max-w-[1088px] gap-[7px] p-2.5 md:gap-2.5 md:p-6">
         {strips(personas.length + (room ? 1 : 0), per).map((strip, n) => (
           <ul key={n} className="relative h-54 md:h-[clamp(230px,34cqw,350px)]">

@@ -2,18 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { create } from "zustand";
 import { addPersona, changePersona, useData } from "../state/data";
+import { setDraft, useDraft } from "../state/draft";
 import { Button } from "../ui/controls";
 import { Page } from "../ui/Page";
 import { Editor } from "./Editor";
 import { Hero } from "./Hero";
 import { useSpot } from "./looks";
 import { newPersona, type Persona } from "./persona";
-
-/** The persona being made. It outlives the page, so that a look at another one doesn't cost what was typed. */
-export const useDraft = create<Persona | null>(() => null);
-export const setDraft = (draft: Persona | null) => useDraft.setState(draft, true);
 
 export function NewPersonaPage() {
   const { t } = useTranslation();

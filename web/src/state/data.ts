@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { create } from "zustand";
-import { type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
+import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
+import { setDraft, useDraft } from "./draft";
 
 /** What holds for every persona (Settings › You); one record, always under the same id. */
 export const generalType = recordType<General & Kept>("settings", {
@@ -44,6 +45,7 @@ async function loadGeneral(): Promise<void> {
 export async function startData(from: Storage): Promise<void> {
   storage = from;
   await Promise.all([loadPersonas(), loadGeneral()]);
+  await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => void loadGeneral());
 }
@@ -141,6 +143,32 @@ async function deletePortrait(id: string): Promise<void> {
   const url = await urls.get(id)?.catch(() => null);
   urls.delete(id);
   if (url) URL.revokeObjectURL(url);
+}
+
+/** Keeps everything that is only in this page's memory, a persona still being made included: the app is about to lock. */
+export async function keepAll(): Promise<void> {
+  await saveNow();
+  const draft = useDraft.getState();
+  if (!draft) return;
+  await keepPortrait(draft.portrait);
+  await storage.put(draftType, draft);
+}
+
+/** Goes on with a persona that was being made when the app locked. Nothing of it stays behind if it is dropped now. */
+async function takeDraft(): Promise<void> {
+  const [draft] = await storage.list(draftType);
+  if (!draft || useDraft.getState()) return;
+  // Locked just after it was created: it is a persona already.
+  if (!useData.getState().personas.some((p) => p.id === draft.id)) {
+    const portrait = draft.portrait && (await storage.get(portraitType, draft.portrait));
+    if (portrait) {
+      chosen.set(portrait.id, portrait);
+      urls.set(portrait.id, Promise.resolve(urlOf(portrait)));
+      await storage.delete(portraitType, portrait.id);
+    }
+    setDraft(draft);
+  }
+  await storage.delete(draftType, draft.id);
 }
 
 /** A portrait as a URL for <img>, decrypted once a visit. Null: there is none under this id. */
