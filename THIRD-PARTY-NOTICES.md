@@ -10,7 +10,8 @@ Chatsuki is licensed under AGPL-3.0-or-later. It contains or builds on the work 
 - **Argon2id** for the passphrase: hash-wasm (MIT) and @noble/hashes (MIT). They run in a worker, which the build's list leaves out, so their licence texts are below.
 - **Colour schemes.** Published palettes, with text colours adjusted for contrast: Catppuccin, Dracula, Everforest, Gruvbox, Nord, One, Rosé Pine, Solarized and Tokyo Night. They are used by their colour values; no code was taken.
 - **Embedding model.** `packages/embeddings` downloads snowflake-arctic-embed-m-v2.0 (Snowflake Inc., Apache-2.0) in 8-bit ONNX form. It isn't part of this repository or the image.
-- **ONNX Runtime Web** (Microsoft, MIT) and **Transformers.js** (Hugging Face, Apache-2.0) run the model. They aren't in the app yet.
+- **ONNX Runtime Web** (Microsoft, MIT) and **Transformers.js** (Hugging Face, Apache-2.0) run the model. The app uses the first of them to find speech; its licence text is below.
+- **Silero VAD** (Silero Team, MIT) finds speech, in the form in which **vad-web** (ricky0123, ISC) publishes it. Only the model is used. It is loaded by a worker, so the licence texts are below.
 - **Chatsundere** and **Kumbu²**, by the same maintainer: the cryptographic building blocks, the persona's texts, TEAL, the reading of formulas and the embedding engine come from the first, the theming, the languages' mechanism, the editor's formats and the release process from the second.
 - **The portraits of the ready-made personas** (`web/src/personas/starters/`) were made for this project with an image generator (GPT Image, through ElevenLabs). They show nobody real.
 - **The image** is built on nginx (BSD-2-Clause) in the `nginxinc/nginx-unprivileged` image (Apache-2.0), on Alpine Linux.
@@ -235,4 +236,76 @@ whether future versions of the GNU Lesser General Public License shall
 apply, that proxy's public statement of acceptance of any version is
 permanent authorization for you to choose that version for the
 Library.
+```
+
+## ONNX Runtime Web
+
+```text
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Silero VAD
+
+```text
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## vad-web
+
+```text
+ISC License
+
+Copyright (c) 2022-present ricky0123
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 ```

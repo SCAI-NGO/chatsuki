@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { contextOf } from "@chatsuki/models";
-import { ArrowUp, ChevronDown, Download, ListTree, Plus, Square, SquarePen } from "lucide-react";
+import { ArrowUp, Car, ChevronDown, Download, ListTree, Plus, Square, SquarePen } from "lucide-react";
 import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -23,6 +23,7 @@ import { download } from "../ui/download";
 import { useTitle } from "../ui/hooks";
 import { Moon } from "../ui/Moon";
 import { BackLink } from "../ui/Page";
+import { wakeOutput } from "../voice/output";
 import { AttachPanel } from "./AttachPanel";
 import { type Attached, readFiles, type Refused } from "./attached";
 import { firstWords } from "./bookmark";
@@ -469,6 +470,21 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
           </span>
           <ChevronDown size={16} className={`flex-none text-ink3 ${panel === "details" ? "rotate-180" : ""}`} />
         </button>
+        {hasModel && (
+          <button
+            type="button"
+            aria-label={t("car.open")}
+            title={t("car.open")}
+            onClick={() => {
+              // The browser lets nothing sound that doesn't begin with a tap, and this is the last one for a while.
+              wakeOutput();
+              navigate(`/chats/${chat.id}/car`, { state: { tapped: true } });
+            }}
+            className="grid size-11 flex-none place-items-center rounded-full text-ink2 hover:bg-soft hover:text-ink"
+          >
+            <Car size={20} strokeWidth={1.75} />
+          </button>
+        )}
         {model && (
           <button
             type="button"

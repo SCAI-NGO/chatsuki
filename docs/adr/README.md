@@ -19,4 +19,5 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0013](0013-the-browser-asks-the-model-server-itself.md) | The browser asks the model server itself |
 | [0014](0014-no-moderation-of-chats.md) | The adults-only rule is enough in chats: no moderation layer |
 | [0015](0015-teal-in-every-chat.md) | TEAL in every chat, stored as the model wrote it |
+| [0016](0016-speech-is-found-on-the-device.md) | Speech is found on the device, and heard and spoken by services the user connects |
 | [0017](0017-the-words-decide-when-a-turn-ends.md) | The words decide when a turn ends, and a turn can be taken back |

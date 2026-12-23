@@ -5,7 +5,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 ## 1. Principles
 
 - **Whoever runs a server for Chatsuki learns nothing from it.** Encryption happens in the browser, before anything is stored, and later before anything is sent.
-- **No other address but the model servers you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)). An end-to-end test fails on any other request.
+- **No other address but the model servers and speech services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). An end-to-end test fails on any other request.
 - **A promise is made when it is kept.** What is missing stands in §5 and in the app itself (Settings, Privacy).
 
 ## 2. Threats
@@ -16,6 +16,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Whoever runs the Hestia for several devices, or its admin | No. They see what §4 lists. They can delete or hold back data, and shut somebody out. If the same person runs the web server, the line about changing the app holds too: they could change the app. |
 | Another person on the same Hestia | No. Each has a space of their own under a key of their own. |
 | Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, the chat, and the notes a persona opens in vaults you gave it. A model can't answer what it can't read. On your own hardware that is you. |
+| A speech service you connected | **It reads what it reads aloud**, piece by piece, and hears what you say while a microphone is on that you turned on. Whether somebody speaks is found out on the device; silence and noise aren't sent. |
 | Somebody on the way to a model server | Over https, no. Over plain http, which servers at home use, whoever is in the same network can. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. See §5, client integrity. |
 | Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase. |
@@ -23,7 +24,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Somebody at the device, or with a copy of its disk, without an app lock | **Yes.** The device's key lies in the same browser and opens the vault without a question. |
 | Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
-| A script brought in through a text (cross-site scripting) | React writes text as text. Notes and answers are read as Markdown without HTML: a tag in one is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the address of the passphrase's worker. A script that got in all the same could send data away, since the policy can't know the model servers' addresses. |
+| A script brought in through a text (cross-site scripting) | React writes text as text. Notes and answers are read as Markdown without HTML: a tag in one is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the addresses of two workers, the passphrase's and the one that listens for speech. A script that got in all the same could send data away, since the policy can't know the model servers' addresses. |
 
 ## 3. Encryption
 
@@ -55,7 +56,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 - **What the server can try:** an older record than one already seen, or one that doesn't open, is never taken over. The device keeps its own.
 - On the way to Hestia's page and back, for a few minutes at most, the tab's session storage holds the proof that this page asked, and the device code. Both are removed on return.
 
-The keys of model servers are fields of such records: sealed on the disk, part of a backup, and on all of a person's connected devices.
+The keys of model servers and speech services are fields of such records: sealed on the disk, part of a backup, and on all of a person's connected devices.
 
 Portraits are drawn anew in the browser before they are kept, which drops the camera's data and the place.
 
@@ -63,11 +64,12 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `speechServices`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
 | The browser's history and session files | The app's addresses, with the random ids of personas, chats, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
 | A file you save from a chat: the chat as Markdown, or code | Everything in it. The app says so beside the button that saves a chat |
 | A model server you connected | What is sent to it, files and notes given along included, your network address, and the address Chatsuki runs at. What it keeps is up to it |
+| A speech service you connected | The pieces of text or speech, your network address, and the address Chatsuki runs at. What it keeps is up to it |
 | The Hestia for several devices | The account's name; how many records there are, which of them are of the same kind, and their padded sizes; to whoever watches it run also when something is written and by which device, and network addresses. No names of kinds, no ids of Chatsuki's, no content: [what Hestia sees](https://github.com/SCAI-NGO/hestia/blob/master/docs/plaintext-declaration.md) |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
@@ -102,4 +104,5 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 - Plaintext reaches the disk only through `openStorage`. A new kind of record is a new collection, never a field beside the sealed ones.
 - A page's title names nothing private, and a text field says `autocomplete="off"`: the browser writes both to the disk unencrypted. An end-to-end test searches its files.
 - A new request to another address, a looser policy header or a new thing in §4 is a decision with a record in `docs/adr/`.
+- What was said or spoken stays in memory: no recording and no speech on the disk.
 - A change of the sealed format gets a new format number, and the old one keeps opening.

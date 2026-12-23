@@ -84,7 +84,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
 | `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do |
-| `packages/voice` | TEAL, the language for how a persona speaks |
+| `packages/voice` | TEAL, the language for how a persona speaks, and the services that speak and listen |
 | `web/vendor` | Hestia's client library, until it is on npm |
 | `deploy/` | The web server's configuration |
 | `docs/` | Security architecture, decisions (`adr/`), audits, designs |
