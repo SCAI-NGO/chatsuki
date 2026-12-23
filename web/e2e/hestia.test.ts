@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // With a real Hestia: two people with two devices each. HESTIA_DIR is a checkout of it with its packages installed, at
-// the commit web/vendor/README.md names, and the Chatsuki at BASE_URL has HESTIA_URL as its CHATSUKI_HESTIA.
+// the commit in web/vendor/HESTIA_COMMIT, and the Chatsuki at BASE_URL has HESTIA_URL as its CHATSUKI_HESTIA.
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -19,11 +19,12 @@ const problems: string[] = [];
 /** The device whose access was ended. The browser notes each refusal of the server, which is what is wanted there. */
 let lost: Page | undefined;
 
+test.skip(!HESTIA_DIR, "needs HESTIA_DIR");
+
 test.beforeAll(async () => {
-  if (!HESTIA_DIR) return;
   data = mkdtempSync(join(tmpdir(), "chatsuki-hestia-"));
   hestia = spawn("bun", ["src/main.ts"], {
-    cwd: join(HESTIA_DIR, "apps/core"),
+    cwd: join(HESTIA_DIR!, "apps/core"),
     env: { PATH: process.env.PATH, HESTIA_PUBLIC_URL: HESTIA_URL, HESTIA_PORT: new URL(HESTIA_URL).port, HESTIA_DATA_DIR: data, HESTIA_GROUP: "on", HESTIA_APP_URL: BASE_URL },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -135,9 +136,7 @@ function readable(text: string): string[] {
   return [...files.map((f) => [f, readFileSync(f)] as const), ["output", Buffer.from(output)] as const].filter(([, content]) => forms.some((f) => content.includes(f))).map(([place]) => place);
 }
 
-test("two people, two devices each, on one server that can read nothing", async ({ browser }, info) => {
-  test.skip(!HESTIA_DIR, "needs HESTIA_DIR");
-  test.skip(info.project.name !== "desktop", "one server, and the same way on both");
+test("two people, two devices each, on one server that can read nothing", async ({ browser }) => {
   test.setTimeout(240_000);
 
   // The first person sets up the server and connects what is on the laptop already.
@@ -217,6 +216,20 @@ test("two people, two devices each, on one server that can read nothing", async 
   await unlock(tablet, "/personas");
   await expect(tablet.getByRole("main").getByText("Marmalade")).toBeVisible();
   await expect(tablet.getByRole("main").getByText("Quillwort")).toHaveCount(0);
+
+  // What lets a device in at the server is sealed on it like everything else.
+  const kept = await laptop.evaluate(async () => {
+    const found = [JSON.stringify({ ...localStorage, ...sessionStorage })];
+    const text = (v: unknown): string => (v instanceof ArrayBuffer || ArrayBuffer.isView(v) ? new TextDecoder().decode(v) : v && typeof v === "object" ? Object.entries(v).map(([k, x]) => k + text(x)).join(" ") : String(v));
+    for (const { name } of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((done) => Object.assign(indexedDB.open(name!), { onsuccess: (e: Event) => done((e.target as IDBOpenDBRequest).result) }));
+      for (const store of db.objectStoreNames) found.push(...(await new Promise<unknown[]>((done) => Object.assign(db.transaction(store).objectStore(store).getAll(), { onsuccess: (e: Event) => done((e.target as IDBRequest).result) }))).map(text));
+      db.close();
+    }
+    return found.join("\n");
+  });
+  expect(kept).toContain("device");
+  expect(kept).not.toMatch(/token|hestia|localhost/i);
 
   // The new recovery key opens the lock of the device that made it.
   await laptop.goto("/personas");

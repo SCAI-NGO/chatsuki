@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * The Hestia that whoever runs this Chatsuki has set, or "": there is none. It stands in the server's policy as well,
- * so the app can reach no other. The container makes the file (deploy/50-hestia.sh).
+ * The Hestia that whoever runs this Chatsuki has set, or "": there is none. The container makes the
+ * file (deploy/50-hestia.sh).
  * Undefined: it couldn't be asked just now.
  */
 export async function hestiaAddress(): Promise<string | undefined> {
