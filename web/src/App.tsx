@@ -2,6 +2,7 @@
 import { Component, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { CarPage } from "./car/CarPage";
 import { ChatPage } from "./chats/ChatPage";
 import { BookmarksPage } from "./chats/BookmarksPage";
 import { ChatsPage, NewChatPage } from "./chats/ChatsPage";
@@ -47,6 +48,7 @@ export function App() {
   if (first) return <Welcome />;
   return (
     <Routes>
+      <Route path="/chats/:id/car" element={<CarPage />} />
       <Route element={<Shell />}>
         <Route path="/chats" element={<ChatsPage />} />
         <Route path="/chats/new" element={<NewChatPage />} />
