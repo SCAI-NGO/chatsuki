@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useShownPersonas } from "../state/privacy";
 import { useData } from "../state/data";
+import { isUntouched, useDraft } from "../state/draft";
 import { backupDue, remindLater, useVault } from "../state/vault";
 import { Button, buttonLook } from "../ui/controls";
 import { useWide } from "../ui/hooks";
@@ -11,6 +12,7 @@ import { Empty, Page } from "../ui/Page";
 import { Picture } from "./Face";
 import { useSpot } from "./looks";
 import type { Persona } from "./persona";
+import { Starters } from "./Starters";
 import { type Panel, strips } from "./strips";
 
 function PersonaPanel({ persona, panel }: { persona: Persona; panel: Panel }) {
@@ -72,6 +74,7 @@ function BackupReminder() {
 export function Gallery() {
   const { t } = useTranslation();
   const personas = useShownPersonas();
+  const draft = useDraft();
   const per = useWide() ? 3 : 2;
   const add = (
     <Link to="/personas/new" className={buttonLook("quiet")}>
@@ -84,6 +87,11 @@ export function Gallery() {
       <Page title={t("nav.personas")}>
         <Empty title={t("gallery.emptyTitle")} text={t("gallery.emptyText")}>
           {add}
+          {isUntouched(draft) && (
+            <div className="w-full pt-9">
+              <Starters />
+            </div>
+          )}
           <Link to="/settings/backup" className="mt-3 inline-flex min-h-11 items-center text-sm text-ink2 underline underline-offset-4 hover:text-ink">
             {t("backup.restoreTitle")}
           </Link>

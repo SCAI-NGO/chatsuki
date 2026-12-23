@@ -11,7 +11,7 @@ import { Backup } from "./Backup";
 import { Privacy } from "./Privacy";
 import { You } from "./You";
 
-const sections = [
+export const settingsSections = [
   { id: "you", Icon: UserRound, Section: You },
   { id: "appearance", Icon: Palette, Section: Appearance },
   { id: "privacy", Icon: Lock, Section: Privacy },
@@ -25,14 +25,16 @@ export function SettingsPage() {
   const wide = useWide();
   const { section } = useParams();
   const locked = useVault((v) => v.locked);
-  const open = sections.find((s) => s.id === section);
+  const open = settingsSections.find((s) => s.id === section);
   if (section && !open) return <Navigate to="/settings" replace />;
   if (wide && !open) return <Navigate to="/settings/you" replace />;
   const list = (
     <nav aria-label={t("settings.title")} className="grid content-start gap-0.5 p-2.5 md:w-68 md:flex-none">
-      {sections.map(({ id, Icon }) => (
-        <NavLink key={id} to={`/settings/${id}`} replace={wide} className={({ isActive }) => `flex min-h-15 items-center gap-3.5 rounded-xl px-3 hover:bg-soft ${isActive ? "bg-soft" : ""}`}>
-          <Icon size={20} strokeWidth={1.75} className="flex-none text-ink2" />
+      {settingsSections.map(({ id, Icon }) => (
+        <NavLink key={id} to={`/settings/${id}`} replace={wide} className={({ isActive }) => `group flex min-h-15 items-center gap-3.5 rounded-xl px-2.5 hover:bg-soft ${isActive ? "bg-soft" : ""}`}>
+          <span className="grid size-10 flex-none place-items-center rounded-[11px] bg-soft text-ink2 group-hover:bg-bg group-aria-[current]:bg-bg">
+            <Icon size={20} strokeWidth={1.75} />
+          </span>
           <span className="min-w-0 flex-1 leading-snug">
             <b className="block font-semibold">{t(`settings.${id}`)}</b>
             <small className="block text-sm text-ink3">{t(`settings.${id}Text`)}</small>
@@ -41,14 +43,16 @@ export function SettingsPage() {
         </NavLink>
       ))}
       {locked && (
-        <button type="button" onClick={() => void lockNow()} className="flex min-h-15 items-center gap-3.5 rounded-xl px-3 text-left font-semibold hover:bg-soft">
-          <LockKeyhole size={20} strokeWidth={1.75} className="flex-none text-ink2" />
+        <button type="button" onClick={() => void lockNow()} className="group flex min-h-15 items-center gap-3.5 rounded-xl px-2.5 text-left font-semibold hover:bg-soft">
+          <span className="grid size-10 flex-none place-items-center rounded-[11px] bg-soft text-ink2 group-hover:bg-bg">
+            <LockKeyhole size={20} strokeWidth={1.75} />
+          </span>
           {t("lock.now")}
         </button>
       )}
     </nav>
   );
-  if (!wide && !open) return <Page title={t("settings.title")}>{list}</Page>;
+  if (!wide && !open) return <Page title={t("settings.title")} back="/personas">{list}</Page>;
   const { id, Section } = open!;
   return (
     <Page title={wide ? t("settings.title") : t(`settings.${id}`)} back={wide ? undefined : "/settings"}>

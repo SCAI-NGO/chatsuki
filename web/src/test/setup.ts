@@ -12,5 +12,12 @@ if (typeof window !== "undefined") {
   // Vitest's own can't read jsdom's blobs.
   URL.createObjectURL = () => `blob:${crypto.randomUUID()}`;
   URL.revokeObjectURL = () => {};
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+    this.querySelector("input")?.focus();
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+  };
   Element.prototype.scrollIntoView ??= () => {};
 }

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { applyLanguage, browserLanguage, type LanguageChoice, languages, useStoredLanguage } from "../i18n/i18n";
+import { Face } from "../personas/Face";
+import { fontClass, useSpot } from "../personas/looks";
+import type { Persona } from "../personas/persona";
+import { useShownPersonas } from "../state/privacy";
 import { modes, readingFonts, setLook, textSizes, useLook } from "../theme/look";
 import { type Scheme, schemes } from "../theme/schemes";
 import { fieldLook, Labelled, Segmented } from "../ui/controls";
@@ -41,6 +45,28 @@ function SchemeChoice({ label, light, value, change }: { label: string; light: b
   );
 }
 
+/** A line as a persona will say it: the first one there is. */
+function Sample() {
+  const { t } = useTranslation();
+  const persona = useShownPersonas()[0];
+  const text = <p className={persona ? `${fontClass[persona.font]} ${persona.font === "handwriting" ? "text-xl" : ""}` : "font-reading"}>{t("appearance.sample")}</p>;
+  if (!persona) return <div className="mt-3 rounded-[14px] bg-side px-4 py-3.5">{text}</div>;
+  return <SampleOf persona={persona}>{text}</SampleOf>;
+}
+
+function SampleOf({ persona, children }: { persona: Persona; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div style={useSpot(persona)} className="mt-3 rounded-[14px] bg-side px-4 pt-3 pb-3.5">
+      <div className="flex items-center gap-2.5 pb-1.5">
+        <Face persona={persona} size={28} />
+        <b className="truncate text-[0.9375rem] text-spot">{persona.name || t("gallery.unnamed")}</b>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function Appearance() {
   const { t } = useTranslation();
   const look = useLook();
@@ -72,7 +98,7 @@ export function Appearance() {
           change={(reading) => setLook({ reading })}
           choices={readingFonts.map((f) => ({ value: f, label: t(`appearance.readings.${f}`), className: f === "serif" ? "font-serif" : "font-sans" }))}
         />
-        <p className="pt-2.5 font-reading text-[1.0625rem] text-ink2">{t("appearance.sample")}</p>
+        <Sample />
       </div>
     </>
   );

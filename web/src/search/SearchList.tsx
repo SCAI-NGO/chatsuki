@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Eye, EyeOff, LockKeyhole, Plus, Search } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { Face } from "../personas/Face";
+import { settingsSections } from "../settings/SettingsPage";
+import { setHidePrivate, useHidePrivate, useShownPersonas } from "../state/privacy";
+import { lockNow, useVault } from "../state/vault";
+import { findPersonas, matches, type Piece } from "./find";
+
+interface Entry {
+  id: string;
+  picture: ReactNode;
+  title: string;
+  below?: ReactNode;
+  run: () => void;
+  /** Its name says what it did, so the list stays open. */
+  stays?: boolean;
+}
+
+const Glyph = ({ children }: { children: ReactNode }) => <span className="grid size-10 flex-none place-items-center rounded-[11px] bg-soft text-ink2">{children}</span>;
+const Passage = ({ pieces }: { pieces: readonly Piece[] }) => pieces.map((p, n) => (p.hit ? <mark key={n} className="rounded-[3px] bg-tint text-spot">{p.text}</mark> : p.text));
+
+/** Everything that fits what was typed, in groups. */
+function useFound(typed: string): { title: string; entries: Entry[] }[] {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const personas = useShownPersonas();
+  const hide = useHidePrivate();
+  const locked = useVault((v) => v.locked);
+  const icon = { size: 20, strokeWidth: 1.75 };
+  const commands: Entry[] = [
+    { id: "new", picture: <Plus {...icon} />, title: t("nav.newPersona"), run: () => navigate("/personas/new") },
+    { id: "private", picture: hide ? <Eye {...icon} /> : <EyeOff {...icon} />, title: hide ? t("search.showPrivate") : t("privacy.hide"), run: () => setHidePrivate(!hide), stays: true },
+    ...(locked ? [{ id: "lock", picture: <LockKeyhole {...icon} />, title: t("lock.now"), run: () => void lockNow() }] : []),
+  ];
+  const places: Entry[] = settingsSections.map(({ id, Icon }) => ({ id: `settings-${id}`, picture: <Icon {...icon} />, title: t(`settings.${id}`), below: t(`settings.${id}Text`), run: () => navigate(`/settings/${id}`) }));
+  const fits = (e: Entry) => matches(`${e.title} ${typeof e.below === "string" ? e.below : ""}`, typed);
+  const glyph = (e: Entry) => ({ ...e, picture: <Glyph>{e.picture}</Glyph> });
+  return [
+    {
+      title: t("nav.personas"),
+      entries: findPersonas(personas, typed).map(({ persona, passage }) => ({
+        id: `persona-${persona.id}`,
+        picture: <Face persona={persona} size={40} />,
+        title: persona.name || t("gallery.unnamed"),
+        below: passage ? <Passage pieces={passage} /> : persona.tagline,
+        run: () => navigate(`/personas/${persona.id}`),
+      })),
+    },
+    { title: t("search.commands"), entries: commands.filter(fits).map(glyph) },
+    { title: t("settings.title"), entries: places.filter(fits).map(glyph) },
+  ].filter((g) => g.entries.length > 0);
+}
+
+/** The field and what it finds. `done` is told when something was chosen. */
+export function SearchList({ focus, done }: { focus?: boolean; done?: () => void }) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState("");
+  const [at, setAt] = useState(-1);
+  const list = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const groups = useFound(typed);
+  const entries = groups.flatMap((g) => g.entries);
+  // What is chosen by Enter: the first find, unless the arrows went elsewhere.
+  const current = at >= 0 ? Math.min(at, entries.length - 1) : typed.trim() ? 0 : -1;
+  const chosen = entries[current];
+  const place = (e: Entry) => `${id}-${e.id}`;
+
+  useEffect(() => {
+    if (at >= 0) list.current!.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [at]);
+
+  const run = (entry: Entry) => {
+    if (!entry.stays) done?.();
+    entry.run();
+  };
+  const press = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || entries.length === 0) return;
+    if (e.key === "ArrowDown") setAt((current + 1) % entries.length);
+    else if (e.key === "ArrowUp") setAt(current <= 0 ? entries.length - 1 : current - 1);
+    else if (e.key === "Enter" && chosen) run(chosen);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <>
+      <label className="flex h-12.5 flex-none items-center gap-2.5 rounded-[14px] bg-soft px-3.5 text-ink3 focus-within:ring-2 focus-within:ring-spot focus-within:ring-inset">
+        <Search size={20} strokeWidth={1.75} className="flex-none" />
+        <input
+          type="text"
+          role="combobox"
+          aria-label={t("nav.search")}
+          aria-expanded={entries.length > 0}
+          aria-controls={`${id}-list`}
+          aria-activedescendant={chosen && place(chosen)}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          autoFocus={focus}
+          placeholder={t("search.hint")}
+          value={typed}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setAt(-1);
+          }}
+          onKeyDown={press}
+          className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink3"
+        />
+      </label>
+      <div ref={list} id={`${id}-list`} role="listbox" aria-label={t("nav.search")} className="-mx-2.5 min-h-0 overflow-y-auto overscroll-contain px-2.5 pb-2">
+        {groups.map((g) => (
+          <div key={g.title} role="group" aria-label={g.title}>
+            <p aria-hidden="true" className="pt-4 pb-1 text-sm font-semibold text-ink3">
+              {g.title}
+            </p>
+            {g.entries.map((e) => (
+              <div
+                key={e.id}
+                id={place(e)}
+                role="option"
+                aria-selected={e === chosen}
+                onClick={() => run(e)}
+                className="-mx-2.5 flex min-h-13 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-1.5 hover:bg-soft aria-selected:bg-soft"
+              >
+                {e.picture}
+                <span className="min-w-0 flex-1 leading-snug">
+                  <b className="block truncate font-semibold">{e.title}</b>
+                  {e.below && <small className="line-clamp-2 text-sm text-ink3 [overflow-wrap:anywhere]">{e.below}</small>}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {entries.length === 0 && (
+        <p role="status" className="py-8 text-center text-ink3">
+          <b className="block text-ink">{t("search.none")}</b>
+          {t("search.noneText")}
+        </p>
+      )}
+    </>
+  );
+}

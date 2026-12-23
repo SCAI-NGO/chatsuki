@@ -12,14 +12,20 @@ export const generalType = recordType<General & Kept>("settings", {
 });
 const generalId = "general";
 
+/** That somebody here said to be 18 or over, and when; one record. A statement, not a check. */
+export const adultType = recordType<Kept & { saidAt: number }>("settings", { saidAt: [0, (v) => typeof v === "number"] });
+const adultId = "adult";
+
 interface Data {
   personas: Persona[];
   general: General & Kept;
+  /** Whether somebody here has said to be an adult. */
+  adult: boolean;
   /** Of the changes made on this page: kept, on their way, or not kept because writing failed. */
   saving: "saved" | "saving" | "failed";
 }
 
-export const useData = create<Data>(() => ({ personas: [], general: generalType.fresh(generalId), saving: "saved" }));
+export const useData = create<Data>(() => ({ personas: [], general: generalType.fresh(generalId), adult: false, saving: "saved" }));
 
 let storage: Storage;
 const byAge = (a: Persona, b: Persona) => a.createdAt - b.createdAt || a.id.localeCompare(b.id);
@@ -41,13 +47,26 @@ async function loadGeneral(): Promise<void> {
   useData.setState({ general: { ...kept, ...generalWaiting } });
 }
 
+async function loadAdult(): Promise<void> {
+  useData.setState({ adult: ((await storage.get(adultType, adultId))?.saidAt ?? 0) > 0 });
+}
+
+/** Keeps that somebody said to be an adult. If it can't be kept it holds for this visit, and is asked again. */
+export async function sayAdult(): Promise<void> {
+  useData.setState({ adult: true });
+  await storage.put(adultType, { id: adultId, saidAt: Date.now() }).catch(() => {});
+}
+
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral()]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult()]);
   await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
-  storage.watch(generalType.collection, () => void loadGeneral());
+  storage.watch(generalType.collection, () => {
+    void loadGeneral();
+    void loadAdult();
+  });
 }
 
 async function writeWaiting(): Promise<void> {
