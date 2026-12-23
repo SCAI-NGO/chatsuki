@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/** One thing a persona did with a tool while it answered. */
+export interface Step {
+  /** Our own, not the model's: some servers want exactly nine letters and digits, and models repeat theirs. */
+  id: string;
+  tool: string;
+  input: Record<string, string>;
+  /** What the model was told. */
+  result: string;
+  ok: boolean;
+  /** The note it was about. */
+  note: string | null;
+  /** How much of the answer was written before it, in letters. */
+  at: number;
+}
+
+const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+export const stepId = (): string => [...crypto.getRandomValues(new Uint8Array(9))].map((n) => letters[n % letters.length]).join("");
+
+export const isSteps = (v: unknown): v is Step[] =>
+  Array.isArray(v) &&
+  v.every(
+    (s: Partial<Step> | null) =>
+      typeof s?.id === "string" &&
+      typeof s.tool === "string" &&
+      typeof s.input === "object" &&
+      s.input !== null &&
+      Object.values(s.input).every((i) => typeof i === "string") &&
+      typeof s.result === "string" &&
+      typeof s.ok === "boolean" &&
+      (s.note === null || typeof s.note === "string") &&
+      typeof s.at === "number",
+  );
+
+/** An answer's text in the pieces its steps cut it into, each with the steps that followed it. */
+export function piecesOf(text: string, steps: readonly Step[]): { text: string; steps: Step[] }[] {
+  const pieces: { text: string; steps: Step[] }[] = [];
+  let from = 0;
+  for (const step of steps) {
+    const last = pieces.at(-1);
+    if (last && step.at <= from) last.steps.push(step);
+    else {
+      pieces.push({ text: text.slice(from, step.at).trim(), steps: [step] });
+      from = step.at;
+    }
+  }
+  pieces.push({ text: text.slice(from).trim(), steps: [] });
+  return pieces;
+}

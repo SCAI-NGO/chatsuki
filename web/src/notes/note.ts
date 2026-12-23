@@ -39,7 +39,7 @@ export const noteType = recordType<Note>(
   },
 );
 
-/** What a persona, and later a chat, may do in a vault. A vault that isn't named is closed to it. */
+/** What a persona, or a chat, may do in a vault. A vault that isn't named is closed to it. */
 export const accesses = ["read", "write"] as const;
 export interface Grant {
   vault: string;

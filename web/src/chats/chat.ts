@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Effort, Turn } from "@chatsuki/models";
+import type { Effort, Tool, Turn } from "@chatsuki/models";
+import { type Grant, isGrants } from "../notes/note";
 import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { knowsTime, type Persona } from "../personas/persona";
 import { type Fields, recordType } from "../storage/records";
+import { isSteps, piecesOf, type Step } from "./step";
 
 /** A chat with one persona. Its messages are records of their own, chained from `tip` backwards. */
 export interface Chat {
@@ -15,6 +17,8 @@ export interface Chat {
   /** Its own, in place of the persona's. */
   model: ModelRef | null;
   effort: Effort | null;
+  /** Vaults open in this chat, besides those the persona may always use. */
+  vaults: Grant[];
   /** The last message of what is shown. */
   tip: string | null;
   usedAt: number;
@@ -33,6 +37,8 @@ export interface Message {
   by: "user" | "persona";
   text: string;
   thinking: string;
+  /** What the persona did with its tools on the way. */
+  steps: Step[];
   createdAt: number;
   /** Minutes the writer's clock was ahead of UTC. */
   offset: number;
@@ -54,6 +60,7 @@ const chatFields: Fields<Chat> = {
   named: ["start", oneOf("start", "model", "user")],
   model: orNoModel,
   effort: orNoEffort,
+  vaults: [[], isGrants],
   tip: [null, textOrNull],
   usedAt: [0, number],
   createdAt: [0, number],
@@ -66,6 +73,7 @@ export const messageType = recordType<Message>("messages", {
   by: ["user", oneOf("user", "persona")],
   text: ["", text],
   thinking: ["", text],
+  steps: [[], isSteps],
   createdAt: [0, number],
   offset: [0, number],
   model: ["", text],
@@ -140,9 +148,10 @@ export function tokensOf(said: string): number {
 
 /**
  * The chat as the model gets it. Where it doesn't fit any more the oldest messages are left out, many at once, so that
- * the beginning stays the same for a while and the server needn't read everything anew each time.
+ * the beginning stays the same for a while and the server needn't read everything anew each time. What a persona looked
+ * up comes along only with `tools`: servers refuse a chat with tools in it that offers none.
  */
-export function turnsFor(persona: Persona, instructions: string, path: readonly Message[], room: number | null): Turn[] {
+export function turnsFor(persona: Persona, instructions: string, path: readonly Message[], room: number | null, tools: readonly Tool[] = []): Turn[] {
   const said: Turn[] = [];
   const add = (role: "user" | "assistant", words: string) => {
     if (!words.trim()) return;
@@ -154,12 +163,21 @@ export function turnsFor(persona: Persona, instructions: string, path: readonly 
   const clock = knowsTime(persona);
   // A template wants the user to begin.
   if (path[0]?.by !== "user") add("user", openingRules(persona));
-  for (const m of path) add(m.by === "user" ? "user" : "assistant", m.by === "user" && clock ? `${sentStamp(m)}\n${m.text}` : m.text);
+  for (const m of path) {
+    if (m.by === "user") add("user", clock ? `${sentStamp(m)}\n${m.text}` : m.text);
+    else if (tools.length === 0 || m.steps.length === 0) add("assistant", m.text);
+    else
+      for (const { text, steps } of piecesOf(m.text, m.steps)) {
+        // An answer that was stopped after a step still needs an end.
+        if (steps.length === 0) add("assistant", text || "…");
+        else said.push({ role: "assistant", text, calls: steps.map(({ id, tool, input }) => ({ id, name: tool, input })) }, ...steps.map(({ id, tool, result }): Turn => ({ role: "tool", text: result, call: { id, name: tool } })));
+      }
+  }
 
   let from = 0;
   if (room !== null) {
-    const left = room - Math.min(8_192, room / 4) - tokensOf(instructions);
-    const sizes = said.map((t) => tokensOf(t.text));
+    const left = room - Math.min(8_192, room / 4) - tokensOf(instructions) - (tools.length > 0 ? tokensOf(JSON.stringify(tools)) : 0);
+    const sizes = said.map((t) => tokensOf(t.text) + (t.role === "assistant" && t.calls ? tokensOf(JSON.stringify(t.calls)) : 0));
     const over = sizes.reduce((a, b) => a + b, 0) - left;
     if (over > 0) {
       const step = Math.max(1, left / 4);

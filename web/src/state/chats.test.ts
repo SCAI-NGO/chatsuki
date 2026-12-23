@@ -6,9 +6,11 @@ import { newPersona, type Persona } from "../personas/persona";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
 import { type Asked, fakeOllama } from "../test/models";
-import { beginChat, deleteChat, loadAllMessages, openByPersona, openChat, quiet, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, useChats } from "./chats";
+import { beginChat, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, quiet, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, useChats } from "./chats";
 import { addPersona, deletePersona, keepAll, startData } from "./data";
-import { connect, disconnect, useModels } from "./models";
+import { connect, disconnect, loadOffers, useModels } from "./models";
+import { addNote, addVault, changeVault, useNotes } from "./notes";
+import { setHidePrivate } from "./privacy";
 
 let storage: Storage;
 let asked: Asked[];
@@ -136,6 +138,95 @@ describe("a chat", () => {
     await send(id, persona, "Again");
     await settle();
     expect(useChats.getState().chats[0]!.title).toBe("Supper");
+  });
+});
+
+describe("open vaults", () => {
+  let world: string;
+  const isCheck = (a: Asked) => !a.messages.some((m) => m.role === "system");
+  const chats = () => asked.filter((a) => !isTitle(a) && !isCheck(a));
+  /** Looks up, writes, then answers. */
+  const works = (a: Asked) => {
+    if (isTitle(a) || isCheck(a)) return "It is 42.";
+    const told = a.messages.filter((m) => m.role === "tool").length;
+    if (!a.tools) return "I can't look.";
+    if (told % 3 === 0 && a.messages.at(-1)!.role === "user") return { text: "Let me look.", calls: [{ name: "search_notes", arguments: { words: "pier" } }] };
+    if (told % 3 === 1) return { calls: [{ name: "append_to_note", arguments: { vault: "World", path: "Harbour.md", text: "Rebuilt." } }, { name: "read_note", arguments: { vault: "Diary", path: "Today.md" } }] };
+    return "It was rebuilt.";
+  };
+  beforeEach(async () => {
+    asked = fakeOllama(works, { tools: true });
+    world = (await addVault("World")).id;
+    await addNote(world, "Harbour.md", "The pier burnt down.");
+    const diary = await addVault("Diary");
+    await addNote(diary.id, "Today.md", "Nobody may know of the pier.");
+    persona = { ...persona, vaults: [{ vault: world, access: "write" }] };
+  });
+
+  it("are used at once: the model is looked at first, and every step is kept", async () => {
+    const id = begin();
+    await send(id, persona, "What of the pier?");
+    expect(words()).toEqual(["What of the pier?", "Let me look.\n\nIt was rebuilt."]);
+    const steps = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).at(-1)!.steps;
+    expect(steps.map((s) => [s.tool, s.ok, s.at])).toEqual([["search_notes", true, 12], ["append_to_note", true, 12], ["read_note", false, 12]]);
+    expect(steps[0]!.result).toContain("World/Harbour.md");
+    expect(JSON.stringify(asked)).not.toContain("Nobody may know");
+    expect(useNotes.getState().notes.find((n) => n.vault === world)!.text).toBe("The pier burnt down.\n\nRebuilt.");
+    expect(chats()[0]!.messages[0]!.content).toContain("- World (read and write)");
+    // The next time it still knows what it found.
+    await send(id, persona, "Sure?");
+    const roles = chats().at(-1)!.messages.map((m) => m.role);
+    expect(roles.slice(0, 7)).toEqual(["system", "user", "assistant", "tool", "tool", "tool", "assistant"]);
+    await settle();
+  });
+
+  it("are used at once though somebody else is just asking for the models", async () => {
+    useModels.setState({ offered: new Map() });
+    void loadOffers(useModels.getState().connections[0]!.id);
+    await send(begin(), persona, "What of the pier?");
+    expect(words().at(-1)).toContain("It was rebuilt.");
+  });
+
+  it("can be the chat's own, for reading only", async () => {
+    const id = begin();
+    persona = { ...persona, vaults: [] };
+    await chooseForChat(id, { vaults: [{ vault: world, access: "read" }] });
+    await send(id, persona, "What of the pier?");
+    const last = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).at(-1)!;
+    expect(last.steps.map((s) => s.ok)).toEqual([true, false, false]);
+    expect(useNotes.getState().notes.find((n) => n.vault === world)!.text).toBe("The pier burnt down.");
+    expect(useChats.getState().chats[0]!.vaults).toEqual([{ vault: world, access: "read" }]);
+  });
+
+  it("stay closed while private things are hidden, and to a model without tools", async () => {
+    changeVault(world, { adult: true });
+    setHidePrivate(true);
+    await send(begin(), persona, "One");
+    expect(asked.every((a) => !a.tools)).toBe(true);
+    setHidePrivate(false);
+    await disconnect(useModels.getState().connections[0]!.id);
+    asked = fakeOllama(works);
+    await connect("localhost:11434", "");
+    await send(useChats.getState().chats[0]!.id, persona, "Two");
+    expect(chats().at(-1)!.messages[0]!.content).not.toContain("World");
+    expect(words().at(-1)).toBe("I can't look.");
+  });
+
+  it("don't keep a model going round for ever", async () => {
+    asked = fakeOllama((a) => (isTitle(a) || isCheck(a) ? "It is 42." : { calls: [{ name: "list_notes", arguments: { vault: "World" } }] }), { tools: true });
+    await send(begin(), persona, "Go");
+    expect(chats().length).toBe(14);
+    expect(useChats.getState().failed.size).toBe(1);
+  });
+
+  it("don't keep the app from locking while the model is looked at", async () => {
+    const real = fetch;
+    vi.stubGlobal("fetch", (to: string, init: RequestInit) => (String(init?.body).includes("get_weather") ? new Promise((_, no) => init.signal?.addEventListener("abort", () => no(new DOMException("Aborted", "AbortError")))) : real(to, init)));
+    const id = begin();
+    void send(id, persona, "Hi");
+    await vi.waitFor(() => expect(useChats.getState().coming.get(id)?.checks).toBe(true));
+    await keepAll();
+    expect(words()).toEqual(["Hi"]);
   });
 });
 

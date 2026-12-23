@@ -5,7 +5,7 @@ import { draftType, type Persona, personaType, type Portrait, portraitType } fro
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
 import { Changes } from "./changes";
-import { deleteChatsWith, keepUnsent, quiet, startChats, stopAllAnswers } from "./chats";
+import { deleteChatsWith, keepUnsent, quietForCheck, startChats, stopAllAnswers } from "./chats";
 import { setDraft, useDraft } from "./draft";
 import { startModels } from "./models";
 import { dropMemory, dropVault, notesWait, startNotes, writeNotes } from "./notes";
@@ -63,7 +63,7 @@ export async function sayAdult(): Promise<void> {
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon), startModels(from, quiet), startChats(from, () => useData.getState().general)]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon), startModels(from, quietForCheck), startChats(from, () => useData.getState().general)]);
   await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => {

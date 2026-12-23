@@ -11,10 +11,10 @@ import { Trouble } from "../models/Trouble";
 import { Face, Picture } from "../personas/Face";
 import { useSpot } from "../personas/looks";
 import type { Persona } from "../personas/persona";
-import { beginChat, choiceOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, unsentKey, useChats } from "../state/chats";
+import { beginChat, canUseTools, choiceOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, showVersion, stopAnswer, tryAgain, unsentKey, useChats } from "../state/chats";
 import { changePersona } from "../state/data";
-import { chooseUsual, useModels } from "../state/models";
-import { useShownPersonas } from "../state/privacy";
+import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
+import { useShownPersonas, useShownVaults } from "../state/privacy";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, fieldLook, IconButton, Labelled, Segmented, TextArea } from "../ui/controls";
 import { useTitle } from "../ui/hooks";
@@ -22,6 +22,9 @@ import { Moon } from "../ui/Moon";
 import { BackLink } from "../ui/Page";
 import { type Chat, type Message, opens, pathTo, versions } from "./chat";
 import { titleOfChat } from "./ChatsPage";
+import { withAccess } from "../notes/note";
+import { AccessList } from "../notes/AccessList";
+import { openVaults } from "../notes/tools";
 import { ComingAnswer, Mine, Theirs } from "./MessageView";
 import { longDay, sameDay } from "./time";
 
@@ -82,7 +85,47 @@ function ModelPanel({ chat, persona, full }: { chat: Chat; persona: Persona; ful
   );
 }
 
-/** The chat's name, and its end. */
+/** Which vaults are open here: those of the persona, and more for this chat alone. */
+function VaultsHere({ chat, persona }: { chat: Chat; persona: Persona }) {
+  const { t } = useTranslation();
+  const vaults = useShownVaults();
+  if (vaults.length === 0) return null;
+  const name = persona.name || t("gallery.unnamed");
+  const always = (id: string) => persona.vaults.find((g) => g.vault === id)?.access;
+  const whole = vaults.filter((v) => always(v.id) === "write");
+  const others = vaults.filter((v) => always(v.id) !== "write");
+  return (
+    <section className="grid gap-3">
+      <div className="text-ink2">
+        <h2 className="text-sm font-semibold text-ink3">{t("talk.vaults")}</h2>
+        {others.length > 0 && <p>{t("talk.vaultsText")}</p>}
+        {whole.length > 0 && <p>{t("talk.vaultsAlways", { name, vaults: whole.map((v) => v.name).join(", ") })}</p>}
+      </div>
+      <AccessList
+        rows={others.map((v) => ({ id: v.id, name: v.name, about: v.about, least: always(v.id), access: chat.vaults.find((g) => g.vault === v.id)?.access ?? always(v.id) }))}
+        change={(id, access) => void chooseForChat(chat.id, { vaults: withAccess(chat.vaults, id, access === always(id) ? null : access) })}
+      />
+    </section>
+  );
+}
+
+/** Says why open vaults stay closed to the model. */
+function VaultsShut({ chat, persona }: { chat: Chat; persona: Persona }) {
+  const { t } = useTranslation();
+  const vaults = useShownVaults();
+  const { model, effort, profile } = useChoice(chat, persona);
+  const connection = model?.connection;
+  useEffect(() => void (connection && loadOffers(connection)), [connection]);
+  const check = useModels((m) => m.checks.get(model ? knownId(model) : ""));
+  const offered = useModels((m) => m.offered.get(connection ?? ""));
+  if (!model || openVaults(vaults, persona.vaults, chat.vaults).length === 0 || (profile && canUseTools(profile, effort))) return null;
+  // On one's own hardware it is looked at with the next message, if it isn't just now; unless that failed.
+  if (!profile && (!offered || offered === "asking" || (isFree(model) && !(check && "trouble" in check)))) return null;
+  const name = persona.name || t("gallery.unnamed");
+  return <p className="mx-auto w-full max-w-[720px] flex-none px-4 pt-2 text-sm text-ink2 md:px-6">{t(profile ? "talk.vaultsNoTools" : "talk.vaultsUnchecked", { name })}</p>;
+}
+
+/** The chat's name, its vaults, and its end. */
 function DetailsPanel({ chat, persona }: { chat: Chat; persona: Persona }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -95,6 +138,7 @@ function DetailsPanel({ chat, persona }: { chat: Chat; persona: Persona }) {
       <Link to={`/personas/${persona.id}`} className="inline-flex min-h-11 items-center justify-self-start text-ink2 underline underline-offset-4 hover:text-ink">
         {t("talk.toPersona", { name: persona.name || t("gallery.unnamed") })}
       </Link>
+      <VaultsHere chat={chat} persona={persona} />
       {chat.tip !== null && (
         <>
           <Labelled label={t("talk.title")}>
@@ -301,7 +345,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
             </Button>
           )}
           {shown.map(message)}
-          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} />}
+          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} />}
           {!busy && hasModel && (failed || last?.by === "user") && (
             <div className="grid justify-items-start gap-3 rounded-2xl bg-side px-4 py-3.5">
               {failed ? <Trouble failure={failed} /> : <p className="text-ink2">{t("talk.unanswered")}</p>}
@@ -316,6 +360,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
             <ChevronDown size={20} />
           </IconButton>
         )}
+        <VaultsShut chat={chat} persona={persona} />
         <Composer chat={chat} persona={persona} busy={busy} ready={hasModel} sent={toEnd} />
       </div>
     </div>

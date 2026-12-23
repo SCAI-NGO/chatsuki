@@ -8,6 +8,8 @@ import type { Persona } from "../personas/persona";
 import { showVersion } from "../state/chats";
 import { Button, IconButton, TextArea } from "../ui/controls";
 import type { Message } from "./chat";
+import { piecesOf, type Step } from "./step";
+import { Steps } from "./Steps";
 
 const Prose = lazy(() => import("../ui/Prose"));
 const icon = { size: 17, strokeWidth: 1.75 };
@@ -108,7 +110,7 @@ function Thinking({ text, now }: { text: string; now?: boolean }) {
   );
 }
 
-function Article({ id, persona, thinking, thinksNow, text, children }: { id?: string; persona: Persona; thinking: string; thinksNow?: boolean; text: string; children?: ReactNode }) {
+function Article({ id, persona, thinking, thinksNow, text, steps, children }: { id?: string; persona: Persona; thinking: string; thinksNow?: boolean; text: string; steps: readonly Step[]; children?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <article id={id && `m-${id}`} className="min-w-0">
@@ -117,13 +119,19 @@ function Article({ id, persona, thinking, thinksNow, text, children }: { id?: st
         <b className="font-display text-[0.9375rem] font-bold text-spot">{persona.name || t("gallery.unnamed")}</b>
       </header>
       {thinking && <Thinking text={thinking} now={thinksNow} />}
-      {text && (
-        <div className={`markdown ${fontClass[persona.font]} ${persona.font === "handwriting" ? "text-xl" : ""}`}>
-          <Suspense fallback={<p className="whitespace-pre-wrap">{text}</p>}>
-            <Prose text={text} />
-          </Suspense>
+      {piecesOf(text, steps).map((piece, n) => (
+        // Pieces are only ever added at the end.
+        <div key={n}>
+          {piece.text && (
+            <div className={`markdown ${fontClass[persona.font]} ${persona.font === "handwriting" ? "text-xl" : ""}`}>
+              <Suspense fallback={<p className="whitespace-pre-wrap">{piece.text}</p>}>
+                <Prose text={piece.text} />
+              </Suspense>
+            </div>
+          )}
+          {piece.steps.length > 0 && <Steps steps={piece.steps} />}
         </div>
-      )}
+      ))}
       {children}
     </article>
   );
@@ -133,7 +141,7 @@ function Article({ id, persona, thinking, thinksNow, text, children }: { id?: st
 export const Theirs = memo(function Theirs({ message, versions, busy, persona, again }: MessageProps & { persona: Persona; /** Only for the last one. */ again?: () => void }) {
   const { t } = useTranslation();
   return (
-    <Article id={message.id} persona={persona} thinking={message.thinking} text={message.text}>
+    <Article id={message.id} persona={persona} thinking={message.thinking} text={message.text} steps={message.steps}>
       {message.end !== "done" && <p className="pt-1.5 text-sm text-ink3">{t(`talk.ends.${message.end}`)}</p>}
       <div className="-ml-2.5 flex items-center">
         <CopyButton text={message.text} />
@@ -150,13 +158,13 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
 });
 
 /** An answer while it comes. */
-export function ComingAnswer({ persona, thinking, text }: { persona: Persona; thinking: string; text: string }) {
+export function ComingAnswer({ persona, thinking, text, steps, checks }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean }) {
   const { t } = useTranslation();
   return (
-    <Article persona={persona} thinking={thinking} thinksNow={!text} text={text}>
-      {!thinking && !text && (
+    <Article persona={persona} thinking={thinking} thinksNow={!text} text={text} steps={steps}>
+      {((!thinking && !text) || steps.at(-1)?.at === text.length) && (
         <p role="status" className="flex items-center gap-1.5 py-2">
-          <span className="sr-only">{t("talk.waiting", { name: persona.name })}</span>
+          <span className={checks ? "pr-1.5 text-sm text-ink2" : "sr-only"}>{checks ? t("models.checking") : t("talk.waiting", { name: persona.name })}</span>
           {[0, 1, 2].map((n) => (
             <span key={n} style={{ animationDelay: `${n * 0.2}s` }} className="size-2 animate-pulse rounded-full bg-spot" />
           ))}
