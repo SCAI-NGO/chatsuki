@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Library, MessagesSquare, PanelLeft, Plus, SlidersHorizontal, UsersRound } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { Face } from "../personas/Face";
+import { useShownPersonas } from "../state/privacy";
+import { IconButton } from "./controls";
+import { Logo } from "./Logo";
+
+const places = [
+  { to: "/chats", name: "chats", Icon: MessagesSquare },
+  { to: "/personas", name: "personas", Icon: UsersRound },
+  { to: "/vaults", name: "vaults", Icon: Library },
+  { to: "/settings", name: "settings", Icon: SlidersHorizontal },
+] as const;
+
+const row = (open: boolean) => `flex flex-none items-center gap-3 rounded-[10px] text-[0.9375rem] ${open ? "min-h-10 px-2.5" : "min-h-11 justify-center"}`;
+const link = (open: boolean) => ({ isActive }: { isActive: boolean }) => `${row(open)} hover:bg-line ${isActive ? "bg-line font-semibold" : "font-medium"}`;
+
+function Sidebar() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(() => window.innerWidth >= 1024);
+  const personas = useShownPersonas();
+  const place = ({ to, name, Icon }: (typeof places)[number]) => (
+    <NavLink key={to} to={to} title={open ? undefined : t(`nav.${name}`)} className={link(open)}>
+      <Icon size={20} strokeWidth={1.75} className="flex-none" />
+      <span className={open ? "flex-1 truncate" : "sr-only"}>{t(`nav.${name}`)}</span>
+      {open && name === "settings" && <small className="text-[0.8125rem] font-normal text-ink3">{t("nav.thisDevice")}</small>}
+    </NavLink>
+  );
+  return (
+    <nav aria-label={t("common.main")} className={`hidden flex-none flex-col gap-0.5 border-r border-line bg-side pb-2.5 md:flex ${open ? "w-68 px-2.5" : "w-15 px-2"}`}>
+      <div className={`flex items-center gap-2.5 ${open ? "h-15 pl-2" : "flex-col py-3"}`}>
+        <Logo />
+        {open && <b className="flex-1 font-display text-[1.1875rem] font-black">Chatsuki</b>}
+        <IconButton label={open ? t("nav.hideSidebar") : t("nav.showSidebar")} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <PanelLeft size={18} strokeWidth={1.75} />
+        </IconButton>
+      </div>
+      <Link to="/personas/new" title={open ? undefined : t("nav.newPersona")} className={`${row(open)} mb-1 bg-ink font-semibold text-bg`}>
+        <Plus size={20} className="flex-none" />
+        <span className={open ? "truncate" : "sr-only"}>{t("nav.newPersona")}</span>
+      </Link>
+      {places.slice(0, 3).map(place)}
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-t border-line pt-3">
+        {personas.map((p) => {
+          const name = p.name || t("gallery.unnamed");
+          return (
+            <NavLink key={p.id} to={`/personas/${p.id}`} title={open ? undefined : name} className={link(open)}>
+              <Face persona={p} size={26} />
+              <span className={open ? "truncate" : "sr-only"}>{name}</span>
+            </NavLink>
+          );
+        })}
+      </div>
+      {place(places[3])}
+    </nav>
+  );
+}
+
+const TabBar = () => {
+  const { t } = useTranslation();
+  return (
+    <nav aria-label={t("common.main")} className="flex flex-none border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
+      {places.map(({ to, name, Icon }) => (
+        <NavLink key={to} to={to} className={({ isActive }) => `grid h-15 min-w-0 flex-1 content-center justify-items-center gap-0.5 text-[0.8125rem] ${isActive ? "font-bold text-ink" : "text-ink3"}`}>
+          <Icon size={22} strokeWidth={1.75} />
+          <span className="max-w-full truncate px-1">{t(`nav.${name}`)}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+};
+
+/** The frame around every page: a sidebar where there is room for one, a bar at the bottom where there isn't. */
+export const Shell = () => (
+  <div className="flex h-dvh flex-col md:flex-row">
+    <Sidebar />
+    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <Outlet />
+    </main>
+    <TabBar />
+  </div>
+);

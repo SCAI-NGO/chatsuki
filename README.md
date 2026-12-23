@@ -1,2 +1,61 @@
-# chatsuki
-next generation self hosted ai companion client
+# Chatsuki
+
+A self-hosted client for AI companions and experts. Your personas, chats and notes belong to you, encrypted in your browser.
+
+**Status: 0.1.0, in development.** You can create and shape personas. Chatting comes with the connection to models, which is the next large step.
+
+## What it does today
+
+- **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
+- **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
+- **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
+- **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no other address, no access log.
+
+What it protects against, and what it doesn't yet: [docs/security-architecture.md](docs/security-architecture.md).
+
+## Run it
+
+```sh
+docker compose up -d      # compose.yaml; listens on 127.0.0.1:8080
+```
+
+Browsers allow encryption only over https or on `localhost`. On a server, put a reverse proxy with a certificate in front. `CHATSUKI_LISTEN` changes the address, `CHATSUKI_TAG` the version.
+
+Until 0.1.0 is released there is no `:latest` image; build it with `docker build -t chatsuki .`.
+
+There is one copy of your data: the browser's. Clearing the browser's data deletes it.
+
+## Develop
+
+Node 26 and pnpm 10.32.1 (`mise install` gets both).
+
+```sh
+pnpm install
+pnpm dev                                      # http://localhost:5173
+pnpm test                                     # unit and component tests of all packages
+pnpm build                                    # type check and build
+pnpm -C web exec playwright install chromium  # once
+pnpm -C web e2e                               # in a real browser, against the last build
+BASE_URL=http://localhost:8080 pnpm -C web e2e   # against a running image, with its headers
+
+pnpm -C packages/embeddings fetch-model       # about 310 MB, once
+pnpm -C packages/embeddings smoke             # the embedding engine with the real model
+```
+
+| Folder | What |
+|---|---|
+| `web/` | The app: React, Vite, Tailwind |
+| `packages/crypto` | Vault key, sealed records, recovery key |
+| `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
+| `deploy/` | The web server's configuration |
+| `docs/` | Security architecture, decisions (`adr/`), designs |
+
+## Images and releases
+
+Images are at `ghcr.io/scai-ngo/chatsuki`. `:latest` is the newest release, `:X.Y` the newest of that line, `:prerelease` the newest build to try. Each image names the packages it was built from and how. The app's files are reproducible: a build of the same commit with the same `CHATSUKI_VERSION` and `CHATSUKI_GIT_SHA` gives the same bytes.
+
+Pull requests go to `development/X.Y.Z`, never to `master` ([ADR 0002](docs/adr/0002-branches-and-releases-as-in-kumbu.md)).
+
+## Licence
+
+[AGPL-3.0-or-later](LICENSE). What others contributed: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

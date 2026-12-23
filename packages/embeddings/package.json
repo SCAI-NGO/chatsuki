@@ -1,0 +1,28 @@
+{
+  "name": "@chatsuki/embeddings",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Text to vectors in the browser, their storage format, and search by meaning over them.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "fetch-model": "node scripts/fetch-model.mjs",
+    "smoke": "node smoke/run.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

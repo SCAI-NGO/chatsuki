@@ -1,0 +1,9 @@
+# The web app and the packages it builds on, with one lockfile.
+packages:
+  - web
+  - packages/*
+
+# transformers.js names two native libraries for Node that the browser never loads; "-" leaves them out.
+overrides:
+  sharp: '-'
+  onnxruntime-node: '-'

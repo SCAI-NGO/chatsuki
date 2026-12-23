@@ -1,0 +1,96 @@
+@import "tailwindcss" source("../src");
+
+/* The scheme's colours, set on <html> by theme/look.ts and on a persona's page by its spot. */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-raise: var(--raise);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-spot: var(--spot);
+  --color-tint: var(--tint);
+  --color-danger: var(--danger);
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --font-hand: "Caveat Variable", cursive;
+  --font-display: "Zen Kaku Gothic New", "Hanken Grotesk Variable", system-ui, sans-serif;
+  --font-reading: var(--reading);
+}
+
+@layer base {
+  :root {
+    --reading: "Hanken Grotesk Variable", system-ui, sans-serif;
+  }
+  :root[data-reading="serif"] {
+    --reading: "Source Serif 4 Variable", Georgia, serif;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled),
+  [role="switch"]:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--spot);
+    outline-offset: 2px;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+}
+
+/* A switch, drawn from its button's aria-checked. */
+@utility switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--ink3);
+  transition: background 0.15s;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg);
+    transition: transform 0.15s;
+  }
+  [aria-checked="true"] > & {
+    background: var(--spot);
+  }
+  [aria-checked="true"] > &::after {
+    transform: translateX(18px);
+  }
+  :disabled > & {
+    opacity: 0.45;
+  }
+}
+
+/* Halftone, as in printed manga: dots of the text's colour. */
+@utility halftone {
+  background: radial-gradient(currentColor 1.5px, transparent 1.7px) 0 0 / 7px 7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

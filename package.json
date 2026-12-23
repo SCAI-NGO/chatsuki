@@ -1,0 +1,11 @@
+{
+  "name": "chatsuki",
+  "private": true,
+  "packageManager": "pnpm@10.32.1",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "dev": "pnpm -C web dev",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build"
+  }
+}
