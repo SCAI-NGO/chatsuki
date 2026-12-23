@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Page, test as base } from "@playwright/test";
+import { expect, type Locator, type Page, test as base } from "@playwright/test";
 import { type ModelServer, modelServer } from "./modelServer";
 
 // Every test also fails on an error in the console, which is where a breach of the server's policy shows, and on a
@@ -53,4 +53,15 @@ export async function connect(page: Page, { address }: ModelServer): Promise<voi
   await page.getByLabel("Address").fill(address);
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("radio", { name: /tiny-moon/ })).toBeChecked();
+}
+
+/**
+ * Waits until something is on the disk: a page shows a change before it is kept, and `goto` right after could lose it.
+ * Another tab sees only what is kept.
+ */
+export async function kept(page: Page, path: string, what: (page: Page) => Locator): Promise<void> {
+  const other = await page.context().newPage();
+  await other.goto(path);
+  await expect(what(other)).toBeVisible();
+  await other.close();
 }

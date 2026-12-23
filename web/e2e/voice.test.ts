@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { connect, connected, field, make, test } from "./base";
+import { connect, connected, field, kept, make, test } from "./base";
 
 // The browser's microphone hears a file: 1.5 s of silence, a synthetic voice that says one sentence, silence; once
 // from the moment it is turned on, or over and over. What finds the speech in it is the real thing.
@@ -58,6 +58,8 @@ async function connectSpeech(page: Page, service = "xAI"): Promise<void> {
   await page.getByLabel("Key", { exact: true }).fill("made-up");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  // The first voice is there without a choice.
+  await kept(page, "/settings/voice", (p) => p.getByRole("button", { name: /^(Ara|Alma)$/ }));
 }
 
 test("a persona says what is missing, reads aloud and takes dictation", async ({ page, models }) => {
@@ -69,8 +71,6 @@ test("a persona says what is missing, reads aloud and takes dictation", async ({
   await page.getByRole("link", { name: "Voice settings" }).click();
   await expect(page).toHaveURL(/settings\/voice/);
   await connectSpeech(page);
-  // The first voice is there without a choice.
-  await expect(page.getByRole("button", { name: "Ara" })).toBeVisible();
   await page.goto("/chats/new");
   await field(page).fill("Hello");
   await page.getByRole("button", { name: "Send" }).click();
