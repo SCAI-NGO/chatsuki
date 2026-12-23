@@ -5,7 +5,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 ## 1. Principles
 
 - **Whoever runs a server for Chatsuki learns nothing from it.** Encryption happens in the browser, before anything is stored, and later before anything is sent.
-- **No other address but the model servers and speech services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). An end-to-end test fails on any other request.
+- **No other address but the model servers and speech services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). For a server or service that somebody sends another way, the Hestia makes the call instead ([ADR 0017](adr/0017-every-call-names-its-way.md)). An end-to-end test fails on any other request.
 - **A promise is made when it is kept.** What is missing stands in §5 and in the app itself (Settings, Privacy).
 
 ## 2. Threats
@@ -14,6 +14,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 |---|---|
 | Whoever runs the web server, or takes it over **and only looks** | No. The server hands out files and receives nothing. |
 | Whoever runs the Hestia for several devices, or its admin | No. They see what §4 lists. They can delete or hold back data, and shut somebody out. If the same person runs the web server, the line about changing the app holds too: they could change the app. |
+| Whoever runs the Hestia, for a model server or speech service **you send through it** | **They can read what passes**: the key, the chat, the speech. Hestia keeps none of it, but whoever controls the machine could look on. It is off until you choose it for one server, and the app says so there and under Settings, Privacy. |
 | Another person on the same Hestia | No. Each has a space of their own under a key of their own. |
 | Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, the chat, and the notes a persona opens in vaults you gave it. A model can't answer what it can't read. On your own hardware that is you. |
 | A speech service you connected | **It reads what it reads aloud**, piece by piece, and hears what you say while a microphone is on that you turned on. Whether somebody speaks is found out on the device; silence and noise aren't sent. With ElevenLabs' Scribe it hears a sentence while it is still being spoken, over a connection opened with a token for that one time ([ADR 0018](adr/0018-words-while-somebody-speaks.md)). |
@@ -70,7 +71,7 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 | A file you save from a chat: the chat as Markdown, or code | Everything in it. The app says so beside the button that saves a chat |
 | A model server you connected | What is sent to it, files and notes given along included, your network address, and the address Chatsuki runs at. What it keeps is up to it |
 | A speech service you connected | The pieces of text or speech, your network address, and the address Chatsuki runs at. What it keeps is up to it |
-| The Hestia for several devices | The account's name; how many records there are, which of them are of the same kind, and their padded sizes; to whoever watches it run also when something is written and by which device, and network addresses. No names of kinds, no ids of Chatsuki's, no content: [what Hestia sees](https://github.com/SCAI-NGO/hestia/blob/master/docs/plaintext-declaration.md) |
+| The Hestia for several devices | The account's name; how many records there are, which of them are of the same kind, and their padded sizes; to whoever watches it run also when something is written and by which device, and network addresses. For calls you send through it, the addresses you allowed and, while they pass, everything in them. Of what it keeps for your devices no names of kinds, no ids of Chatsuki's, no content: [what Hestia sees](https://github.com/SCAI-NGO/hestia/blob/master/docs/plaintext-declaration.md) |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
 An app address holds the random id of a persona, a chat, a vault or a note. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.

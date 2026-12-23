@@ -22,6 +22,9 @@ export class FakeAccount {
   /** Accesses that were ended. */
   ended = new Set<string>();
   reachable = true;
+  /** Addresses its proxy may call, and those somebody has asked for. */
+  allowed = new Set<string>();
+  wanted = new Set<string>();
   private made = 0;
   constructor(readonly space: string) {}
 
@@ -79,6 +82,24 @@ export function fakeHestia(world: { signedIn: FakeAccount }): MakeHestia {
       space: async () => accounts.get((await store.get("tokens")) as string)?.space,
       signOut: async () => store.delete("tokens"),
       onChange: () => () => {},
+      proxy: {
+        routes: async () => [{ id: "hestia", name: "Hestia", readsTraffic: true, online: true }],
+        via: () => ({
+          ask: async (origin: string) => {
+            const a = await account();
+            a.wanted.add(origin);
+            return a.allowed.has(origin) ? "approved" : "waiting";
+          },
+          fetch: async (url: string) => {
+            try {
+              if (!(await account()).allowed.has(new URL(url).origin)) throw new HestiaError("target_not_approved");
+            } catch (cause) {
+              throw new TypeError("no answer", { cause });
+            }
+            return new Response(`hestia ${url}`);
+          },
+        }),
+      },
       records: {
         changes: async ({ since }: { since: number }) => {
           const page = await remote(await current()).changes(since);

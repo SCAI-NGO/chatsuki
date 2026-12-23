@@ -3,26 +3,31 @@ import { listeners, type ServiceId, serviceIds, services, speakers } from "@chat
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatLocale } from "../i18n/i18n";
+import { WayChoice } from "../models/WayChoice";
+import { direct, useWays, type Way } from "../net/ways";
 import { Block } from "../ui/Block";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, fieldLook, Labelled, Segmented, Switch } from "../ui/controls";
 import { pause, sensitivities } from "../voice/cutter";
 import type { VoiceFailure } from "../voice/failure";
 import { readings } from "../voice/records";
-import { changeVoice, connectSpeech, disconnectSpeech, listenerNow, useServices, useSpeech } from "../voice/services";
+import { changeVoice, chooseSpeechWay, connectSpeech, disconnectSpeech, listenerNow, useServices, useSpeech } from "../voice/services";
 import { VoiceTrouble } from "../voice/Trouble";
 import { VoicePicker } from "../voice/VoicePicker";
 
-function KeyForm({ service, done }: { service: ServiceId; done: () => void }) {
+/** `known`: the way it is asked already, chosen elsewhere. */
+function KeyForm({ service, known, done }: { service: ServiceId; known: Way | undefined; done: () => void }) {
   const { t } = useTranslation();
   const [key, setKey] = useState("");
+  const [chosen, setChosen] = useState<Way>(direct);
+  const way = known ?? chosen;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<VoiceFailure>();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setFailure(undefined);
-    const why = await connectSpeech(service, key);
+    const why = await connectSpeech(service, key, way);
     setBusy(false);
     if (why) setFailure(why);
     else done();
@@ -33,7 +38,8 @@ function KeyForm({ service, done }: { service: ServiceId; done: () => void }) {
       <a href={services[service].keys} target="_blank" rel="noopener noreferrer" className="justify-self-start text-sm text-ink2 underline underline-offset-4 hover:text-ink">
         {t("voice.getKey", { name: services[service].name })}
       </a>
-      {failure && <VoiceTrouble failure={failure} />}
+      {!known && <WayChoice way={way} change={setChosen} address={services[service].address} />}
+      {failure && <VoiceTrouble failure={failure} way={way} />}
       <Button type="submit" look="main" className="justify-self-start" disabled={busy || !key.trim()}>
         {busy ? t("models.connecting") : t("models.connect")}
       </Button>
@@ -44,6 +50,13 @@ function KeyForm({ service, done }: { service: ServiceId; done: () => void }) {
 function Service({ id, by }: { id: ServiceId; by: "own" | "shared" | undefined }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const way = useSpeech((s) => s.keys.get(id)?.way);
+  const ways = useWays((w) => w.offered.length > 0);
+  const [closed, setClosed] = useState<{ way: Way; failure: VoiceFailure }>();
+  const take = async (next: Way) => {
+    const failure = await chooseSpeechWay(id, next);
+    setClosed(failure && { way: next, failure });
+  };
   const { name, place } = services[id];
   const does = [speakers.some((s) => s.service === id) && t("voice.speaks"), listeners.some((l) => l.service === id) && t("voice.listens"), t(`voice.places.${place}`)];
   return (
@@ -60,7 +73,10 @@ function Service({ id, by }: { id: ServiceId; by: "own" | "shared" | undefined }
       </div>
       {open && (
         <div className="grid gap-4 pt-4">
-          <KeyForm service={id} done={() => setOpen(false)} />
+          {way && <WayChoice way={way} change={(next) => void take(next)} address={services[id].address} />}
+          {closed && <VoiceTrouble failure={closed.failure} way={closed.way} />}
+          {ways && listeners.some((l) => l.service === id && l.stream) && <p className="text-sm">{t("voice.alongDirect")}</p>}
+          <KeyForm service={id} known={way} done={() => setOpen(false)} />
           {by === "own" && <Confirmed action={t("models.remove")} question={t("models.removeQuestion", { name })} why={t("voice.removeText")} confirm={t("models.remove")} run={() => void disconnectSpeech(id).then(() => setOpen(false))} />}
         </div>
       )}

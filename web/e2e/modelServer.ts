@@ -43,7 +43,7 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     }
     response.end(JSON.stringify({ message: { content: "" }, done: true, done_reason: "stop", prompt_eval_count: 900, eval_count: 100 }));
   });
-  await new Promise<void>((done) => server.listen(0, "localhost", done));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return {
     address: `localhost:${(server.address() as AddressInfo).port}`,
     asked,
