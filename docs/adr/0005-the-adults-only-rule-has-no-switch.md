@@ -1,7 +1,7 @@
 # 0005. The adults-only rule has no switch
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; its last consequence is replaced by [0014](0014-no-moderation-of-chats.md)
 - **Decided by:** Chris (principle), Claude (form)
 - **Spec:** [Foundation](../superpowers/specs/2026-12-23-foundation-design.md) §5.3
 
