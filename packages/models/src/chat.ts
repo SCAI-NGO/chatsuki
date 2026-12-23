@@ -212,12 +212,28 @@ async function* withoutTags(parts: AsyncIterable<Part>, open: boolean): AsyncGen
   }
 }
 
+/** Some services refuse a field for some of their models and name it. An answer without it is better than none. */
+async function askTolerantly(server: Server, path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+  const left = { ...body };
+  for (;;) {
+    try {
+      return await ask(server, path, left, signal);
+    } catch (e) {
+      if (!(e instanceof ServerError) || e.status !== 400) throw e;
+      if ("max_tokens" in left && e.detail.includes("max_completion_tokens")) left.max_completion_tokens = left.max_tokens;
+      const field = ["max_tokens", "temperature", "stream_options"].find((f) => f in left && e.detail.includes(f));
+      if (!field) throw e;
+      delete left[field];
+    }
+  }
+}
+
 /** Asks a model and gives its answer piece by piece. To stop it, abort the signal or stop listening. */
 export async function* chat(server: Server, model: string, request: Request): AsyncGenerator<Part> {
   const native = server.kind === "ollama";
   const tools = request.tools?.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input } }));
   const body = { ...(native ? ollamaBody : openAiBody)(model, request), ...(tools?.length && { tools }), ...request.send };
-  const response = await ask(server, native ? "/api/chat" : "/v1/chat/completions", body, request.signal);
+  const response = await askTolerantly(server, native ? "/api/chat" : "/v1/chat/completions", body, request.signal);
   if (!response.body || /text\/html/.test(response.headers.get("content-type") ?? "")) throw new ServerError("stranger", response.status);
   const parts = native ? ollamaParts(response) : openAiParts(response);
   try {

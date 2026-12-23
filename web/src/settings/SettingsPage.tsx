@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Archive, ChevronRight, Info, Lock, LockKeyhole, Palette, UserRound } from "lucide-react";
+import { Archive, ChevronRight, Cpu, Info, Lock, LockKeyhole, Palette, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, useParams } from "react-router-dom";
 import { lockNow, useVault } from "../state/vault";
@@ -8,11 +8,13 @@ import { Page } from "../ui/Page";
 import { About } from "./About";
 import { Appearance } from "./Appearance";
 import { Backup } from "./Backup";
+import { Models } from "./Models";
 import { Privacy } from "./Privacy";
 import { You } from "./You";
 
 export const settingsSections = [
   { id: "you", Icon: UserRound, Section: You },
+  { id: "models", Icon: Cpu, Section: Models },
   { id: "appearance", Icon: Palette, Section: Appearance },
   { id: "privacy", Icon: Lock, Section: Privacy },
   { id: "backup", Icon: Archive, Section: Backup },

@@ -66,6 +66,9 @@ importers:
       '@chatsuki/crypto':
         specifier: workspace:*
         version: link:../packages/crypto
+      '@chatsuki/models':
+        specifier: workspace:*
+        version: link:../packages/models
       '@codemirror/commands':
         specifier: 6.11.2
         version: 6.11.2

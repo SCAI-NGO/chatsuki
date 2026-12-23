@@ -2,6 +2,8 @@
 import { create } from "zustand";
 import { isMemoryVault, type NoteVault } from "../notes/note";
 import type { Persona } from "../personas/persona";
+import type { Chat } from "../chats/chat";
+import { useChats } from "./chats";
 import { useData } from "./data";
 import { useNotes } from "./notes";
 
@@ -38,4 +40,13 @@ export function useShownPersonas(): Persona[] {
 export function useShownVaults(): NoteVault[] {
   const hide = useHidePrivate();
   return useNotes((d) => d.vaults).filter((v) => !isMemoryVault(v) && !(hide && v.adult));
+}
+
+/** The chats that may be shown, the last used first: those with personas that may be. */
+export function useShownChats(): { chat: Chat; persona: Persona }[] {
+  const personas = new Map(useShownPersonas().map((p) => [p.id, p]));
+  return useChats((d) => d.chats).flatMap((chat) => {
+    const persona = personas.get(chat.persona);
+    return persona ? [{ chat, persona }] : [];
+  });
 }

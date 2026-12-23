@@ -9,6 +9,7 @@ afterEach(cleanup);
 if (typeof window !== "undefined") {
   window.matchMedia ??= (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   window.IntersectionObserver ??= class { observe() {} disconnect() {} } as unknown as typeof IntersectionObserver;
+  window.ResizeObserver ??= class { observe() {} disconnect() {} } as unknown as typeof ResizeObserver;
   // Vitest's own can't read jsdom's blobs.
   URL.createObjectURL = () => `blob:${crypto.randomUUID()}`;
   URL.revokeObjectURL = () => {};

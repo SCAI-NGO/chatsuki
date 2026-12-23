@@ -105,3 +105,16 @@ it("stops the model when nobody listens any more", async () => {
   expect(heard).toHaveLength(1);
   expect(stopped).toHaveBeenCalled();
 });
+
+it("leaves out a field that a model refuses", async () => {
+  const asked = serve({
+    "/v1/chat/completions": (body) => {
+      if ("max_tokens" in body) return error(400, "Unsupported parameter: 'max_tokens'. Use 'max_completion_tokens' instead.");
+      if ("temperature" in body) return error(400, "'temperature' does not support 0.5 with this model.");
+      return events(say("ok", "stop"));
+    },
+  });
+  expect((await answer(at("openai"), "m", { turns, temperature: 0.5, most: 9 })).text).toBe("ok");
+  expect(asked).toHaveLength(3);
+  expect(asked[2]!.body.max_completion_tokens).toBe(9);
+});

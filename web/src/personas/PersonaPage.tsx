@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { changePersona, deletePersona, saveNow, useData } from "../state/data";
-import { useShownPersonas } from "../state/privacy";
+import { chatWith } from "../chats/ChatsPage";
+import { useShownChats, useShownPersonas } from "../state/privacy";
 import { Confirmed } from "../ui/Confirmed";
 import { Button } from "../ui/controls";
 import { useTitle } from "../ui/hooks";
@@ -65,9 +66,10 @@ function Shown({ persona }: { persona: Persona }) {
   const { t } = useTranslation();
   // Never the name: browsers write titles into their history, readable for everybody who has the disk.
   useTitle(t("nav.personas"));
+  const chats = useShownChats();
   return (
     <div data-scroller style={useSpot(persona)} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <Hero persona={persona} back="/personas" />
+      <Hero persona={persona} back="/personas" chat={chatWith(persona, chats).to} />
       <Editor persona={persona} change={(change) => changePersona(persona.id, change)}>
         <Remove persona={persona} />
       </Editor>

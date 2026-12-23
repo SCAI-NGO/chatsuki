@@ -2,17 +2,25 @@
 import { chromium, expect, type Page, test as base } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { type ModelServer, modelServer } from "./modelServer";
 
 // Every test also fails on an error in the console, which is where a breach of the server's policy shows, and on a
-// request to anywhere but Chatsuki.
-const test = base.extend<{ quiet: void }>({
+// request to anywhere but Chatsuki and the model server the test itself connected.
+/** Hosts that somebody has connected in a test. */
+const connected = new Set<string>();
+const test = base.extend<{ quiet: void; models: ModelServer }>({
+  models: async ({}, use) => {
+    const server = await modelServer();
+    await use(server);
+    server.close();
+  },
   quiet: [
     async ({ page, baseURL }, use) => {
       const wrong: string[] = [];
       page.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
       page.on("pageerror", (e) => wrong.push(String(e)));
       page.on("request", (r) => {
-        if (!r.url().startsWith(baseURL!) && !/^(blob|data):/.test(r.url())) wrong.push(`asked ${r.url()}`);
+        if (!r.url().startsWith(baseURL!) && !connected.has(new URL(r.url()).host) && !/^(blob|data):/.test(r.url())) wrong.push(`asked ${r.url()}`);
       });
       await use();
       expect(wrong).toEqual([]);
@@ -82,7 +90,7 @@ test("nothing readable is kept in the browser", async ({ page }) => {
   expect(kept.join("\n")).not.toMatch(/Zebulonia|tonality/);
 });
 
-test("the browser writes nothing readable to its own files either: history, sessions, saved forms", async ({ baseURL, locale }, info) => {
+test("the browser writes nothing readable to its own files either: history, sessions, saved forms", async ({ baseURL, locale, models }, info) => {
   test.skip(info.project.name !== "desktop", "the files are the same");
   const profile = info.outputPath("profile");
   // The browser itself: Playwright's light one keeps no history.
@@ -94,6 +102,12 @@ test("the browser writes nothing readable to its own files either: history, sess
   await page.goto("/settings/you");
   await page.getByLabel("About me").fill("Tangerine groves");
   await writeNote(page, "Bergamot", "Cardamom in the attic");
+  await connect(page, models);
+  await page.goto("/chats/new");
+  await field(page).fill("Elderflower ahoy");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  await field(page).fill("Gooseberries never sent");
   await page.goto("/settings/privacy");
   await page.getByRole("button", { name: "Set up a lock" }).click();
   await page.getByRole("button", { name: "Show what is typed" }).first().click();
@@ -106,7 +120,83 @@ test("the browser writes nothing readable to its own files either: history, sess
   const holding = (word: string) => files.filter((f) => [Buffer.from(word), Buffer.from(word, "utf16le")].some((w) => readFileSync(f).includes(w))).map((f) => f.slice(profile.length));
   // That it did write its history, so that finding nothing means something.
   expect(holding("/settings/you").join()).toMatch(/History.*Session/);
-  for (const word of ["Zebulonia", "Quillworts", "Marmalade", "Tangerine", "Persimmon", "Fogmoor", "Bergamot", "Cardamom"]) expect(holding(word), word).toEqual([]);
+  for (const word of ["Zebulonia", "Quillworts", "Marmalade", "Tangerine", "Persimmon", "Fogmoor", "Bergamot", "Cardamom", "Elderflower", "Lamps by", "barnacle", "Foghorns", "Gooseberries", "tiny-moon"]) expect(holding(word), word).toEqual([]);
+});
+
+async function connect(page: Page, { address }: ModelServer): Promise<void> {
+  connected.add(address);
+  await page.goto("/settings/models");
+  await page.getByLabel("Address").fill(address);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByRole("radio", { name: /tiny-moon/ })).toBeChecked();
+}
+const field = (page: Page) => page.getByRole("textbox", { name: /^Message/ });
+
+test("a chat: written, answered, named, found and still there after a reload", async ({ page, models }, info) => {
+  await make(page, "Marisol");
+  // Without a model the chat says what to do, in its place.
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Connect a model first" })).toBeVisible();
+  connected.add(models.address);
+  await page.getByLabel("Address").fill(models.address);
+  await page.getByRole("button", { name: "Connect" }).click();
+  models.slow(150);
+  await field(page).fill("Which lamp?");
+  if (info.project.name === "phone") await page.getByRole("button", { name: "Send" }).click();
+  else await field(page).press("Enter");
+  // It appears word by word, and can be stopped as long as it does.
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(page.getByText("The barnacle keeper says: Which lamp?")).toBeVisible();
+  await expect(page.locator("strong", { hasText: "barnacle" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  expect(models.asked[0]!.messages[1]!.content).toMatch(/^<sent>.*<\/sent>\nWhich lamp\?$/);
+  await expect(page).toHaveURL(/\/chats\/[\w-]{36}$/);
+  await page.getByRole("button", { name: "Thoughts" }).click();
+  await expect(page.getByText("Foghorns")).toBeVisible();
+  // The model was checked meanwhile.
+  await page.getByRole("button", { name: /^Model: tiny-moon/ }).click();
+  await page.getByText("Off", { exact: true }).click();
+  await page.getByRole("button", { name: /^Model: tiny-moon/ }).click();
+  await page.reload();
+  models.slow(0);
+  await field(page).fill("And the other?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("The barnacle keeper says: And the other?")).toBeVisible();
+  expect(models.asked.at(-1)).toMatchObject({ think: false });
+  await page.goto("/chats");
+  await expect(page.getByRole("main").getByRole("link", { name: /Lamps by the sea/ })).toBeVisible();
+  await page.goto("/search");
+  await page.getByRole("combobox", { name: "Search" }).fill("other? keeper");
+  await page.getByRole("option", { name: /Lamps by the sea/ }).click();
+  await expect(page.getByText("The barnacle keeper says: And the other?")).toBeInViewport();
+});
+
+test("another answer and another question stand beside the first", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await page.goto("/chats/new");
+  await field(page).fill("One");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Answer again" }).click();
+  await expect(page.getByText("2 of 2")).toBeVisible();
+  await page.getByRole("button", { name: "Edit message" }).click();
+  await page.getByRole("textbox", { name: "Edit message" }).fill("Two");
+  await page.getByRole("button", { name: "Send" }).first().click();
+  await expect(page.getByText("The barnacle keeper says: Two")).toBeVisible();
+  await page.getByRole("button", { name: "Version before" }).click();
+  await expect(page.getByText("The barnacle keeper says: One")).toBeVisible();
+});
+
+test("a server that lets no web page in is told how to", async ({ page }) => {
+  const shut = await modelServer({ lets: false });
+  await begin(page, "/settings/models");
+  // The browser itself writes such a refusal to the console.
+  page.removeAllListeners("console");
+  connected.add(shut.address);
+  await page.getByLabel("Address").fill(shut.address);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByRole("alert")).toContainText(`OLLAMA_ORIGINS=${new URL(page.url()).origin}`);
+  shut.close();
 });
 
 test("two tabs show the same", async ({ page, context }) => {
@@ -130,7 +220,7 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/vaults", "/search", "/settings", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/vaults", "/search", "/settings", "/settings/models", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
@@ -306,13 +396,20 @@ test("locking by hand keeps the persona that was being made", async ({ page }, i
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Mar");
 });
 
-test("a backup brings everything back after it was all deleted", async ({ page }) => {
+test("a backup brings everything back after it was all deleted", async ({ page, models }) => {
   await begin(page, "/personas/new");
   await page.getByLabel("Name", { exact: true }).fill("Marek");
   await page.getByTestId("portrait").setInputFiles(join(import.meta.dirname, "portrait.png"));
   await expect(page.getByRole("img", { name: "Portrait of Marek" })).toBeVisible();
   await page.getByRole("button", { name: "Create Marek" }).click();
   await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
+  const marek = page.url();
+  await connect(page, models);
+  await page.goto(marek);
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  await field(page).fill("Which pier?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
   await writeNote(page, "Piers", "burnt down");
   await page.goto("/settings/backup");
   await page.getByRole("button", { name: "Save backup" }).click();
@@ -338,6 +435,58 @@ test("a backup brings everything back after it was all deleted", async ({ page }
   await page.goto("/search");
   await page.getByRole("combobox", { name: "Search" }).fill("burnt");
   await expect(page.getByRole("option", { name: /Piers/ })).toBeVisible();
+  // The chat, and the connection to go on with it.
+  await page.goto("/chats");
+  await page.getByRole("main").getByRole("link", { name: /Lamps by the sea/ }).click();
+  await expect(page.getByText("The barnacle keeper says: Which pier?")).toBeVisible();
+  await field(page).fill("And now?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("The barnacle keeper says: And now?")).toBeVisible();
+});
+
+test("an answer that was coming and what was being typed outlast the lock", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await lock(page, "four grey herons");
+  await page.goto("/chats/new");
+  await open(page, "four grey herons");
+  models.slow(3000);
+  await field(page).fill("One");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("barnacle", { exact: true })).toBeVisible();
+  await field(page).fill("Half a tho");
+  if (!(await page.getByRole("link", { name: "Settings" }).isVisible())) await page.getByRole("link", { name: "Back", exact: true }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Lock now" }).click();
+  await expect(page.getByRole("heading", { name: "Chatsuki is locked" })).toBeVisible();
+  await expect(page.getByText("barnacle")).toHaveCount(0);
+  await page.goto("/chats");
+  await open(page, "four grey herons");
+  await page.getByRole("main").getByRole("link", { name: /One/ }).click();
+  await expect(page.getByText("barnacle", { exact: true })).toBeVisible();
+  await expect(field(page)).toHaveValue("Half a tho");
+});
+
+test("chats with an adult persona go out of sight with it", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await page.getByRole("switch", { name: "Adult persona" }).click();
+  await saved(page);
+  await connect(page, models);
+  await page.goto("/chats/new");
+  await field(page).fill("One");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  const chat = page.url();
+  await page.goto("/settings/privacy");
+  await page.getByRole("switch", { name: "Hide private things" }).click();
+  for (const path of ["/chats", chat, "/chats/new"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await expect(page.getByText(/Lamps|Marisol|barnacle/), path).toHaveCount(0);
+  }
+  await page.goto("/search");
+  await page.getByRole("combobox", { name: "Search" }).fill("barnacle");
+  await expect(page.getByRole("option", { name: /Lamps/ })).toHaveCount(0);
 });
 
 test("the server's headers let nothing foreign in", async ({ request }) => {

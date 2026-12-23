@@ -2,18 +2,20 @@
 
 A self-hosted client for AI companions and experts. Your personas, chats and notes belong to you, encrypted in your browser.
 
-**Status: 0.1.0, in development.** You can create and shape personas and keep notes. Chatting comes with the connection to models, which is the next large step.
+**Status: 0.1.0, in development.** You can make personas, chat with them on models you connect, and keep notes. Personas can't use the notes yet; that is the next step.
 
 ## What it does today
 
 - **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
 - **Six ready-made personas** to begin with or to take apart.
+- **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question.
+- **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
 - **App lock** with a passphrase and a recovery key, and **encrypted backups** as one file.
-- **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no other address, no access log.
+- **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no access log, and no other address than the model servers you connect.
 
 What it protects against, and what it doesn't yet: [docs/security-architecture.md](docs/security-architecture.md).
 
@@ -28,6 +30,17 @@ Browsers allow encryption only over https or on `localhost`. On a server, put a 
 Until 0.1.0 is released there is no `:latest` image; build it with `docker build -t chatsuki .`.
 
 Your data is in the browser, and clearing the browser's data deletes it. Save a backup from time to time (Settings, Backup).
+
+## Connect a model
+
+Settings, Models, or simply start a chat. The browser asks the model server itself, so the server has to allow web pages from Chatsuki's address:
+
+| Server | How |
+|---|---|
+| Ollama | `OLLAMA_ORIGINS=https://chatsuki.example.org ollama serve` |
+| llama.cpp, vLLM | Allow it by themselves, unless `--cors-origins` or `--allowed-origins` was set to something else |
+
+A page that came over https can reach a server without a certificate only on the same device, or, in Chrome and once you allow it, in the home network. A model server with https works everywhere.
 
 ## Develop
 
@@ -53,7 +66,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `web/` | The app: React, Vite, Tailwind |
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
-| `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do. The app doesn't use it yet |
+| `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do |
 | `deploy/` | The web server's configuration |
 | `docs/` | Security architecture, decisions (`adr/`), audits, designs |
 
