@@ -478,6 +478,11 @@ test("a backup brings everything back after it was all deleted", async ({ page, 
   await field(page).fill("Which pier?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  // The page shows a title before it is on the disk, and leaving now could lose it. Another tab sees only what is there.
+  const other = await page.context().newPage();
+  await other.goto("/chats");
+  await expect(other.getByRole("main").getByRole("link", { name: /Lamps by the sea/ })).toBeVisible();
+  await other.close();
   await writeNote(page, "Piers", "burnt down");
   await page.goto("/settings/backup");
   await page.getByRole("button", { name: "Save backup" }).click();
