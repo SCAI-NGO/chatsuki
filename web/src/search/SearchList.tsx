@@ -14,6 +14,7 @@ import { setHidePrivate, useHidePrivate, useShownChats, useShownPersonas, useSho
 import { loadAllMessages, useChats } from "../state/chats";
 import { useNotes } from "../state/notes";
 import { lockNow, useVault } from "../state/vault";
+import { displayPlainText } from "../teal/plainText";
 import { findPersonas, foldFast, matches, passage, type Piece } from "./find";
 
 interface Entry {
@@ -52,10 +53,12 @@ function useFoundNotes(typed: string): { note: Note; line?: string }[] {
   return [...named.map((note) => ({ note, line: lines.get(note) })), ...said.filter((f) => !named.includes(f.note))];
 }
 
+/** What a message says as it is shown: a persona's with TEAL's emojis in place of its tags. */
+const textOf = (m: Message) => (m.by === "persona" ? displayPlainText(m.text) : m.text);
 const plain = new WeakMap<Message, string>();
 /** A message as it is searched; made once, as folding letter by letter takes long over thousands of them. */
 const plainOf = (m: Message) => {
-  const known = plain.get(m) ?? foldFast(m.text);
+  const known = plain.get(m) ?? foldFast(textOf(m));
   plain.set(m, known);
   return known;
 };
@@ -116,7 +119,7 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
     {
       title: t("nav.chats"),
       entries: chats.map(({ chat, persona, said }) => {
-        const pieces = said && (passage(said.text, typed) ?? passage(said.text, word));
+        const pieces = said && (passage(textOf(said), typed) ?? passage(textOf(said), word));
         return {
           id: `chat-${chat.id}`,
           picture: <Face persona={persona} size={40} />,

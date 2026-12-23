@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const outside = /^(https?|mailto):/i;
@@ -26,10 +26,10 @@ const components: Components = {
   },
 };
 
-/** Markdown to read. HTML in it is shown as the text it is. */
-export default function Prose({ text }: { text: string }) {
+/** Markdown to read. HTML in it is shown as the text it is. `plugins` change what comes out (teal/). */
+export default function Prose({ text, plugins }: { text: string; plugins?: Options["rehypePlugins"] }) {
   return (
-    <Markdown remarkPlugins={[remarkGfm]} components={components}>
+    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components}>
       {text}
     </Markdown>
   );

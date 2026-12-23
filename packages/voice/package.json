@@ -1,0 +1,20 @@
+{
+  "name": "@chatsuki/voice",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TEAL, the language for how a persona speaks, and clients for services that turn text into speech and speech into text.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}
