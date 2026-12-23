@@ -35,6 +35,8 @@ async function make(page: Page, name: string): Promise<void> {
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: `Create ${name}` }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  // Its name stands there while it is being made, too; this only once it is kept.
+  await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
 }
 
 test("a persona is there again after a reload, with its portrait", async ({ page }) => {
@@ -91,6 +93,7 @@ test("the browser writes nothing readable to its own files either: history, sess
   await page.getByLabel("Instructions", { exact: true }).fill("Marmalade at midnight");
   await page.goto("/settings/you");
   await page.getByLabel("About me").fill("Tangerine groves");
+  await writeNote(page, "Bergamot", "Cardamom in the attic");
   await page.goto("/settings/privacy");
   await page.getByRole("button", { name: "Set up a lock" }).click();
   await page.getByRole("button", { name: "Show what is typed" }).first().click();
@@ -103,7 +106,7 @@ test("the browser writes nothing readable to its own files either: history, sess
   const holding = (word: string) => files.filter((f) => [Buffer.from(word), Buffer.from(word, "utf16le")].some((w) => readFileSync(f).includes(w))).map((f) => f.slice(profile.length));
   // That it did write its history, so that finding nothing means something.
   expect(holding("/settings/you").join()).toMatch(/History.*Session/);
-  for (const word of ["Zebulonia", "Quillworts", "Marmalade", "Tangerine", "Persimmon"]) expect(holding(word), word).toEqual([]);
+  for (const word of ["Zebulonia", "Quillworts", "Marmalade", "Tangerine", "Persimmon", "Fogmoor", "Bergamot", "Cardamom"]) expect(holding(word), word).toEqual([]);
 });
 
 test("two tabs show the same", async ({ page, context }) => {
@@ -127,7 +130,7 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/search", "/settings", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/vaults", "/search", "/settings", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
@@ -162,6 +165,72 @@ test("from the first page to somebody ready-made, and back by the search", async
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Ilse", level: 1 })).toBeVisible();
   }
+});
+
+/** "Saved" goes again after a moment; `expect` looks too seldom to be sure to see it. */
+const saved = (page: Page) => page.getByText("Saved", { exact: true }).waitFor();
+
+/** A vault with one note in it, open to write in. */
+async function writeNote(page: Page, title: string, text: string): Promise<void> {
+  await page.goto("/vaults");
+  await page.getByRole("button", { name: "New vault" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Fogmoor");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("button", { name: "New note" }).first().click();
+  await expect(page.getByLabel("Title")).toBeFocused();
+  await page.keyboard.type(title);
+  await page.getByRole("textbox", { name: "Text" }).click();
+  await page.keyboard.type(text, { delay: 20 });
+  await saved(page);
+}
+
+test("a note is written, read, found and given to a persona", async ({ page }, info) => {
+  await make(page, "Ilse");
+  await writeNote(page, "Piers", "# The third pier\n\n- burnt down\nin spring");
+  const source = page.getByRole("textbox", { name: "Text" });
+  // The list went on by itself, and the bar's bold is one step of the undo.
+  await expect(source).toContainText("- in spring");
+  await page.keyboard.press("Shift+Home");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect(source).toContainText("**in spring**");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(source).not.toContainText("**");
+  await page.getByRole("button", { name: "Redo" }).click();
+  // CodeMirror's own styles are there, in spite of the server's policy.
+  await expect(page.locator(".cm-scroller")).toHaveCSS("display", "flex");
+  await page.getByRole("button", { name: "Read" }).click();
+  await expect(page.getByRole("heading", { name: "The third pier" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "in spring" }).locator("strong")).toBeVisible();
+  await saved(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Piers", level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.goto("/search");
+  await page.getByRole("combobox", { name: "Search" }).fill("burnt");
+  await page.getByRole("option", { name: /Piers/ }).click();
+  await expect(page.getByRole("heading", { name: "The third pier" })).toBeVisible();
+
+  if (info.project.name === "phone") {
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await page.goto("/personas");
+    await page.getByRole("main").getByText("Ilse").click();
+  } else await page.getByRole("link", { name: "Ilse" }).click();
+  const access = page.getByRole("group", { name: "Access: Fogmoor" });
+  await access.getByText("Read", { exact: true }).click();
+  await saved(page);
+  await page.reload();
+  await expect(access.getByRole("radio", { name: "Read", exact: true })).toBeChecked();
+});
+
+test("a note open in two tabs is the same in both", async ({ page, context }) => {
+  await begin(page, "/vaults");
+  await writeNote(page, "Piers", "one");
+  const other = await context.newPage();
+  await other.goto(new URL(page.url()).pathname);
+  await other.getByRole("button", { name: "Write" }).click();
+  await page.keyboard.type(" two");
+  await expect(other.getByRole("textbox", { name: "Text" })).toHaveText("one two");
 });
 
 /** Sets a lock and gives the recovery key. */
@@ -244,6 +313,7 @@ test("a backup brings everything back after it was all deleted", async ({ page }
   await expect(page.getByRole("img", { name: "Portrait of Marek" })).toBeVisible();
   await page.getByRole("button", { name: "Create Marek" }).click();
   await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
+  await writeNote(page, "Piers", "burnt down");
   await page.goto("/settings/backup");
   await page.getByRole("button", { name: "Save backup" }).click();
   await page.getByLabel("New passphrase").fill("six blue doors");
@@ -265,6 +335,9 @@ test("a backup brings everything back after it was all deleted", async ({ page }
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await page.getByRole("main").getByText("Marek").click();
   await expect(page.getByRole("img", { name: "Portrait of Marek" })).toHaveJSProperty("naturalWidth", 819);
+  await page.goto("/search");
+  await page.getByRole("combobox", { name: "Search" }).fill("burnt");
+  await expect(page.getByRole("option", { name: /Piers/ })).toBeVisible();
 });
 
 test("the server's headers let nothing foreign in", async ({ request }) => {

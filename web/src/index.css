@@ -94,3 +94,95 @@
     transition: none !important;
   }
 }
+
+/* A note, or later a message, as it is read. */
+.markdown {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  & > * + * {
+    margin-top: 0.85em;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.25;
+    margin-top: 1.4em;
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+  & h1 {
+    font-size: 1.5rem;
+  }
+  & h2 {
+    font-size: 1.25rem;
+  }
+  & h3 {
+    font-size: 1.0625rem;
+  }
+  & a {
+    color: var(--spot);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & :is(ul, ol) {
+    padding-left: 1.4em;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li::marker {
+    color: var(--ink3);
+  }
+  /* A task's box stands where the others of its list have their sign. */
+  & .task-list-item {
+    list-style: none;
+  }
+  & .task-list-item input {
+    margin: 0 0.35em 0 -1.3em;
+    vertical-align: -0.08em;
+    accent-color: var(--spot);
+  }
+  & blockquote {
+    border-left: 2.5px solid var(--spot);
+    padding-left: 1em;
+    color: var(--ink2);
+  }
+  & :is(code, pre) {
+    font-family: ui-monospace, monospace;
+    font-size: 0.875em;
+    background: var(--soft);
+    border-radius: 6px;
+  }
+  & code {
+    padding: 0.1em 0.35em;
+  }
+  & pre {
+    padding: 0.8em 1em;
+    overflow-x: auto;
+    overflow-wrap: normal;
+    white-space: pre;
+    & code {
+      padding: 0;
+      font-size: 1em;
+    }
+  }
+  & table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  & :is(th, td) {
+    border: 1px solid var(--line);
+    padding: 0.35em 0.7em;
+  }
+  & th {
+    font-weight: 600;
+  }
+  & hr {
+    border-color: var(--line);
+  }
+}

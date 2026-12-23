@@ -1,0 +1,59 @@
+# Vaults and notes: design
+
+- **Date:** 23 December 2026
+- **Asked for by:** Chris: "Obsidian light", for notes, stories written together and world building. Several vaults; fixed vaults per persona and more for a single chat, each to read or to read and write; the editor from Kumbu², slimmed down; memory vaults named `__<persona id>-memory`, not shown for now.
+- **Decision record:** [0010](../../adr/0010-notes-are-chatsukis-own-sealed-records.md)
+
+## 1. What there is
+
+- **Vaults** (`/vaults`): a list, a new one by its name alone. A vault has a name, a line on what it holds, the personas that may use it, and "Private", which hides it with "Hide private things".
+- **A vault** (`/vaults/<id>`): its notes in folders on the left, the open note or the settings on the right. On a phone one after the other.
+- **A note** (`/vaults/<id>/<note>`): write or read, Ctrl+E switches. An empty note opens for writing, any other for reading. Every change saves itself.
+- **Access** is a row with None, Read, Read and write, the same on the persona's page and on the vault's, because people think of it from both sides.
+- **Search** finds vaults by name and notes by title and text.
+
+## 2. The format
+
+- A note is a path and Markdown. The path's last part is the title. Folders exist through their notes; an empty one isn't kept.
+- Two paths that differ only in case are the same. The signs `\ : * ? " < > | # ^ [ ]` and a dot at the beginning are refused, so that every note can become a file and a link's target.
+- `createdAt` and `writtenAt` are on the record, not in the text.
+- Properties at the top of a note (front matter) are kept and shown as they are written.
+
+## 3. The editor
+
+Kumbu²'s: CodeMirror, the same bar of formats, lists that go on by themselves, lines moved with Alt and an arrow. Left out, as asked: link detection, graph, running code, spreadsheets, calendar, board. Whoever wants those connects Kumbu².
+
+- CodeMirror sits in a shadow root. There it uses style sheet objects; in the page it would write `<style>` elements, which the content security policy forbids. The policy stays as it is.
+- Editor and reader load when the first note is opened. They are larger than the rest of the app.
+- Pictures from other addresses are shown as links: fetching one would tell its server who reads what.
+
+## 4. What waits, and for what
+
+| What | Waits for |
+|---|---|
+| A vault added to one chat, to read or to write | Chats. A chat will hold the same list as a persona (`Grant[]`), in addition to it |
+| Personas reading and writing notes | Models and their tools |
+| A persona's memory as notes with this editor | The new memory system; its paragraphs with times are being designed |
+| Links between notes, backlinks, map | A later step; Eidolon has the links |
+| Pictures and files in notes, import and export of a folder | A later step |
+| Conflict copies | Sync |
+
+## 5. My calls
+
+Not asked for, and easy to change:
+
+- A new persona may use no vault until someone gives it one.
+- Deleting a vault deletes its notes, after a question that unfolds in place.
+- A persona's page lists every vault, also those it may not use, so that giving one takes one tap.
+
+## 6. Checks
+
+Automatic: names, paths and access; a note written, reloaded, found and given to a persona, on desktop and phone, with the server's headers; two tabs; the lock, a backup and "Delete everything" with notes in them; nothing readable in the database or the browser's files.
+
+Measured with 2,008 notes of about 3 KB: opening a vault takes about 1 s, the first search 0.25 s, further ones under 0.1 s, a letter typed 17 ms (a cloud machine, development build).
+
+By hand, as only a real device shows it:
+
+1. On a phone: write a note with the on-screen keyboard, use the bar of formats, end a list with Enter on an empty item. The keyboard stays open.
+2. In Firefox and Safari: open, write and read a note. Only Chromium has been tested.
+3. Set an app lock, write, lock at once, unlock: the last words are there.

@@ -53,11 +53,11 @@ interface Choice<T extends string> {
 }
 
 /** One of a few, side by side. */
-export function Segmented<T extends string>({ label, value, choices, change }: { label: string; value: T; choices: readonly Choice<T>[]; change: (value: T) => void }) {
+export function Segmented<T extends string>({ label, hideLabel, value, choices, change }: { label: string; /** Where what stands beside it says it already. */ hideLabel?: boolean; value: T; choices: readonly Choice<T>[]; change: (value: T) => void }) {
   const name = useId();
   return (
     <fieldset>
-      <legend className="pb-1.5 text-sm font-semibold text-ink3">{label}</legend>
+      <legend className={hideLabel ? "sr-only" : "pb-1.5 text-sm font-semibold text-ink3"}>{label}</legend>
       <div className="flex rounded-xl bg-soft p-[3px]">
         {choices.map((c) => (
           <label

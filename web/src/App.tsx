@@ -2,6 +2,8 @@
 import { Component, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { VaultPage } from "./notes/VaultPage";
+import { VaultsPage } from "./notes/VaultsPage";
 import { Gallery } from "./personas/Gallery";
 import { NewPersonaPage } from "./personas/NewPersonaPage";
 import { PersonaPage } from "./personas/PersonaPage";
@@ -38,7 +40,7 @@ export class Safety extends Component<{ children: ReactNode }, { broken: boolean
 }
 
 /** A place whose content comes with a later part of Chatsuki. */
-function Soon({ place }: { place: "chats" | "vaults" }) {
+function Soon({ place }: { place: "chats" }) {
   const { t } = useTranslation();
   return (
     <Page title={t(`nav.${place}`)}>
@@ -59,7 +61,8 @@ export function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route path="/chats" element={<Soon place="chats" />} />
-        <Route path="/vaults" element={<Soon place="vaults" />} />
+        <Route path="/vaults" element={<VaultsPage />} />
+        <Route path="/vaults/:vault/:note?" element={<VaultPage />} />
         <Route path="/personas" element={<Gallery />} />
         <Route path="/personas/new" element={<NewPersonaPage />} />
         <Route path="/personas/:id" element={<PersonaPage />} />

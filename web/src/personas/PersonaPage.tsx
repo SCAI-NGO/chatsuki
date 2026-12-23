@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { changePersona, deletePersona, saveNow, useData } from "../state/data";
 import { useShownPersonas } from "../state/privacy";
+import { Confirmed } from "../ui/Confirmed";
 import { Button } from "../ui/controls";
 import { useTitle } from "../ui/hooks";
 import { Editor } from "./Editor";
@@ -43,7 +44,6 @@ export function SaveState() {
 function Remove({ persona }: { persona: Persona }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [asked, setAsked] = useState(false);
   const name = persona.name || t("gallery.unnamed");
   return (
     <section aria-labelledby="remove-title" className="mt-10 border-t border-line pt-7">
@@ -51,28 +51,12 @@ function Remove({ persona }: { persona: Persona }) {
         {t("remove.title")}
       </h2>
       <p className="pb-3 text-ink2">{t("remove.text", { name })}</p>
-      {asked ? (
-        <div role="alertdialog" aria-labelledby="remove-question" aria-describedby="remove-why" className="rounded-xl p-4 ring-[1.5px] ring-danger">
-          <b id="remove-question" className="block">
-            {t("remove.question", { name })}
-          </b>
-          <p id="remove-why" className="pb-3 text-ink2">
-            {t("remove.questionText")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button autoFocus onClick={() => setAsked(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button look="danger" onClick={() => void deletePersona(persona).then(() => navigate("/personas", { replace: true }))}>
-              {t("common.delete")}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button look="danger" onClick={() => setAsked(true)}>
-          {t("remove.title")}
-        </Button>
-      )}
+      <Confirmed
+        action={t("remove.title")}
+        question={t("remove.question", { name })}
+        why={t("remove.questionText")}
+        run={() => void deletePersona(persona).then(() => navigate("/personas", { replace: true }))}
+      />
     </section>
   );
 }

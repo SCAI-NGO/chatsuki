@@ -4,7 +4,7 @@ What changed for the people who use and run Chatsuki, per release.
 
 ## 0.1.0 (unreleased)
 
-The ground everything else will stand on: personas, colours, languages and encryption. It can't chat yet.
+The ground everything else will stand on: personas, notes, colours, languages and encryption. It can't chat yet.
 
 ### New
 
@@ -13,11 +13,13 @@ The ground everything else will stand on: personas, colours, languages and encry
 - **What the model is told.** All your choices as one text, just as it will be sent.
 - **A gallery** that shows your personas in the slanted panels of a manga page.
 - **Six people who are ready.** Akane and Ren for company, Mirei, Viktor, Ilse and Juno for expertise. One tap fills in a new persona, and you can change everything before you keep it.
-- **Search** finds personas, also by a word in their instructions, settings and commands. It is a place of its own on a phone and opens over any page with Ctrl+P (⌘P on a Mac).
+- **Vaults.** Keep notes, stories or a whole world in vaults: Markdown in folders, with an editor that knows headings, lists, tasks and tables. Ctrl+E (⌘E on a Mac) switches between writing and reading. The format is that of Kumbu² and Obsidian.
+- **Who may use a vault.** Give a persona a vault to read, or to read and write, on the persona's page or on the vault's. It takes effect once personas can chat.
+- **Search** finds notes by their title and text, and personas, also by a word in their instructions, settings and commands. It is a place of its own on a phone and opens over any page with Ctrl+P (⌘P on a Mac).
 - **A first page** that says what Chatsuki is and that it is for adults, with the way to a backup for those who already use it.
 - **29 colour schemes** for day and night, with Chatsuki's own as the default. Each persona has a colour that reads on all of them.
 - **Twelve languages.** The app follows the browser's, or the one you choose.
-- **Hide private things** takes adult personas out of sight on a device.
+- **Hide private things** takes adult personas and private vaults out of sight on a device.
 - **App lock.** With a passphrase set, Chatsuki opens only with it or with your recovery key. It locks when you close it, after a time without use, and at a press. What you were typing is there again afterwards.
 - **Backup.** One encrypted file with everything in it, to keep elsewhere and bring back on any device. Chatsuki reminds you when it is time for one.
 - **Delete everything** destroys the key and all data in a browser in one step.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { type Grant, isGrants } from "../notes/note";
 import { type Fields, recordType } from "../storage/records";
 import { type Spot, spotNames } from "../theme/spots";
 
@@ -6,7 +7,7 @@ export const personaFonts = ["app", "sans", "serif", "handwriting"] as const;
 export const chatModes = ["ongoing", "topic"] as const;
 export const narrations = ["first", "third"] as const;
 
-/** A persona, as it is kept. What needs parts that aren't built yet (a model, a voice, vaults) isn't in it. */
+/** A persona, as it is kept. What needs parts that aren't built yet (a model, a voice) isn't in it. */
 export interface Persona {
   id: string;
   name: string;
@@ -36,6 +37,8 @@ export interface Persona {
   /** What it knows about the user, in place of the text for all personas. Empty: that text. */
   aboutMe: string;
   temperature: number;
+  /** The vaults it may always use, besides its own memory. A chat may add some for itself. */
+  vaults: Grant[];
   createdAt: number;
 }
 
@@ -68,6 +71,7 @@ const fields: Fields<Persona> = {
   memoryInstructions: ["", text],
   aboutMe: ["", text],
   temperature: [temperature.usual, (v) => typeof v === "number" && v >= temperature.min && v <= temperature.max],
+  vaults: [[], isGrants],
   createdAt: [0, (v) => typeof v === "number"],
 };
 

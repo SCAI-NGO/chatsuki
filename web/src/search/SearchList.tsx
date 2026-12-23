@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Eye, EyeOff, LockKeyhole, Plus, Search } from "lucide-react";
+import { Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { findInNotes, type FoundNote } from "../notes/eidolon";
+import { folderOf, type Note, titleOf } from "../notes/note";
 import { Face } from "../personas/Face";
 import { settingsSections } from "../settings/SettingsPage";
-import { setHidePrivate, useHidePrivate, useShownPersonas } from "../state/privacy";
+import { setHidePrivate, useHidePrivate, useShownPersonas, useShownVaults } from "../state/privacy";
+import { useNotes } from "../state/notes";
 import { lockNow, useVault } from "../state/vault";
-import { findPersonas, matches, type Piece } from "./find";
+import { findPersonas, matches, passage, type Piece } from "./find";
 
 interface Entry {
   id: string;
@@ -22,6 +25,29 @@ interface Entry {
 const Glyph = ({ children }: { children: ReactNode }) => <span className="grid size-10 flex-none place-items-center rounded-[11px] bg-soft text-ink2">{children}</span>;
 const Passage = ({ pieces }: { pieces: readonly Piece[] }) => pieces.map((p, n) => (p.hit ? <mark key={n} className="rounded-[3px] bg-tint text-spot">{p.text}</mark> : p.text));
 
+/** Notes called so, then those that say it. */
+function useFoundNotes(typed: string): { note: Note; line?: string }[] {
+  const vaults = useShownVaults();
+  const all = useNotes((d) => d.notes);
+  const [found, setFound] = useState<{ typed: string; notes: FoundNote[] }>({ typed: "", notes: [] });
+  const shown = vaults.map((v) => v.id).join();
+  useEffect(() => {
+    let wanted = true;
+    void findInNotes(vaults, all, typed).then((notes) => wanted && setFound({ typed, notes }));
+    return () => {
+      wanted = false;
+    };
+    // `shown` stands for the vaults, whose list is another one each time.
+  }, [typed, all, shown]);
+  if (!typed.trim()) return [];
+  const open = new Set(vaults.map((v) => v.id));
+  const named = all.filter((n) => open.has(n.vault) && matches(titleOf(n), typed)).slice(0, 20);
+  // The finds of the letters before stay until the new ones are there, but none that are gone or hidden since.
+  const said = found.notes.filter((f) => all.includes(f.note) && open.has(f.note.vault));
+  const lines = new Map(said.map((f) => [f.note, f.line]));
+  return [...named.map((note) => ({ note, line: lines.get(note) })), ...said.filter((f) => !named.includes(f.note))];
+}
+
 /** Everything that fits what was typed, in groups. */
 function useFound(typed: string): { title: string; entries: Entry[] }[] {
   const { t } = useTranslation();
@@ -29,6 +55,9 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
   const personas = useShownPersonas();
   const hide = useHidePrivate();
   const locked = useVault((v) => v.locked);
+  const vaults = useShownVaults();
+  const notes = useFoundNotes(typed);
+  const word = typed.trim().split(/\s+/)[0] ?? "";
   const icon = { size: 20, strokeWidth: 1.75 };
   const commands: Entry[] = [
     { id: "new", picture: <Plus {...icon} />, title: t("nav.newPersona"), run: () => navigate("/personas/new") },
@@ -48,6 +77,31 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
         below: passage ? <Passage pieces={passage} /> : persona.tagline,
         run: () => navigate(`/personas/${persona.id}`),
       })),
+    },
+    {
+      title: t("nav.vaults"),
+      entries: vaults
+        .filter((v) => matches(`${v.name} ${v.about}`, typed))
+        .map((v) => glyph({ id: `vault-${v.id}`, picture: <Library {...icon} />, title: v.name, below: v.about, run: () => navigate(`/vaults/${v.id}`) })),
+    },
+    {
+      title: t("notes.all"),
+      entries: notes.map(({ note, line }) => {
+        const place = [vaults.find((v) => v.id === note.vault)?.name, folderOf(note)].filter(Boolean).join(" / ");
+        const pieces = line && (passage(line, typed) ?? passage(line, word));
+        return glyph({
+          id: `note-${note.id}`,
+          picture: <FileText {...icon} />,
+          title: titleOf(note),
+          below: (
+            <>
+              {place}
+              {line && <> · {pieces ? <Passage pieces={pieces} /> : line}</>}
+            </>
+          ),
+          run: () => navigate(`/vaults/${note.vault}/${note.id}`),
+        });
+      }),
     },
     { title: t("search.commands"), entries: commands.filter(fits).map(glyph) },
     { title: t("settings.title"), entries: places.filter(fits).map(glyph) },

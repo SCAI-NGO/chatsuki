@@ -2,13 +2,14 @@
 
 A self-hosted client for AI companions and experts. Your personas, chats and notes belong to you, encrypted in your browser.
 
-**Status: 0.1.0, in development.** You can create and shape personas. Chatting comes with the connection to models, which is the next large step.
+**Status: 0.1.0, in development.** You can create and shape personas and keep notes. Chatting comes with the connection to models, which is the next large step.
 
 ## What it does today
 
 - **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
 - **Six ready-made personas** to begin with or to take apart.
-- **Search** over personas, settings and commands, with Ctrl+P or ⌘P.
+- **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
+- **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
 - **App lock** with a passphrase and a recovery key, and **encrypted backups** as one file.
