@@ -34,6 +34,7 @@ All curated by hand, with what each can speak of TEAL. The browser asks them its
 - One key per service. A service that is already connected as a model server needs no second one.
 - Without a choice the first that has a key is taken, in Chatsundere's order: Grok first for reading, Voxtral first for listening, because it is in the EU.
 - Voices that describe themselves as a child's are left out, and the list says how many, as in Chatsundere.
+- There is one **usual voice** for everybody, and connecting the first service that speaks chooses its first voice, so that something is heard at once. A persona without a voice of its own speaks with it.
 - A persona has a voice, and a second one for the narration in roleplay. A voice the chosen service doesn't have asks for another one.
 
 ## 3. Reading aloud and dictation
@@ -47,6 +48,11 @@ All curated by hand, with what each can speak of TEAL. The browser asks them its
 ## 4. Live voice
 
 A conversation without keys: listen, write down, think, speak, listen. Chatsundere's rules stay: the microphone is closed while the persona speaks, one tap interrupts, Hold keeps everything as it is, a failure never throws anybody out.
+
+- The button to talk stands where Send does while the field is empty, and below the chat a bar says whose turn it is, with Hold, Interrupt and End.
+- Interrupting by speaking is an option that is off. If it is on, the persona falls silent at the first sound and goes on if that was no speech.
+- After five minutes in which nobody says anything the conversation holds itself, and the microphone is off.
+- Which sentence is being spoken isn't marked in the text.
 
 ## 5. For other ways to talk
 
@@ -63,6 +69,8 @@ Turns are one part (`web/src/voice/live.ts`), sound another. Whoever builds anot
 - One key serves models and voice of the same service (§2).
 - Mistral isn't offered for reading, as in Chatsundere since 2026-06-12.
 
+- The first voice is chosen by itself (§2), the button takes the place of Send, five minutes of silence hold the conversation (§4).
+
 ## 7. Not tested
 
-No key of any service was used: the requests are Chatsundere's, tried there, and here they are tested against a made-up service. Firefox, Safari, a real phone and a real microphone are untested.
+No key of any service was used: the requests are Chatsundere's, tried there, and here they are tested against a made-up service. The speech detector was tried in Chromium with a recording in place of a microphone. xAI's guides now name `api.grok.com`; Chatsuki asks `api.x.ai`, as Chatsundere does. ElevenLabs has a newer `scribe_v3`. Firefox, Safari, a real phone and a real microphone are untested.

@@ -80,7 +80,7 @@ function Voices({ speaker, chosen, choose }: { speaker: Speaker; chosen: VoiceRe
 }
 
 /** A voice of its own, or none; unfolds in place. */
-export function VoicePicker({ label, value, none, change }: { label: string; value: VoiceRef | null; /** What holds without one. */ none: string; change: (voice: VoiceRef | null) => void }) {
+export function VoicePicker({ label, value, none, clearable, change }: { label: string; value: VoiceRef | null; /** What holds without one. */ none: string; /** Whether none can be chosen again. */ clearable?: boolean; change: (voice: VoiceRef | null) => void }) {
   const { t } = useTranslation();
   const connected = useServices();
   const ready = speakers.filter((s) => connected.has(s.service));
@@ -104,7 +104,7 @@ export function VoicePicker({ label, value, none, change }: { label: string; val
       </div>
       {open && (
         <div className="grid grid-cols-1 gap-4 border-l-[2.5px] border-spot pl-4">
-          {value && (
+          {value && clearable && (
             <Button className="justify-self-start" onClick={() => change(null)}>
               {none}
             </Button>

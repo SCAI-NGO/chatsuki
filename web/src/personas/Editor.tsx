@@ -223,8 +223,8 @@ function VoiceSection({ persona, change }: EditorProps) {
     );
   return (
     <>
-      <VoicePicker label={t("voice.title")} value={persona.voice} none={usual ? t("voice.asUsualNamed", { name: usual.name }) : t("voice.asUsual")} change={(voice) => change({ voice })} />
-      {persona.roleplay && <VoicePicker label={t("voice.narrator")} value={persona.narratorVoice} none={t("voice.narratorNone")} change={(narratorVoice) => change({ narratorVoice })} />}
+      <VoicePicker clearable label={t("voice.title")} value={persona.voice} none={usual ? t("voice.asUsualNamed", { name: usual.name }) : t("voice.asUsual")} change={(voice) => change({ voice })} />
+      {persona.roleplay && <VoicePicker clearable label={t("voice.narrator")} value={persona.narratorVoice} none={t("voice.narratorNone")} change={(narratorVoice) => change({ narratorVoice })} />}
     </>
   );
 }

@@ -1,51 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { chromium, expect, type Page, test as base } from "@playwright/test";
+import { chromium, expect, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ModelServer, modelServer } from "./modelServer";
-
-// Every test also fails on an error in the console, which is where a breach of the server's policy shows, and on a
-// request to anywhere but Chatsuki and the model server the test itself connected.
-/** Hosts that somebody has connected in a test. */
-const connected = new Set<string>();
-const test = base.extend<{ quiet: void; models: ModelServer }>({
-  models: async ({}, use) => {
-    const server = await modelServer();
-    await use(server);
-    server.close();
-  },
-  quiet: [
-    async ({ page, baseURL }, use) => {
-      const wrong: string[] = [];
-      page.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
-      page.on("pageerror", (e) => wrong.push(String(e)));
-      page.on("request", (r) => {
-        if (!r.url().startsWith(baseURL!) && !connected.has(new URL(r.url()).host) && !/^(blob|data):/.test(r.url())) wrong.push(`asked ${r.url()}`);
-      });
-      await use();
-      expect(wrong).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
-/** To an address of a Chatsuki nobody has used yet, past its first page. */
-async function begin(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await page.getByRole("button", { name: "I'm 18 or over" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome to Chatsuki" })).toHaveCount(0);
-  // Kept before the page is left.
-  await page.waitForTimeout(200);
-}
-
-async function make(page: Page, name: string): Promise<void> {
-  await begin(page, "/personas/new");
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByRole("button", { name: `Create ${name}` }).click();
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  // Its name stands there while it is being made, too; this only once it is kept.
-  await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
-}
+import { begin, connect, connected, field, make, test } from "./base";
+import { modelServer } from "./modelServer";
 
 test("a persona is there again after a reload, with its portrait", async ({ page }) => {
   await begin(page, "/");
@@ -122,15 +80,6 @@ test("the browser writes nothing readable to its own files either: history, sess
   expect(holding("/settings/you").join()).toMatch(/History.*Session/);
   for (const word of ["Zebulonia", "Quillworts", "Marmalade", "Tangerine", "Persimmon", "Fogmoor", "Bergamot", "Cardamom", "Elderflower", "Lamps by", "barnacle", "Foghorns", "Gooseberries", "tiny-moon"]) expect(holding(word), word).toEqual([]);
 });
-
-async function connect(page: Page, { address }: ModelServer): Promise<void> {
-  connected.add(address);
-  await page.goto("/settings/models");
-  await page.getByLabel("Address").fill(address);
-  await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByRole("radio", { name: /tiny-moon/ })).toBeChecked();
-}
-const field = (page: Page) => page.getByRole("textbox", { name: /^Message/ });
 
 test("a chat: written, answered, named, found and still there after a reload", async ({ page, models }, info) => {
   await make(page, "Marisol");
@@ -339,7 +288,7 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/voice", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
