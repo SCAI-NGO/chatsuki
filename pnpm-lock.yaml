@@ -7,6 +7,7 @@ settings:
 overrides:
   sharp: '-'
   onnxruntime-node: '-'
+  '@ricky0123/vad-web>onnxruntime-web': '-'
 
 importers:
 
@@ -117,6 +118,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.5.1
         version: 2.5.1
+      '@ricky0123/vad-web':
+        specifier: 0.0.31
+        version: 0.0.31
       '@second-circuit/eidolon':
         specifier: 0.1.1
         version: 0.1.1
@@ -141,6 +145,9 @@ importers:
       lucide-react:
         specifier: ^1.77.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
+      onnxruntime-web:
+        specifier: 1.31.0-dev.20260914-8d85527a0
+        version: 1.31.0-dev.20260914-8d85527a0
       qr:
         specifier: 0.7.2
         version: 0.7.2
@@ -377,6 +384,9 @@ packages:
 
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
+
+  '@ricky0123/vad-web@0.0.31':
+    resolution: {integrity: sha512-ePVq8TvB21sdHSxVMZOEIf9JVa7MAYpaIaNXeGgsPOiMCN8xbPCdF2LS5aYj7VRR3ZxzutedgV9ZplV65IA1Fg==}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     resolution: {integrity: sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ==}
@@ -1934,6 +1944,8 @@ snapshots:
   '@protobufjs/pool@1.1.0': {}
 
   '@protobufjs/utf8@1.1.2': {}
+
+  '@ricky0123/vad-web@0.0.31': {}
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true

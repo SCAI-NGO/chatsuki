@@ -620,6 +620,7 @@ test("the server's headers let nothing foreign in", async ({ request }) => {
     expect(headers["x-content-type-options"], path).toBe("nosniff");
   }
   expect((await request.get("/")).headers()["content-security-policy"]).not.toContain("wasm");
+  expect((await request.get("/")).headers()["permissions-policy"]).toContain("microphone=(self)");
   expect((await request.get("/assets/none.js")).status()).toBe(404);
   expect((await request.get("/.well-known/security.txt")).ok()).toBe(true);
 });

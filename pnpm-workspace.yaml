@@ -7,3 +7,5 @@ packages:
 overrides:
   sharp: '-'
   onnxruntime-node: '-'
+  # Only its model file is used, on the runtime below; it would bring another one along.
+  '@ricky0123/vad-web>onnxruntime-web': '-'
