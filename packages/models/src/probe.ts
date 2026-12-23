@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { type Answer, answer, type Request, type Tool, type Trace, type Turn } from "./chat.ts";
+import { type Effort, effortsOf, type Send, type Sends } from "./effort.ts";
+import { plainPicture } from "./picture.ts";
+import type { Fact, Profile } from "./profile.ts";
+import { effortsByRender, sendFor } from "./render.ts";
+import { about, askJson, type Server, ServerError } from "./server.ts";
+
+export interface Watch {
+  signal?: AbortSignal;
+  /** Awaited before each question, so that a chat can go first. */
+  turn?: () => Promise<void>;
+  /** After each question: how many are done, and of how many at most. */
+  step?: (done: number, of: number) => void;
+}
+
+/** Below this a chat forgets its beginning too soon, so more is asked for. */
+const enough = 16_384;
+/** Long enough for a model that thinks a lot about little. */
+const most = 3_000;
+
+const weather: Tool = {
+  name: "get_weather",
+  description: "Get the current weather for a city",
+  input: { type: "object", properties: { city: { type: "string", description: "City name" } }, required: ["city"] },
+};
+const cities = ["Vienna", "Oslo", "Lima", "Nairobi", "Osaka", "Porto", "Quito", "Dakar", "Hanoi", "Turin"];
+const colours = { red: [220, 20, 20], green: [20, 160, 40], blue: [20, 40, 220], yellow: [250, 220, 20], black: [0, 0, 0], orange: [250, 130, 10] } as const;
+
+const between = (low: number, high: number) => low + Math.floor(Math.random() * (high - low + 1));
+const one = <T>(all: readonly T[]): T => all[between(0, all.length - 1)]!;
+const user = (text: string): Turn => ({ role: "user", text });
+/** Never the same twice: an answer from a cache once hid what a model really does. */
+const riddle = () => [user(`A crate holds ${between(12, 40)} jars. ${between(3, 9)} crates arrive and ${between(2, 11)} jars are broken. How many whole jars are there? Give the number and one short sentence.`)];
+
+const tagged = /<\/?think>/;
+const thought = (a: Answer) => a.thinking.length > 0 || tagged.test(a.text);
+
+/** The words in which a server says that a model can't, whatever status it gives them. */
+const cannot = { tools: /does not support tools|tools? (is|are) not supported|tool-call-parser|enable-auto-tool-choice/i, pictures: /not a multimodal|image input is not supported|does not support (image|vision|multimodal)|(images?|vision) (is|are) not supported|missing data required for image/i };
+
+/** The most questions a check can take; it is mostly fewer. */
+export const questions = 24;
+/** About what a check reads and writes, in tokens, for those who pay for them. */
+export const tokensOfCheck = 15_000;
+
+/**
+ * Finds out what a model can do, by fixed questions whose answers are judged by their shape. No model judges another.
+ * Throws where the server can't be reached or refuses the simplest question; a single question that fails leaves its
+ * fact unknown.
+ */
+export async function probe(server: Server, model: string, watch: Watch = {}): Promise<Profile> {
+  const { signal } = watch;
+  let done = 0;
+  const wait = async () => {
+    await watch.turn?.();
+    signal?.throwIfAborted();
+  };
+  const step = () => watch.step?.(++done, questions);
+
+  await wait();
+  const said = await about(server, model, signal);
+  const shown = await effortsByRender(server, model, said, signal);
+
+  // Ollama may give a model a small part of what it could read. What it gives stands fast once the model is loaded.
+  let { served } = said.context;
+  let room: number | null = null;
+  if (server.kind === "ollama") {
+    const running = await askJson(server, "/api/ps", undefined, signal).then((p) => (Array.isArray(p.models) ? (p.models as { name?: string; model?: string; context_length?: number }[]) : []), () => []);
+    served = running.find((m) => [m.name, m.model].includes(model))?.context_length ?? served;
+    const wanted = Math.min(enough, said.context.model ?? enough);
+    if (served !== null && served < wanted) room = wanted;
+  }
+
+  const put = async (turns: Turn[], send: Send | undefined, more: Partial<Request> = {}): Promise<Answer> => {
+    await wait();
+    try {
+      return await answer(server, model, { turns, send, most, room, signal, trace: "none", ...more });
+    } finally {
+      step();
+    }
+  };
+  /** An answer, or why there is none. What keeps the whole server from answering ends the check. */
+  const tried = async (...how: Parameters<typeof put>): Promise<Answer | ServerError> => {
+    try {
+      return await put(...how);
+    } catch (e) {
+      if (e instanceof ServerError && e.trouble !== "unreachable" && e.trouble !== "key") return e;
+      throw e;
+    }
+  };
+
+  // How it is by itself. Its thinking may arrive in three ways, or not at all.
+  const sends: Sends = { ...shown?.sends };
+  const plain = await put(riddle(), sends.default);
+  let trace: Trace = "none";
+  if (plain.thinking) trace = "field";
+  else if (/^\s*<think>/.test(plain.text)) trace = "tags";
+  else if (plain.text.includes("</think>")) trace = "open";
+  if (trace !== "none" && !sends.default) sends.default = {};
+  // Without shown prompts, whether it can be told not to think is tried.
+  if (trace !== "none" && !shown) sends.off ??= sendFor.off(server.kind).at(-1)!;
+
+  if (sends.off) {
+    const usual = plain.text.replace(/^[\s\S]*<\/think>/, "").trim().length;
+    for (let n = 0; n < 3 && sends.off; n++) {
+      const a = await tried(riddle(), sends.off);
+      // Told not to think, some think aloud in their answer.
+      const real = !(a instanceof ServerError) && !thought(a) && (a.text.length < 500 || a.text.length < 2 * usual);
+      if (!real) delete sends.off;
+    }
+  }
+
+  const tools = { thinking: "unknown" as Fact, plain: "unknown" as Fact };
+  let results: Fact = "unknown";
+  let replays: Fact = "unknown";
+  const lacks: Profile["lacks"] = [];
+  if (server.kind === "vllm" && (trace === "tags" || trace === "open")) lacks.push("reasoning parser");
+
+  const fires = async (effort: Effort | undefined): Promise<Fact> => {
+    const city = one(cities);
+    const a = await tried([user(`What is the weather in ${city} right now?`)], effort && sends[effort], { tools: [weather] });
+    if (a instanceof ServerError) {
+      if (/tool-call-parser|enable-auto-tool-choice/.test(a.detail) && !lacks.includes("tool parser")) lacks.push("tool parser");
+      return cannot.tools.test(a.detail) ? "no" : "unknown";
+    }
+    return a.calls.some((c) => c.name === weather.name && JSON.stringify(c.input).toLowerCase().includes(city.toLowerCase())) ? "yes" : "no";
+  };
+  /** Five of five, or after one miss three more of three. Twice wrong, or once refused, is enough to know. */
+  const reliable = async (effort: Effort | undefined): Promise<Fact> => {
+    let misses = 0;
+    for (let n = 0; n < 5 + (misses ? 3 : 0); n++) {
+      const fact = await fires(effort);
+      if (fact === "unknown" || lacks.includes("tool parser")) return fact;
+      if (fact === "no" && (++misses > 1 || n >= 5)) return "no";
+      // A model without tools never fires; don't ask it five times.
+      if (fact === "no" && n === 0 && (await fires(effort)) !== "yes") return "no";
+    }
+    return "yes";
+  };
+
+  if (!said.tools) tools.thinking = tools.plain = results = "no";
+  else {
+    if (sends.default) tools.thinking = await reliable("default");
+    if (sends.off || !sends.default) tools.plain = lacks.includes("tool parser") ? "no" : await reliable(sends.off && "off");
+    // Always thinking, or never: the other way doesn't exist.
+    if (!sends.default) tools.thinking = "no";
+    if (sends.default && !sends.off) tools.plain = "no";
+    if (tools.thinking === "yes" || tools.plain === "yes") {
+      const send = tools.thinking === "yes" ? sends.default : sends.off;
+      const used = (city: string, result: string): Turn[] => [
+        user(`What is the weather in ${city} right now?`),
+        { role: "assistant", text: "", calls: [{ id: "call_abc123", name: weather.name, input: { city } }] },
+        { role: "tool", text: result, call: { id: "call_abc123", name: weather.name } },
+      ];
+      for (let n = 0; n < 2 && results !== "no"; n++) {
+        const a = await tried(used(one(cities), JSON.stringify({ temp_c: between(-9, 38), sky: "clear" })), send, { tools: [weather] });
+        if (a instanceof ServerError) break;
+        // Words, or another proper call; not silence, and not a call written out as text.
+        results = a.calls.length > 0 || (a.text.trim() && !a.text.includes(weather.name)) ? "yes" : "no";
+      }
+      const b = await tried([...used("Oslo", "4 C"), { role: "assistant", text: "It is 4 C." }, user("Thanks! Say hi.")], send);
+      if (!(b instanceof ServerError)) replays = "yes";
+      else if (b.trouble === "refused") replays = "no";
+    } else results = tools.thinking === "unknown" || tools.plain === "unknown" ? "unknown" : "no";
+  }
+
+  let pictures: Fact = said.pictures ? "unknown" : "no";
+  if (said.pictures) {
+    const colour = one(Object.keys(colours) as (keyof typeof colours)[]);
+    const data = await plainPicture(colours[colour]);
+    const a = await tried([{ role: "user", text: "What colour is this image? Answer with one word.", pictures: [{ type: "image/png", data }] }], sends.off ?? sends.default);
+    if (!(a instanceof ServerError)) pictures = a.text.replace(/^[\s\S]*<\/think>/, "").toLowerCase().includes(colour) ? "yes" : "no";
+    else if (cannot.pictures.test(a.detail)) pictures = "no";
+  }
+
+  const kept: Sends = {};
+  for (const effort of effortsOf(sends)) kept[effort] = sends[effort]!;
+  watch.step?.(questions, questions);
+  return { format: 1, sends: kept, trace, tools, results, replays, pictures, context: { model: said.context.model, served, room }, lacks, mark: said.mark, checkedAt: Date.now() };
+}

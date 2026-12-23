@@ -1,0 +1,21 @@
+{
+  "name": "@chatsuki/models",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Talks to language models on Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out by itself what each can do.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "live": "node live/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}
