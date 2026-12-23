@@ -2,14 +2,18 @@
 import { useTranslation } from "react-i18next";
 import { DeleteEverything } from "../lock/DeleteEverything";
 import { LockSettings } from "../lock/LockSettings";
+import { isConnected, useConnection } from "../state/connection";
 import { setHidePrivate, useHidePrivate } from "../state/privacy";
 import { useVault } from "../state/vault";
+import { hostOf } from "../sync/server";
 import { Block } from "../ui/Block";
 import { Switch } from "../ui/controls";
 
 export function Privacy() {
   const { t } = useTranslation();
   const hide = useHidePrivate();
+  const connected = useConnection(isConnected);
+  const server = useConnection((c) => c.server);
   const locked = useVault((v) => v.locked);
   return (
     <>
@@ -18,7 +22,7 @@ export function Privacy() {
         <LockSettings />
       </Block>
       <Block title={t("privacy.keptTitle")}>
-        <p>{t("privacy.kept")}</p>
+        <p>{connected ? t("privacy.keptConnected", { server: hostOf(server) }) : t("privacy.kept")}</p>
       </Block>
       <Block title={t("privacy.limitsTitle")}>
         <p>{locked ? t("privacy.limitsLocked") : t("privacy.limitsOpen")}</p>

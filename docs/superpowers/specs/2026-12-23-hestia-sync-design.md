@@ -2,7 +2,7 @@
 
 - **Date:** 23 December 2026
 - **Version:** to be set
-- **Status:** §3 decided by Chris (23 December 2026): option A. The sync core (§6) is built; connecting (§4, §5) waits for §7's two additions to Hestia. The calls in §9 can still be corrected
+- **Status:** §3 decided by Chris (23 December 2026): option A. Built. The calls in §9 can still be corrected
 - **Asked for by:** Chris: members of a closed group join by invitation, sign in, and have their encrypted data on all their devices
 - **Builds on:** Lyra's storage and sync design (22 December 2026), whose principles, conflict rules and sync code hold here except where §9 says otherwise; [closed groups](2026-12-23-closed-groups-design.md); [app lock and backup](2026-12-23-app-lock-and-backup-design.md)
 - **Read for it:** `hestia-client` and `hestia-vault` in Hestia at `9f4954b`
@@ -71,7 +71,7 @@ Nothing is encrypted inside something encrypted. Each place has one seal.
 
 ## 5. What a person does
 
-**The address** of the server is set by whoever runs the instance (`CHATSUKI_HESTIA`), so nobody types it. It goes into the content security policy too: the app can reach that server and no other. Without it, Settings › Devices says that this Chatsuki has no server, and what to ask for.
+**The address** of the server is set by whoever runs the instance (`CHATSUKI_HESTIA`), so nobody types it. The app learns it from `/server.json`. Without it, Settings › Devices says that this Chatsuki has no server, and what to ask for.
 
 **First device.** Settings › Devices › "Connect". Chatsuki asks for a lock if there is none, then opens the server's page. There the person signs in, or has just joined by the invitation, and lets Chatsuki in. Back in Chatsuki they unlock, are shown the recovery key until "I have saved it", and everything is uploaded in the background. "Synced" is said only when all of it has arrived.
 
@@ -106,13 +106,15 @@ A conflict copy's id follows from the record and the text it holds, so a repeate
 
 | Synced | Only on the device |
 |---|---|
-| Personas, portraits, vaults, notes, the texts under "You", the recovery key | The lock's timing, the backup reminder, a draft, the statement of being 18, colours, language, hiding private things, everything about the connection |
+| Personas, portraits, vaults, notes, chats, messages, model servers with their keys, what was found out about models, the usual model, the texts under "You", the recovery key | What was typed and not sent, the lock's timing, the backup reminder, a draft, the statement of being 18, colours, language, hiding private things, everything about the connection |
 
 **What a server can try:** an older revision than one already seen, a missing record or one that doesn't open is never taken as a change. The app keeps its own and says that something is wrong with the server. If the server was set back to a backup, its data has a new epoch, and the devices bring it up to date.
 
 **Away for more than 180 days,** a device can't tell what was deleted from what the server lost. It sends again what the server no longer has. Something deleted long ago may come back that way; nothing is deleted on a guess.
 
-**A persona's memory vault** gets its rule with the memory system, chats and messages get theirs with the chats.
+**Chats.** A message is written once, so two devices never disagree about one. Written in on both, a chat shows the end that was written last; the other stays as another version. A title the person gave stands against the model's. A chat that is deleted stays deleted, with what was written in it elsewhere: here somebody who deletes means it more often than somebody who writes. A persona stays as long as there is a chat with it that the other device didn't know.
+
+**A persona's memory vault** gets its rule with the memory system.
 
 ## 7. What changes in today's code
 
@@ -122,10 +124,11 @@ A conflict copy's id follows from the record and the text it holds, so a repeate
 - The container writes the server's address into its policy and a small file at its start.
 - `hash-wasm` in `hestia-vault` compiles WebAssembly on the page, which Chatsuki's policy forbids. The passphrase's worker does that work for it.
 
-**Needed from Hestia,** both of use to any app:
+**Needed from Hestia,** all of use to any app:
 
 1. **A name for the account's space,** random and different for each app, that `hestia-client` tells after signing in. Without it an app can't notice that somebody else has signed in: it would find an empty space, take the server for new, and upload one person's data into another's account.
 2. **The passphrase's derivation as an option** of `hestia-client`, for apps with a strict policy.
+3. **A last call of `onChange` when the access has ended,** so that an open app says at once that it was signed out.
 
 `hestia-client` isn't on npm. Until it is, its packed file lies in the repository with the commit it was built from, and CI builds it again and compares.
 
@@ -143,7 +146,9 @@ Made-up data only until Hestia's audit has passed.
 - **Different from Lyra's design:** removing a device changes the key at once instead of after version 1, because Hestia can; sealed again for the way, instead of uploading what lies on the device; "deleted here, changed there" keeps the record itself instead of a copy.
 - An app lock is required for connecting.
 - The recovery key is kept, sealed, and can be shown again.
-- The server's address comes from whoever runs the instance. Typing any address would mean a policy that lets the app reach every address; that question returns with inference.
+- The server's address comes from whoever runs the instance, so that nobody has to know it.
+- A chat deleted on one device is deleted everywhere, even if somebody wrote in it elsewhere meanwhile.
+- Model servers are synced with their keys.
 - The statement of being 18 is asked for on each device.
 - After a long absence, things deleted may come back rather than things kept be deleted.
 

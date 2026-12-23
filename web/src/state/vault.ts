@@ -97,6 +97,12 @@ export async function startVault(from: Vaulted, loadPage: () => void = () => win
   };
 }
 
+/** Whether the app has a lock that this recovery key opens as well. */
+export const recoversWith = (written: string): Promise<boolean> => storage.recovers(written);
+
+/** Loads the app anew in every other tab. */
+export const reopenOthers = (): void => storage.tell("reopen");
+
 export const opensWith = (passphrase: string): Promise<boolean> => storage.opens(passphrase);
 
 export async function setLock(passphrase: string, recovery: RecoveryKey): Promise<void> {

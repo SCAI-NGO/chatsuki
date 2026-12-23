@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "./controls";
 
 /** A button for what can't be undone: the question unfolds in its place. */
-export function Confirmed({ action, question, why, run }: { action: string; question: string; why: string; run: () => void }) {
+export function Confirmed({ action, question, why, confirm, run }: { action: string; question: string; why: string; /** "Delete" where nothing else is said. */ confirm?: string; run: () => void }) {
   const { t } = useTranslation();
   const [asked, setAsked] = useState(false);
   const id = useId();
@@ -27,7 +27,7 @@ export function Confirmed({ action, question, why, run }: { action: string; ques
           {t("common.cancel")}
         </Button>
         <Button look="danger" onClick={run}>
-          {t("common.delete")}
+          {confirm ?? t("common.delete")}
         </Button>
       </div>
     </div>

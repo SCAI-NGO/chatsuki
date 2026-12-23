@@ -43,6 +43,7 @@ export function merge(rule: SyncRule<Row>, was: Partial<Row> | null, mine: Row, 
   const mineLater = !writtenAt || Number(mine[writtenAt]) >= Number(theirs[writtenAt]);
   const row: Row = { ...theirs };
   const other: Partial<Row> = {};
+  const both = new Set<string>();
   for (const f of was ? Object.keys(was) : fieldsOf(mine, theirs)) {
     if (same(mine[f], theirs[f])) continue;
     if (was && same(was[f], theirs[f])) row[f] = mine[f];
@@ -55,9 +56,13 @@ export function merge(rule: SyncRule<Row>, was: Partial<Row> | null, mine: Row, 
         other[f] = mineLater ? b : a;
       } else row[f] = `${b}\n\n${a}`;
     } else if (f === writtenAt) row[f] = Math.max(Number(mine[f]) || 0, Number(theirs[f]) || 0);
-    // Where nobody knows who changed it, the server's is what the other devices have.
-    else if (was) row[f] = mine[f];
+    else {
+      both.add(f);
+      // Where nobody knows who changed it, the server's is what the other devices have.
+      if (was) row[f] = mine[f];
+    }
   }
+  if (rule.settle && both.size > 0) Object.assign(row, rule.settle(both, mine, theirs));
   if (!copy || Object.keys(other).length === 0) return { row, copies: [] };
   return { row, copies: [copy({ ...(mineLater ? theirs : mine), ...other }, copyId(theirs.id, other))] };
 }
