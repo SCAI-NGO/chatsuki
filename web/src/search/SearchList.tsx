@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search, SquarePen } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import type { Chat, Message } from "../chats/chat";
+import { titleOfChat } from "../chats/ChatsPage";
 import { findInNotes, type FoundNote } from "../notes/eidolon";
 import { folderOf, type Note, titleOf } from "../notes/note";
 import { Face } from "../personas/Face";
+import type { Persona } from "../personas/persona";
 import { settingsSections } from "../settings/SettingsPage";
-import { setHidePrivate, useHidePrivate, useShownPersonas, useShownVaults } from "../state/privacy";
+import { setHidePrivate, useHidePrivate, useShownChats, useShownPersonas, useShownVaults } from "../state/privacy";
+import { loadAllMessages, useChats } from "../state/chats";
 import { useNotes } from "../state/notes";
 import { lockNow, useVault } from "../state/vault";
-import { findPersonas, matches, passage, type Piece } from "./find";
+import { findPersonas, foldFast, matches, passage, type Piece } from "./find";
 
 interface Entry {
   id: string;
@@ -48,6 +52,35 @@ function useFoundNotes(typed: string): { note: Note; line?: string }[] {
   return [...named.map((note) => ({ note, line: lines.get(note) })), ...said.filter((f) => !named.includes(f.note))];
 }
 
+const plain = new WeakMap<Message, string>();
+/** A message as it is searched; made once, as folding letter by letter takes long over thousands of them. */
+const plainOf = (m: Message) => {
+  const known = plain.get(m) ?? foldFast(m.text);
+  plain.set(m, known);
+  return known;
+};
+
+/** Chats called so, then those in which it was said, each with the last place. */
+function useFoundChats(typed: string): { chat: Chat; persona: Persona; said?: Message }[] {
+  const chats = useShownChats();
+  const messages = useChats((d) => d.messages);
+  const looks = typed.trim() !== "";
+  useEffect(() => {
+    if (looks) void loadAllMessages().catch(() => {});
+  }, [looks]);
+  const { t } = useTranslation();
+  const said = useMemo(() => {
+    const words = foldFast(typed).split(/\s+/).filter(Boolean);
+    const found = new Map<string, Message>();
+    if (words.length === 0) return found;
+    for (const m of messages.values()) if ((found.get(m.chat)?.createdAt ?? -1) < m.createdAt && words.every((w) => plainOf(m).includes(w))) found.set(m.chat, m);
+    return found;
+  }, [messages, typed]);
+  if (!looks) return chats.slice(0, 5);
+  const named = chats.filter(({ chat, persona }) => matches(titleOfChat(chat, persona, t("gallery.unnamed")), typed));
+  return [...named, ...chats.filter((c) => said.has(c.chat.id) && !named.includes(c))].slice(0, 20).map((c) => ({ ...c, said: said.get(c.chat.id) }));
+}
+
 /** Everything that fits what was typed, in groups. */
 function useFound(typed: string): { title: string; entries: Entry[] }[] {
   const { t } = useTranslation();
@@ -57,9 +90,11 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
   const locked = useVault((v) => v.locked);
   const vaults = useShownVaults();
   const notes = useFoundNotes(typed);
+  const chats = useFoundChats(typed);
   const word = typed.trim().split(/\s+/)[0] ?? "";
   const icon = { size: 20, strokeWidth: 1.75 };
   const commands: Entry[] = [
+    { id: "chat", picture: <SquarePen {...icon} />, title: t("talk.new"), run: () => navigate("/chats/new") },
     { id: "new", picture: <Plus {...icon} />, title: t("nav.newPersona"), run: () => navigate("/personas/new") },
     { id: "private", picture: hide ? <Eye {...icon} /> : <EyeOff {...icon} />, title: hide ? t("search.showPrivate") : t("privacy.hide"), run: () => setHidePrivate(!hide), stays: true },
     ...(locked ? [{ id: "lock", picture: <LockKeyhole {...icon} />, title: t("lock.now"), run: () => void lockNow() }] : []),
@@ -77,6 +112,19 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
         below: passage ? <Passage pieces={passage} /> : persona.tagline,
         run: () => navigate(`/personas/${persona.id}`),
       })),
+    },
+    {
+      title: t("nav.chats"),
+      entries: chats.map(({ chat, persona, said }) => {
+        const pieces = said && (passage(said.text, typed) ?? passage(said.text, word));
+        return {
+          id: `chat-${chat.id}`,
+          picture: <Face persona={persona} size={40} />,
+          title: titleOfChat(chat, persona, t("gallery.unnamed")),
+          below: pieces ? <Passage pieces={pieces} /> : persona.name,
+          run: () => navigate(`/chats/${chat.id}`, { state: said && { message: said.id } }),
+        };
+      }),
     },
     {
       title: t("nav.vaults"),

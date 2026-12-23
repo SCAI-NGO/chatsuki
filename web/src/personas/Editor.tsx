@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ChevronDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { AccessList } from "../notes/AccessList";
 import { withAccess } from "../notes/note";
 import { composeInstructions } from "../prompt/compose";
+import { EffortChoice, ModelList } from "../models/ModelList";
+import { knownId, shortModel } from "../models/records";
 import { useData } from "../state/data";
+import { useModels } from "../state/models";
 import { useHidePrivate, useShownVaults } from "../state/privacy";
 import { Button, buttonLook, Labelled, Segmented, Switch, TextArea } from "../ui/controls";
 import { formatLocale } from "../i18n/i18n";
@@ -123,8 +127,6 @@ function VaultsSection({ persona, change }: EditorProps) {
 
 /** What a persona will be able to have, and what it waits for. */
 const later = [
-  ["model", "models"],
-  ["contextWindow", "models"],
   ["helper", "models"],
   ["helperGreeting", "models"],
   ["expert", "models"],
@@ -133,11 +135,52 @@ const later = [
   ["narrator", "voice"],
 ] as const;
 
+/** Its own model, or the one of the settings. */
+function OwnModel({ persona, change }: EditorProps) {
+  const { t } = useTranslation();
+  const { connections, usual, known } = useModels();
+  const model = persona.model && connections.some((c) => c.id === persona.model!.connection) ? persona.model : null;
+  const [choosing, setChoosing] = useState(false);
+  if (connections.length === 0)
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-ink2">{t("models.text")}</p>
+        <Link to="/settings/models" className={buttonLook("quiet")}>
+          {t("models.new")}
+        </Link>
+      </div>
+    );
+  const profile = known.get(knownId(model ?? usual ?? { connection: "", model: "" }))?.profile ?? null;
+  return (
+    <div className="grid gap-4">
+      <div>
+        <h3 className="pb-1.5 text-sm font-semibold text-ink3">{t("models.model")}</h3>
+        <Button aria-expanded={choosing} onClick={() => setChoosing(!choosing)} className="max-w-full">
+          <span className="truncate">{model ? shortModel(model.model) : usual ? t("models.asUsualNamed", { model: shortModel(usual.model) }) : t("models.asUsual")}</span>
+          <ChevronDown size={16} className={`flex-none ${choosing ? "rotate-180" : ""}`} />
+        </Button>
+      </div>
+      {choosing && (
+        <div className="grid gap-4 border-l-[2.5px] border-spot pl-4">
+          {model && (
+            <Button className="justify-self-start" onClick={() => change({ model: null, effort: null })}>
+              {t("models.asUsual")}
+            </Button>
+          )}
+          <ModelList chosen={model} choose={(m) => change({ model: m })} />
+        </div>
+      )}
+      <EffortChoice profile={profile} value={persona.effort ?? "default"} change={(effort) => change({ effort })} />
+    </div>
+  );
+}
+
 function ModelSection({ persona, change }: EditorProps) {
   const { t } = useTranslation();
   const number = new Intl.NumberFormat(formatLocale(), { minimumFractionDigits: 2 });
   return (
     <>
+      <OwnModel persona={persona} change={change} />
       <Labelled label={t("model.temperature")} hint={t("model.temperatureText")}>
         {(ids) => (
           <div className="flex items-center gap-4">

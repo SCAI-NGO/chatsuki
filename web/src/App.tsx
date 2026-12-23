@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Component, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { ChatPage } from "./chats/ChatPage";
+import { ChatsPage, NewChatPage } from "./chats/ChatsPage";
 import { VaultPage } from "./notes/VaultPage";
 import { VaultsPage } from "./notes/VaultsPage";
 import { Gallery } from "./personas/Gallery";
@@ -11,9 +13,8 @@ import { SearchPage } from "./search/SearchPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { Welcome } from "./start/Welcome";
 import { useData } from "./state/data";
-import { Button, buttonLook } from "./ui/controls";
+import { Button } from "./ui/controls";
 import { Logo } from "./ui/Logo";
-import { Empty, Page } from "./ui/Page";
 import { Shell } from "./ui/Shell";
 
 /** A whole window with one message: Chatsuki can't start, or something broke. */
@@ -39,20 +40,6 @@ export class Safety extends Component<{ children: ReactNode }, { broken: boolean
   override render = () => (this.state.broken ? <Notice kind="broken" /> : this.props.children);
 }
 
-/** A place whose content comes with a later part of Chatsuki. */
-function Soon({ place }: { place: "chats" }) {
-  const { t } = useTranslation();
-  return (
-    <Page title={t(`nav.${place}`)}>
-      <Empty title={t(`soon.${place}Title`)} text={t(`soon.${place}Text`)}>
-        <Link to="/personas" className={buttonLook("quiet")}>
-          {t("soon.toPersonas")}
-        </Link>
-      </Empty>
-    </Page>
-  );
-}
-
 export function App() {
   // Everybody there counts, the hidden ones too: hiding must not look like a first start.
   const first = useData((d) => !d.adult && d.personas.length === 0);
@@ -60,7 +47,10 @@ export function App() {
   return (
     <Routes>
       <Route element={<Shell />}>
-        <Route path="/chats" element={<Soon place="chats" />} />
+        <Route path="/chats" element={<ChatsPage />} />
+        <Route path="/chats/new" element={<NewChatPage />} />
+        <Route path="/chats/new/:persona" element={<ChatPage />} />
+        <Route path="/chats/:id" element={<ChatPage />} />
         <Route path="/vaults" element={<VaultsPage />} />
         <Route path="/vaults/:vault/:note?" element={<VaultPage />} />
         <Route path="/personas" element={<Gallery />} />

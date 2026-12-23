@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Library, MessagesSquare, PanelLeft, Plus, Search, SlidersHorizontal, UsersRound } from "lucide-react";
+import { Library, MessagesSquare, PanelLeft, Plus, SquarePen, Search, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Face } from "../personas/Face";
 import { Palette } from "../search/Palette";
-import { useShownPersonas } from "../state/privacy";
+import { titleOfChat } from "../chats/ChatsPage";
+import { useShownChats, useShownPersonas } from "../state/privacy";
 import { IconButton } from "./controls";
 import { Logo } from "./Logo";
 import { isMac, withMod } from "./shortcut";
@@ -16,6 +17,8 @@ const places = [
   { to: "/vaults", name: "vaults", Icon: Library },
   { to: "/search", name: "search", Icon: Search },
 ] as const;
+/** Chats in the sidebar; all of them are on their page. */
+const recent = 8;
 const settings = { to: "/settings", name: "settings", Icon: SlidersHorizontal } as const;
 
 const row = (open: boolean) => `flex flex-none items-center gap-3 rounded-[10px] text-[0.9375rem] ${open ? "min-h-10 px-2.5" : "min-h-11 justify-center"}`;
@@ -25,6 +28,9 @@ function Sidebar({ search }: { search: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(() => window.innerWidth >= 1024);
   const personas = useShownPersonas();
+  const chats = useShownChats();
+  const main = personas.length > 0 ? { to: "/chats/new", label: t("talk.new"), Icon: SquarePen } : { to: "/personas/new", label: t("nav.newPersona"), Icon: Plus };
+  const head = (text: string) => open && <h2 className="px-2.5 pt-2 pb-1 text-[0.8125rem] font-semibold text-ink3">{text}</h2>;
   const place = ({ to, name, Icon }: (typeof places)[number] | typeof settings) => (
     <NavLink key={to} to={to} title={open ? undefined : t(`nav.${name}`)} className={link(open)}>
       <Icon size={20} strokeWidth={1.75} className="flex-none" />
@@ -41,9 +47,9 @@ function Sidebar({ search }: { search: () => void }) {
           <PanelLeft size={18} strokeWidth={1.75} />
         </IconButton>
       </div>
-      <Link to="/personas/new" title={open ? undefined : t("nav.newPersona")} className={`${row(open)} mb-1 bg-ink font-semibold text-bg`}>
-        <Plus size={20} className="flex-none" />
-        <span className={open ? "truncate" : "sr-only"}>{t("nav.newPersona")}</span>
+      <Link to={main.to} title={open ? undefined : main.label} className={`${row(open)} mb-1 bg-ink font-semibold text-bg`}>
+        <main.Icon size={20} className="flex-none" />
+        <span className={open ? "truncate" : "sr-only"}>{main.label}</span>
       </Link>
       <button type="button" onClick={search} title={open ? undefined : t("nav.search")} className={`${row(open)} text-left font-medium hover:bg-line`}>
         <Search size={20} strokeWidth={1.75} className="flex-none" />
@@ -52,6 +58,17 @@ function Sidebar({ search }: { search: () => void }) {
       </button>
       {places.slice(0, 3).map(place)}
       <div className="mt-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-t border-line pt-3">
+        {chats.length > 0 && head(t("nav.chats"))}
+        {chats.slice(0, recent).map(({ chat, persona }) => {
+          const title = titleOfChat(chat, persona, t("gallery.unnamed"));
+          return (
+            <NavLink key={chat.id} to={`/chats/${chat.id}`} title={open ? undefined : title} className={link(open)}>
+              <Face persona={persona} size={26} />
+              <span className={open ? "truncate" : "sr-only"}>{title}</span>
+            </NavLink>
+          );
+        })}
+        {chats.length > 0 && head(t("nav.personas"))}
         {personas.map((p) => {
           const name = p.name || t("gallery.unnamed");
           return (
