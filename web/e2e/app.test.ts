@@ -34,6 +34,8 @@ test("a persona is there again after a reload, with its portrait", async ({ page
   await page.getByTestId("portrait").setInputFiles(join(import.meta.dirname, "portrait.png"));
   await expect(page.getByRole("img", { name: "Portrait of Marek" })).toBeVisible();
   await page.getByRole("button", { name: "Create Marek" }).click();
+  // Its own page, whose fields are others than those just filled in.
+  await expect(page.getByRole("button", { name: "Delete persona" })).toBeVisible();
   await page.getByLabel("Instructions", { exact: true }).fill("You ask what is in the fridge.");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.reload();

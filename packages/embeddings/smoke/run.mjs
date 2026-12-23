@@ -4,6 +4,7 @@
 // CHROMIUM names another Chromium than the one Playwright installed.
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
+import { availableParallelism } from "node:os";
 import { build, defaultClientConditions, preview } from "vite";
 
 const headers = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
@@ -16,14 +17,15 @@ const config = {
   // The runtime without a second WebAssembly file (27 MB) that worker.ts doesn't use.
   resolve: { conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions] },
   build: { outDir: "../dist/smoke", emptyOutDir: true, chunkSizeWarningLimit: 2000 },
-  preview: { headers },
+  preview: { headers, port: 4183 },
 };
 // Built, not served as it is: the worker and the runtime's files are found differently in a build.
 await build(config);
 const server = await preview(config);
 const origin = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
-const page = await browser.newPage();
+// Uncompressed: the preview server would pack the 310 MB anew each time, which takes longer than all the rest.
+const page = await browser.newPage({ extraHTTPHeaders: { "Accept-Encoding": "identity" } });
 const elsewhere = [];
 page.on("request", (r) => r.url().startsWith(origin) || /^(blob|data):/.test(r.url()) || elsewhere.push(r.url()));
 page.on("console", (m) => console.log("page:", m.text()));
@@ -34,7 +36,8 @@ try {
   console.log(result);
   assert.deepEqual(elsewhere, [], "asked another origin");
   assert.equal(result.size, 768);
-  assert.ok(result.threads > 1, "runs on several threads");
+  // Half the processor's cores: a small CI machine has only two.
+  assert.equal(result.threads, Math.min(4, Math.ceil(availableParallelism() / 2)), "runs on several threads where there are cores for them");
   assert.ok(Math.abs(result.cloud - 0.327) < 0.05 && Math.abs(result.tacos - 0.07) < 0.05, "scores as the model card says");
   assert.equal(result.first, "cats");
 } finally {

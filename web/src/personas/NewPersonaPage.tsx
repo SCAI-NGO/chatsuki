@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { create } from "zustand";
@@ -24,6 +24,14 @@ export function NewPersonaPage() {
   const [failed, setFailed] = useState(false);
   const name = draft.name.trim();
 
+  // From being kept until its own page shows, the persona and not the draft takes what is typed.
+  const created = useRef(false);
+  useEffect(() => () => void (created.current && setDraft(null)), []);
+  const change = (part: Partial<Persona>) => {
+    setDraft({ ...(useDraft.getState() ?? first), ...part });
+    if (created.current) changePersona(draft.id, part);
+  };
+
   const make = async () => {
     const wrong = document.querySelector<HTMLElement>('[aria-invalid="true"]');
     if (wrong) {
@@ -39,7 +47,7 @@ export function NewPersonaPage() {
     // Keeping it takes a moment, in which more may have been typed.
     const { id: _, createdAt: __, ...typed } = useDraft.getState() ?? draft;
     if (useDraft.getState() !== draft) changePersona(draft.id, typed);
-    setDraft(null);
+    created.current = true;
     navigate(`/personas/${draft.id}`, { replace: true });
   };
 
@@ -60,7 +68,7 @@ export function NewPersonaPage() {
           </p>
         )}
         <Hero persona={draft} />
-        <Editor persona={draft} isNew change={(change) => setDraft({ ...(useDraft.getState() ?? first), ...change })} />
+        <Editor persona={draft} isNew change={change} />
       </div>
     </Page>
   );
