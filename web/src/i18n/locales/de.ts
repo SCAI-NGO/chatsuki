@@ -313,7 +313,7 @@ export default {
     away: "Niemand da, der es weiterreicht.",
     awayWhy: "Der Computer zu Hause ist aus, oder dieses Gerät ist nicht mehr mit deinem Server verbunden. Es wurde nichts auf einem anderen Weg gesendet.",
     forbidden: "Diese Adresse ist noch nicht erlaubt.",
-    forbiddenWhy: "Erlaube sie dort, wo du Chatsukis Aufrufe erlaubst: in deinem Konto auf dem Server oder im Programm zu Hause. Versuch es dann noch einmal:",
+    forbiddenWhy: "Erlaube sie dort, wo du Chatsukis Aufrufe erlaubst: in deinem Konto auf dem Server oder im Programm zu Hause. Versuch es dann noch einmal.",
     plain: "Dieser Weg braucht https.",
     plainWhy: "So lassen sich nur Adressen mit https erreichen. Wähle den direkten Weg oder eine andere Adresse.",
     unsaved: "Das ließ sich nicht speichern.",

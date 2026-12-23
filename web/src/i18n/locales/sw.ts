@@ -313,7 +313,7 @@ export default {
     away: "Hakuna wa kupitisha.",
     awayWhy: "Kompyuta ya nyumbani imezimwa, au kifaa hiki hakijaunganishwa tena na seva yako. Hakuna kilichotumwa kwa njia nyingine.",
     forbidden: "Anwani hii bado haijaruhusiwa.",
-    forbiddenWhy: "Iruhusu mahali unaporuhusu maombi ya Chatsuki: kwenye akaunti yako katika seva au kwenye programu ya nyumbani. Kisha jaribu tena:",
+    forbiddenWhy: "Iruhusu mahali unaporuhusu maombi ya Chatsuki: kwenye akaunti yako katika seva au kwenye programu ya nyumbani. Kisha jaribu tena.",
     plain: "Njia hii inahitaji https.",
     plainWhy: "Kwa njia hii anwani zenye https tu ndizo hufikiwa. Chagua njia ya moja kwa moja au anwani nyingine.",
     unsaved: "Hii haikuweza kuhifadhiwa.",

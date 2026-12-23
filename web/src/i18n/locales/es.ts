@@ -313,7 +313,7 @@ export default {
     away: "No hay nadie que lo transmita.",
     awayWhy: "El ordenador de casa está apagado, o este dispositivo ya no está conectado a tu servidor. No se envió nada por otro camino.",
     forbidden: "Esta dirección todavía no está permitida.",
-    forbiddenWhy: "Permítela donde permites las llamadas de Chatsuki: en tu cuenta del servidor o en el programa de casa. Después inténtalo de nuevo:",
+    forbiddenWhy: "Permítela donde permites las llamadas de Chatsuki: en tu cuenta del servidor o en el programa de casa. Después inténtalo de nuevo.",
     plain: "Este camino necesita https.",
     plainWhy: "Así solo se llega a direcciones con https. Elige el camino directo u otra dirección.",
     unsaved: "No se ha podido guardar.",

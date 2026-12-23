@@ -311,7 +311,7 @@ export default {
     away: "Nobody there to pass it on.",
     awayWhy: "The computer at home is off, or this device isn't connected to your server any more. Nothing was sent another way instead.",
     forbidden: "This address isn't allowed yet.",
-    forbiddenWhy: "Allow it where you allow Chatsuki's calls, in your account on the server or in the program at home. Then try again:",
+    forbiddenWhy: "Allow it where you allow Chatsuki's calls, in your account on the server or in the program at home. Then try again.",
     plain: "This way needs https.",
     plainWhy: "Only addresses with https can be reached like this. Choose the direct way, or another address.",
     unsaved: "This couldn't be kept.",

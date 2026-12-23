@@ -313,7 +313,7 @@ export default {
     away: "Non c'è nessuno che lo inoltri.",
     awayWhy: "Il computer di casa è spento, o questo dispositivo non è più collegato al tuo server. Nulla è stato inviato per un'altra via.",
     forbidden: "Questo indirizzo non è ancora consentito.",
-    forbiddenWhy: "Consentilo dove consenti le chiamate di Chatsuki: nel tuo account sul server o nel programma di casa. Poi riprova:",
+    forbiddenWhy: "Consentilo dove consenti le chiamate di Chatsuki: nel tuo account sul server o nel programma di casa. Poi riprova.",
     plain: "Questa via richiede https.",
     plainWhy: "Così si raggiungono solo indirizzi con https. Scegli la via diretta o un altro indirizzo.",
     unsaved: "Non è stato possibile conservarlo.",

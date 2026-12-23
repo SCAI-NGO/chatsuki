@@ -313,7 +313,7 @@ export default {
     away: "沒有人能轉送。",
     awayWhy: "家裡的電腦已關機，或這台裝置已不再連線到你的伺服器。沒有任何內容改走其他路徑送出。",
     forbidden: "這個位址還沒獲得允許。",
-    forbiddenWhy: "請到你允許 Chatsuki 連線的地方（伺服器上的帳號，或家裡的程式）允許它，然後再試一次：",
+    forbiddenWhy: "請到你允許 Chatsuki 連線的地方（伺服器上的帳號，或家裡的程式）允許它，然後再試一次。",
     plain: "這條路徑需要 https。",
     plainWhy: "這樣只能連到 https 位址。請選擇直接連線，或換一個位址。",
     unsaved: "無法保存這項內容。",

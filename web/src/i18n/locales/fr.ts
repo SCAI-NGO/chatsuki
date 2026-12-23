@@ -313,7 +313,7 @@ export default {
     away: "Personne pour transmettre.",
     awayWhy: "L’ordinateur à la maison est éteint, ou cet appareil n’est plus connecté à votre serveur. Rien n’a été envoyé par un autre chemin.",
     forbidden: "Cette adresse n’est pas encore autorisée.",
-    forbiddenWhy: "Autorisez-la là où vous autorisez les appels de Chatsuki : dans votre compte sur le serveur ou dans le programme à la maison. Puis réessayez :",
+    forbiddenWhy: "Autorisez-la là où vous autorisez les appels de Chatsuki : dans votre compte sur le serveur ou dans le programme à la maison. Puis réessayez.",
     plain: "Ce chemin exige https.",
     plainWhy: "Seules les adresses en https sont accessibles ainsi. Choisissez le chemin direct ou une autre adresse.",
     unsaved: "Impossible de conserver ceci.",

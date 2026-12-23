@@ -213,7 +213,6 @@ test("two people, two devices each, on one server that can read nothing", async 
   await laptop.keyboard.press("Enter");
   await expect(laptop.getByText("keeper says: What about the pier?")).toBeVisible();
   expect(shut.asked.length).toBeGreaterThan(0);
-  shut.close();
 
   // The second person is invited, has an account of their own, and sees nothing of the first.
   await laptop.goto(HESTIA_URL);
@@ -293,4 +292,6 @@ test("two people, two devices each, on one server that can read nothing", async 
 
   for (const text of ["Quillwort", "Marmalade", passphrase, recovery, theirs, fresh, link.split("#")[1]!]) expect(readable(text), text).toEqual([]);
   expect(problems).toEqual([]);
+  // Not before: the laptop asks it again whenever it opens.
+  shut.close();
 });
