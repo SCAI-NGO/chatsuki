@@ -101,13 +101,15 @@ async function scan(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Show QR code" }).click();
   const code = page.getByRole("img", { name: "QR code for the other device" });
   await expect(code).toBeVisible();
-  const size = Number((await code.getAttribute("viewBox"))!.split(" ")[2]);
-  const dark = (await code.locator("path").nth(1).getAttribute("d"))!;
-  const scale = 4;
-  const image = { width: size * scale, height: size * scale, data: new Uint8Array((size * scale) ** 2 * 4).fill(255) };
-  for (const [, x, y] of dark.matchAll(/M(\d+) (\d+)h/g))
-    for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) image.data.fill(0, ((Number(y) * scale + dy) * image.width + Number(x) * scale + dx) * 4, ((Number(y) * scale + dy) * image.width + Number(x) * scale + dx) * 4 + 3);
-  return decodeQR(image);
+  // From the picture on the screen, as what the page draws may still look like nothing.
+  const image = await page.evaluate(async (png) => {
+    const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
+    const { width, height } = picture;
+    const canvas = new OffscreenCanvas(width, height).getContext("2d")!;
+    canvas.drawImage(picture, 0, 0);
+    return { width, height, data: [...canvas.getImageData(0, 0, width, height).data] };
+  }, (await code.screenshot()).toString("base64"));
+  return decodeQR({ ...image, data: Uint8Array.from(image.data) });
 }
 
 async function joinWith(page: Page, link: string, name: string, password: string): Promise<void> {

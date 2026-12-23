@@ -52,6 +52,12 @@
   }
 }
 
+/* Black on white in every colour scheme, or cameras don't read it. */
+@utility qr {
+  background: #fff;
+  fill: #000;
+}
+
 /* A switch, drawn from its button's aria-checked. */
 @utility switch {
   position: relative;

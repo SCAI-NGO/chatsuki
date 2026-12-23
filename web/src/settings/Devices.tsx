@@ -72,17 +72,18 @@ function Asked({ question }: { question: Question }) {
       return <p role="status">{t("lock.busy")}</p>;
     case "passphrase":
       return (
-        <PassphraseForm
-          fresh
-          least={shortestConnected}
-          action={t("lock.next")}
-          submit={async ({ fresh }) => {
-            void proceed({ passphrase: fresh });
-            return undefined;
-          }}
-        >
-          <p className="text-sm">{t("devices.passphraseText")}</p>
-        </PassphraseForm>
+        <>
+          <p>{t("devices.passphraseText")}</p>
+          <PassphraseForm
+            fresh
+            least={shortestConnected}
+            action={t("lock.next")}
+            submit={async ({ fresh }) => {
+              void proceed({ passphrase: fresh });
+              return undefined;
+            }}
+          />
+        </>
       );
     case "code":
       return <CodeForm wrong={question.wrong} />;
