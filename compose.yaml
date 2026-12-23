@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
     ports:
       - "${CHATSUKI_LISTEN:-127.0.0.1:8080}:8080"
+    environment:
+      # The Hestia that takes people's data to their other devices, encrypted. Empty: everything stays on one device.
+      CHATSUKI_HESTIA: ${CHATSUKI_HESTIA:-}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

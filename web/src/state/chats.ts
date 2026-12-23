@@ -62,6 +62,15 @@ async function loadChats(): Promise<void> {
   useChats.setState({ chats });
 }
 
+/** Another tab or device wrote: what is new in a chat that is loaded is loaded as well. */
+async function loadChanged(): Promise<void> {
+  const before = new Map(useChats.getState().chats.map((c) => [c.id, c.tip]));
+  await loadChats();
+  const { chats, messages } = useChats.getState();
+  const loaded = (id: string) => loadingAll !== undefined || messages.has(before.get(id) ?? "");
+  for (const c of chats) if (c.tip !== null && !messages.has(c.tip) && loaded(c.id)) await openChat(c.id);
+}
+
 export async function startChats(from: Storage, currentGeneral: () => General): Promise<void> {
   storage = from;
   general = currentGeneral;
@@ -78,7 +87,7 @@ export async function startChats(from: Storage, currentGeneral: () => General): 
     unsentFiles: new Map(typed.filter((u) => u.files.length > 0).map((u) => [u.id, u.files])),
   });
   await loadChats();
-  storage.watch(chatType.collection, () => void loadChats());
+  storage.watch(chatType.collection, () => void loadChanged());
 }
 
 /** Settled as soon as no chat waits for an answer. */
@@ -141,7 +150,7 @@ async function changeChat(id: string, change: Partial<Chat>): Promise<void> {
     }
     useChats.setState(({ chats, begun }) => ({ chats: [chat, ...chats].sort(byUse), begun: changed(begun, chat.persona, undefined) }));
     await storage.put(chatType, chat);
-    // As for a persona: until there is sync, this browser has the only copy.
+    // As for a persona: perhaps this browser has the only copy.
     void navigator.storage?.persist?.().catch(() => false);
     return;
   }
@@ -417,8 +426,8 @@ export async function deleteChat(id: string): Promise<void> {
   const running = answers.get(id);
   running?.stop.abort();
   await running?.done;
-  await loadAllMessages();
-  const own = [...useChats.getState().messages.values()].filter((m) => m.chat === id);
+  // Not from memory: other devices may have written some since.
+  const own = (await storage.list(messageType)).filter((m) => m.chat === id);
   for (const m of own) await storage.delete(messageType, m.id);
   await dropBookmarks(id);
   await storage.delete(chatType, id);

@@ -14,8 +14,9 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
+- **Several devices**, if the server is connected to a [Hestia](https://github.com/SCAI-NGO/hestia): a QR code lets the next one in, and what is changed on one appears on the others, encrypted all the way. Several people can share one server; each has an account and data of their own.
 - **App lock** with a passphrase and a recovery key, and **encrypted backups** as one file.
-- **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no access log, and no other address than the model servers you connect.
+- **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no access log, and no other address than the model servers you connect and the Hestia for your devices.
 
 What it protects against, and what it doesn't yet: [docs/security-architecture.md](docs/security-architecture.md).
 
@@ -30,6 +31,18 @@ Browsers allow encryption only over https or on `localhost`. On a server, put a 
 Until 0.1.0 is released there is no `:latest` image; build it with `docker build -t chatsuki .`.
 
 Your data is in the browser, and clearing the browser's data deletes it. Save a backup from time to time (Settings, Backup).
+
+## Several devices, several people
+
+Chatsuki itself keeps nobody's data. What brings it to other devices is a [Hestia](https://github.com/SCAI-NGO/hestia), a server for sealed data on your own hardware. Start one, and tell Chatsuki its address:
+
+```sh
+CHATSUKI_HESTIA=https://hestia.example.org docker compose up -d
+```
+
+For a group, Hestia needs `HESTIA_GROUP=on`; its admin invites people by link. Everybody then connects their devices under Settings, Devices. Only made-up data until Hestia has passed its audit.
+
+The address is an origin without a path, over https; over http only on `localhost`. If it changes later, nothing goes to the new address by itself: people disconnect their devices and connect them again.
 
 ## Connect a model
 
@@ -54,6 +67,9 @@ pnpm build                                    # type check and build
 pnpm -C web exec playwright install chromium  # once
 pnpm -C web e2e                               # in a real browser, against the last build
 BASE_URL=http://localhost:8080 pnpm -C web e2e   # against a running image, with its headers
+# with a real Hestia: a checkout of web/vendor/HESTIA_COMMIT after `pnpm install` and `pnpm build`, Bun, and an image started
+# with CHATSUKI_HESTIA=http://localhost:8790
+HESTIA_DIR=../hestia BASE_URL=http://localhost:8080 pnpm -C web e2e hestia
 
 pnpm -C packages/models live localhost:11434 some-model   # what it finds out about a real model
 
@@ -67,6 +83,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
 | `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do |
+| `web/vendor` | Hestia's client library, until it is on npm |
 | `deploy/` | The web server's configuration |
 | `docs/` | Security architecture, decisions (`adr/`), audits, designs |
 

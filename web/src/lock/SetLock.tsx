@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { newRecoveryKey, writeRecoveryKey } from "@chatsuki/crypto";
-import { Copy } from "lucide-react";
+import { newRecoveryKey, readRecoveryKey, writeRecoveryKey } from "@chatsuki/crypto";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { changeRecovery, isConnected, sharedRecovery, shortestConnected, useConnection } from "../state/connection";
 import { opensWith, setLock } from "../state/vault";
 import { Button } from "../ui/controls";
 import { PassphraseForm } from "./PassphraseForm";
+import { CopyButton, RecoveryKey } from "./RecoveryKey";
 
 /** Shows a new recovery key until somebody says it is saved. Only then does the lock change, so nobody is left without one. */
 function RecoveryStep({ passphrase, done, cancel }: { passphrase: string; done: () => void; cancel?: () => void }) {
   const { t } = useTranslation();
   const [key] = useState(newRecoveryKey);
   const [state, setState] = useState<"shown" | "busy" | "failed">("shown");
-  const [copied, setCopied] = useState(false);
   const written = writeRecoveryKey(key);
   const save = async () => {
     setState("busy");
@@ -28,18 +28,7 @@ function RecoveryStep({ passphrase, done, cancel }: { passphrase: string; done: 
     <div className="grid gap-3">
       <h3 className="font-semibold">{t("lock.recoveryTitle")}</h3>
       <p className="text-ink2">{t("lock.recoveryText")}</p>
-      <p translate="no" data-testid="recovery-key" className="rounded-xl bg-soft p-4 font-mono text-[1.0625rem] leading-relaxed tracking-wide break-words select-all">
-        {written.split("-").map((group, i) => (
-          <span key={i}>
-            {i > 0 && (
-              <>
-                -<wbr />
-              </>
-            )}
-            {group}
-          </span>
-        ))}
-      </p>
+      <RecoveryKey written={written} />
       {state === "failed" && (
         <p role="alert" className="text-sm text-danger">
           {t("lock.failed")}
@@ -49,30 +38,53 @@ function RecoveryStep({ passphrase, done, cancel }: { passphrase: string; done: 
         <Button look="main" disabled={state === "busy"} onClick={() => void save()}>
           {state === "busy" ? t("lock.busy") : t("lock.recoverySaved")}
         </Button>
-        <Button onClick={() => void navigator.clipboard.writeText(written).then(() => setCopied(true), () => {})}>
-          <Copy size={18} />
-          <span role="status">{copied ? t("lock.copied") : t("lock.copy")}</span>
-        </Button>
+        <CopyButton text={written} />
         {cancel && state !== "busy" && <Button onClick={cancel}>{t("common.cancel")}</Button>}
       </div>
     </div>
   );
 }
 
-/** Sets a lock, changes its passphrase (`current` and `fresh`), or makes a new recovery key for it (`current` alone). */
+/**
+ * Sets a lock, changes its passphrase (`current` and `fresh`), or makes a new recovery key for it (`current` alone). A
+ * connected device shares its recovery key with the others: another passphrase leaves the key as it is.
+ */
 export function SetLock({ current, fresh, done, cancel }: { current?: boolean; fresh?: boolean; done: () => void; cancel?: () => void }) {
   const { t } = useTranslation();
+  const connected = useConnection(isConnected);
   const [passphrase, setPassphrase] = useState<string>();
+  const [changed, setChanged] = useState<string>();
+  if (changed !== undefined)
+    return (
+      <div className="grid gap-3">
+        <h3 className="font-semibold">{t("lock.recoveryTitle")}</h3>
+        <p className="text-ink2">{t("devices.recoveryText")}</p>
+        <RecoveryKey written={changed} />
+        <div className="flex flex-wrap gap-2">
+          <Button look="main" onClick={done}>
+            {t("lock.recoverySaved")}
+          </Button>
+          <CopyButton text={changed} />
+        </div>
+      </div>
+    );
   if (passphrase !== undefined) return <RecoveryStep passphrase={passphrase} done={done} cancel={cancel} />;
   return (
     <PassphraseForm
       known={current ? t("lock.current") : undefined}
       fresh={fresh}
+      least={connected ? shortestConnected : undefined}
       action={t("lock.next")}
       cancel={cancel}
       submit={async (typed) => {
         if (current && !(await opensWith(typed.known))) return t("lock.wrongPassphrase");
-        setPassphrase(fresh ? typed.fresh : typed.known);
+        const shared = await sharedRecovery();
+        if (shared === undefined) setPassphrase(fresh ? typed.fresh : typed.known);
+        else if (fresh) {
+          await setLock(typed.fresh, readRecoveryKey(shared));
+          done();
+        } else setChanged(await changeRecovery(typed.known));
+        return undefined;
       }}
     />
   );

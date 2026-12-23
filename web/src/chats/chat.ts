@@ -68,7 +68,18 @@ const chatFields: Fields<Chat> = {
   usedAt: [0, number],
   createdAt: [0, number],
 };
-export const chatType = recordType<Chat>("chats", chatFields);
+export const chatType = recordType<Chat>("chats", chatFields, {
+  writtenAt: "usedAt",
+  needs: ({ persona }) => [{ collection: "personas", id: persona }],
+  deletionWins: true,
+  settle: (both, mine, theirs) => {
+    // The end that was written last is shown; the other one is there as another version.
+    const later = mine.usedAt >= theirs.usedAt ? mine : theirs;
+    // A title and where it is from belong together, and the user's word stands.
+    const { title, named } = mine.named === "user" || theirs.named !== "user" ? mine : theirs;
+    return { ...(both.has("tip") && { tip: later.tip }), ...((both.has("title") || both.has("named")) && { title, named }) };
+  },
+});
 
 export const messageType = recordType<Message>("messages", {
   chat: ["", text],
@@ -83,7 +94,7 @@ export const messageType = recordType<Message>("messages", {
   model: ["", text],
   usage: [null, (v) => v === null || (number((v as { input?: unknown }).input) && number((v as { output?: unknown }).output))],
   end: ["done", oneOf("done", "stopped", "length", "failed")],
-});
+}, { partOf: ({ chat }) => ({ collection: "chats", id: chat }), deletionWins: true });
 
 /** What was typed and not sent, by chat; it stays on the device. */
 export const unsentType = recordType<{ id: string; text: string; files: Attached[] }>("unsent", { text: ["", text], files: [[], isAttached] });

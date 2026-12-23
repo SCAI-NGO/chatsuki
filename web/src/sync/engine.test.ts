@@ -3,6 +3,8 @@
 import "fake-indexeddb/auto";
 import type { Kdf } from "@chatsuki/crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import { type Chat, chatType, type Message, messageType, pathTo } from "../chats/chat";
+import { connectionType, knownId, knownType, usualId, usualType } from "../models/records";
 import { type Note, noteType, type NoteVault, vaultType } from "../notes/note";
 import { newPersona, personaType, portraitType } from "../personas/persona";
 import { generalType } from "../state/data";
@@ -301,9 +303,9 @@ describe("a server that can't be relied on", () => {
   it("leaves alone what it can't open or doesn't know", async () => {
     const { server, a } = await pair();
     const remote = server.connect();
-    const strange = new SyncEngine(a.storage, { ...remote, changes: async (since) => ({ ...(await remote.changes(since)), records: [{ state: "unreadable", collection: null, rev: 50 }, { state: "unreadable", collection: "notes", rev: 51 }, { state: "ok", collection: "chats", key: "x", rev: 52, value: { id: "x" } }] }) }, syncedTypes);
+    const strange = new SyncEngine(a.storage, { ...remote, changes: async (since) => ({ ...(await remote.changes(since)), records: [{ state: "unreadable", collection: null, rev: 50 }, { state: "unreadable", collection: "notes", rev: 51 }, { state: "ok", collection: "canvases", key: "x", rev: 52, value: { id: "x" } }] }) }, syncedTypes);
     expect((await strange.run()).suspicious).toBe(1);
-    expect(await a.storage.rows("chats")).toEqual([]);
+    expect(await a.storage.rows("canvases")).toEqual([]);
     expect(await a.storage.list(noteType)).toEqual([pier]);
     strange.stop();
   });
@@ -375,5 +377,122 @@ describe("three devices that write, delete, lose the network and break off", () 
     for (const text of written) expect(texts).toContain(text);
     for (const n of a!.notes) expect(a!.vaults.map((v) => v.id)).toContain(n.vault);
     expect((await devices[0]!.storage.list(entryType)).every((e) => Object.keys(e.was).length === 0 && !e.going)).toBe(true);
+  });
+});
+
+describe("chats", () => {
+  const ren = { ...newPersona(), id: "ren", name: "Ren" };
+  const chat: Chat = { ...chatType.fresh("eggs"), persona: "ren", title: "Eggs", createdAt: 1, usedAt: 1 };
+  /** Writes a message at the end of the chat, as the app does. */
+  async function say(d: Device, id: string, at: number, change: Partial<Chat> = {}) {
+    const kept = (await d.storage.get(chatType, "eggs"))!;
+    await d.storage.put(messageType, { ...messageType.fresh(id), chat: "eggs", before: kept.tip, text: id, createdAt: at });
+    await d.storage.change(chatType, "eggs", { ...change, tip: id, usedAt: at });
+  }
+  const shown = async (d: Device) => {
+    const all = new Map((await d.storage.list(messageType)).map((m): [string, Message] => [m.id, m]));
+    return pathTo(all, (await d.storage.get(chatType, "eggs"))?.tip ?? null).map((m) => m.id);
+  };
+  const messages = async (d: Device) => (await d.storage.list(messageType)).map((m) => m.id).sort();
+  async function talking() {
+    const server = new FakeServer();
+    const [a, b] = [await device(server), await device(server)];
+    await a.storage.put(personaType, ren);
+    await a.storage.put(chatType, chat);
+    await say(a, "one", 2);
+    await say(a, "two", 3);
+    await settle(a, b);
+    return { server, a, b };
+  }
+
+  it("goes on elsewhere, with the models it uses", async () => {
+    const { server, a, b } = await talking();
+    const box = { ...connectionType.fresh("box"), address: "http://box:11434", key: "k" };
+    const model = { connection: "box", model: "library/qwen:8b" };
+    await a.storage.put(connectionType, box);
+    await a.storage.put(knownType, { ...knownType.fresh(knownId(model)), ...model });
+    await a.storage.put(usualType, { id: usualId, model });
+    await say(b, "three", 4);
+    await settle(a, b);
+    expect(await shown(a)).toEqual(["one", "two", "three"]);
+    expect(await b.storage.list(connectionType)).toEqual([box]);
+    expect((await b.storage.get(knownType, knownId(model)))?.model).toBe(model.model);
+    expect((await b.storage.get(usualType, usualId))?.model).toEqual(model);
+    // The server has the messages before the chat that names them.
+    const order = [...server.stored.values()].sort((x, y) => x.seq - y.seq).map((s) => s.key);
+    expect(order.indexOf("three")).toBeLessThan(order.indexOf("eggs"));
+  });
+
+  it("written in on two devices, shows the later end and keeps the other", async () => {
+    const { a, b } = await talking();
+    await say(a, "later", 9);
+    await say(b, "earlier", 8);
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect(await shown(d)).toEqual(["one", "two", "later"]);
+      expect(await messages(d)).toEqual(["earlier", "later", "one", "two"]);
+      expect((await d.storage.get(chatType, "eggs"))!.usedAt).toBe(9);
+    }
+  });
+
+  it.each([[0, 1], [1, 0]])("keeps the name the person gave it, whoever syncs first", async (first, second) => {
+    const { a, b } = await talking();
+    await a.storage.change(chatType, "eggs", { title: "Breakfast", named: "user" });
+    await b.storage.change(chatType, "eggs", { title: "Eggs and rice", named: "model" });
+    await settle([a, b][first]!, [a, b][second]!);
+    for (const d of [a, b]) expect(await d.storage.get(chatType, "eggs")).toMatchObject({ title: "Breakfast", named: "user" });
+  });
+
+  async function remove(d: Device) {
+    for (const id of await messages(d)) await d.storage.delete(messageType, id);
+    await d.storage.delete(chatType, "eggs");
+  }
+  it.each([[0, 1], [1, 0]])("stays deleted, with what was written in it elsewhere, whoever syncs first", async (first, second) => {
+    const { server, a, b } = await talking();
+    await remove(a);
+    await say(b, "three", 9);
+    await settle([a, b][first]!, [a, b][second]!);
+    for (const d of [a, b]) {
+      expect(await d.storage.list(chatType)).toEqual([]);
+      expect(await messages(d)).toEqual([]);
+      expect(await d.storage.list(personaType)).toHaveLength(1);
+    }
+    expect([...server.stored.values()].filter((s) => s.value !== undefined).map((s) => s.collection)).toEqual(["personas"]);
+  });
+
+  it("leaves nothing behind when a page was closed in the middle of it, or an answer came in after it", async () => {
+    const { server, a, b } = await talking();
+    await remove(a);
+    await a.sync();
+    await b.sync();
+    await b.storage.put(messageType, { ...messageType.fresh("late"), chat: "eggs", before: "two" });
+    const again = new SyncEngine(b.storage, server.connect(), syncedTypes);
+    await again.run();
+    again.stop();
+    await settle(a, b);
+    for (const d of [a, b]) expect(await messages(d)).toEqual([]);
+    expect(server.stored.get("messages/late")?.value).toBeUndefined();
+  });
+
+  it("a persona deleted elsewhere stays as long as there is a chat the other device didn't know", async () => {
+    const { a, b } = await talking();
+    await remove(a);
+    await a.storage.delete(personaType, "ren");
+    await b.storage.put(messageType, { ...messageType.fresh("new"), chat: "rice" });
+    await b.storage.put(chatType, { ...chat, id: "rice", tip: "new" });
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect((await d.storage.list(chatType)).map((c) => c.id)).toEqual(["rice"]);
+      expect(await messages(d)).toEqual(["new"]);
+      expect(await d.storage.list(personaType)).toHaveLength(1);
+    }
+  });
+
+  it("a chat isn't given up because its messages came first", async () => {
+    const { server } = await talking();
+    server.pageSize = 1;
+    const c = await device(server);
+    await c.sync();
+    expect(await shown(c)).toEqual(["one", "two"]);
   });
 });

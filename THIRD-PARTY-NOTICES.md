@@ -4,6 +4,7 @@ Chatsuki is licensed under AGPL-3.0-or-later. It contains or builds on the work 
 
 - **Libraries and fonts in the app.** Every build lists them with their licence texts in `third-party-licences.md`, next to the app's files. The fonts (Hanken Grotesk, Source Serif 4, Caveat, Zen Kaku Gothic New) are under the SIL Open Font License 1.1, unchanged.
 - **Eidolon** (`@second-circuit/eidolon`, Second Circuit – Association for digital freedom of thought, LGPL-3.0-or-later) puts notes into folders and searches them. The build's list holds the GPL's text for it; what the LGPL adds is below. Unchanged, from [Kumbu²'s repository](https://github.com/SCAI-NGO/kumbukumbu/tree/master/packages/eidolon-core).
+- **hestia-client** (Second Circuit – Association for digital freedom of thought, Apache-2.0) brings sealed data to a Hestia server and back. Its file in `web/vendor` is built from [Hestia's repository](https://github.com/SCAI-NGO/hestia), unchanged. **qr** (MIT or Apache-2.0) draws the code for another device.
 - **CodeMirror** (MIT) is the notes' editor, **react-markdown** and **remark-gfm** (MIT) show them.
 - **Argon2id** for the passphrase: hash-wasm (MIT) and @noble/hashes (MIT). They run in a worker, which the build's list leaves out, so their licence texts are below.
 - **Colour schemes.** Published palettes, with text colours adjusted for contrast: Catppuccin, Dracula, Everforest, Gruvbox, Nord, One, Rosé Pine, Solarized and Tokyo Night. They are used by their colour values; no code was taken.

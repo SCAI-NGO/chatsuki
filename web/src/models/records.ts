@@ -40,12 +40,12 @@ export const connectionType = recordType<Connection>("connections", {
   kind: ["openai", (v) => kinds.includes(v as Kind)],
   own: [false, flag],
   createdAt: [0, (v) => typeof v === "number"],
-});
-export const knownType = recordType<KnownModel>("models", { connection: ["", text], model: ["", text], profile: [null, (v) => v === null || isProfile(v)] });
+}, {});
+export const knownType = recordType<KnownModel>("models", { connection: ["", text], model: ["", text], profile: [null, (v) => v === null || isProfile(v)] }, {});
 
-/** The model of every persona and chat without one of its own; one record. */
-export const usualType = recordType<{ id: string; model: ModelRef | null }>("settings", { model: [null, (v) => v === null || isModelRef(v)] });
 export const usualId = "model";
+/** The model of every persona and chat without one of its own; one record. */
+export const usualType = recordType<{ id: string; model: ModelRef | null }>("settings", { model: [null, (v) => v === null || isModelRef(v)] }, { only: [usualId] });
 
 export const orNoModel: [ModelRef | null, (v: unknown) => boolean] = [null, (v) => v === null || isModelRef(v)];
 export const orNoEffort: [Effort | null, (v: unknown) => boolean] = [null, (v) => v === null || isEffort(v)];

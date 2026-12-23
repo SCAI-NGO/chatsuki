@@ -7,9 +7,12 @@ import { BrowserRouter } from "react-router-dom";
 import { App, Notice, Safety } from "./App";
 import { startLanguage } from "./i18n/i18n";
 import { LockScreen } from "./lock/LockScreen";
+import { startConnection } from "./state/connection";
 import { saveNow, startData } from "./state/data";
 import { startVault } from "./state/vault";
 import { openStorage, type Vaulted } from "./storage/sealed";
+import { takeArrival } from "./sync/arrival";
+import { hestiaAddress } from "./sync/server";
 import { startLook } from "./theme/look";
 
 startLook();
@@ -22,10 +25,15 @@ const show = (content: ReactNode) =>
     </StrictMode>,
   );
 
-/** Everything that needs the opened storage. */
-async function startWith(storage: Vaulted): Promise<void> {
+// The app doesn't wait for the server's address, except where somebody comes from there.
+const address = hestiaAddress();
+const arrival = address.then((server) => takeArrival(server ?? ""));
+
+/** Everything that needs the opened storage. `typed`: what opened it. */
+async function startWith(storage: Vaulted, typed?: string): Promise<void> {
   await startData(storage);
   await startVault(storage);
+  await startConnection(storage, await address, await arrival, storage.openedBy === "passphrase" ? typed : undefined);
   // A phone may never come back to a page it has left.
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void saveNow());
 }
@@ -38,7 +46,7 @@ const showApp = () =>
   );
 
 async function start(): Promise<void> {
-  await startLanguage();
+  await Promise.all([startLanguage(), arrival]);
   if (!window.isSecureContext) {
     show(<Notice kind="insecure" />);
     return;

@@ -3,6 +3,7 @@ import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
+import { needsAttention, useConnection } from "../state/connection";
 import { useTitle } from "./hooks";
 
 /** Back to where one came from, or up to `to` where that isn't in Chatsuki. On a phone, where there is no sidebar. */
@@ -23,12 +24,24 @@ export function BackLink({ to, className = "" }: { to: string; className?: strin
   );
 }
 
+/** A mark that something in the settings needs the person. */
+export function Attention({ className = "" }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span className={`size-2.5 flex-none rounded-full bg-spot ${className}`}>
+      <span className="sr-only">{t("nav.attention")}</span>
+    </span>
+  );
+}
+
 /** The way to the settings, on a phone; the sidebar has its own. */
 function SettingsLink() {
   const { t } = useTranslation();
+  const attention = useConnection(needsAttention);
   return (
-    <Link to="/settings" aria-label={t("nav.settings")} title={t("nav.settings")} className="grid size-11 flex-none place-items-center rounded-[11px] text-ink2 hover:bg-soft md:hidden">
+    <Link to="/settings" aria-label={attention ? `${t("nav.settings")}: ${t("nav.attention")}` : t("nav.settings")} title={t("nav.settings")} className="relative grid size-11 flex-none place-items-center rounded-[11px] text-ink2 hover:bg-soft md:hidden">
       <SlidersHorizontal size={20} strokeWidth={1.75} />
+      {attention && <Attention className="absolute top-2 right-2" />}
     </Link>
   );
 }

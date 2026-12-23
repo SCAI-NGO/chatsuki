@@ -15,7 +15,7 @@ export const bookmarkType = recordType<Bookmark>("bookmarks", {
   chat: ["", (v) => typeof v === "string"],
   name: ["", (v) => typeof v === "string"],
   createdAt: [0, (v) => typeof v === "number"],
-});
+}, { partOf: ({ chat }) => ({ collection: "chats", id: chat }), deletionWins: true });
 
 /** The first line that says something, without Markdown's signs at its beginning. */
 export function firstWords(message: Pick<Message, "text" | "files">): string {
