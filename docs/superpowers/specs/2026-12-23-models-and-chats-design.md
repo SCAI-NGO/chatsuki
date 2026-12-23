@@ -64,7 +64,7 @@ A chat opens the persona's vaults, and more for this chat alone, each to read or
 | Memory, summing up long chats | Chris's design of timestamped paragraphs |
 | Pictures and voice | Decided: later |
 | Servers that let no web page in | A relay: Hestia, Cloudflare |
-| **A check that a character is an adult, beyond the age field and the rule in every prompt** | [Foundation design §9](2026-12-23-foundation-design.md) wanted it before the first inference. It isn't built. **It has to be settled before a release** |
+| **A check that a character is an adult, beyond the age field and the rule in every prompt** | [Foundation design §9](2026-12-23-foundation-design.md) wanted it before the first inference. It isn't built; its [draft](2026-12-24-adult-check-design.md) is. **It has to be settled before a release** |
 
 ## 7. To try by hand
 
