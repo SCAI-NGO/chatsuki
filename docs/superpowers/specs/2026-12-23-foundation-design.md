@@ -8,7 +8,7 @@
 
 The ground Chatsuki's features will stand on: a web app that starts, looks as decided, speaks twelve languages, and manages personas with every option its predecessor Chatsundere had. All data stays in the browser, encrypted. Nothing here talks to a model or to a server.
 
-**Not in this step, on purpose:** inference, model curation, Eidolon (vaults, memory), Hestia, sync and accounts, voice, images. Each depends on something still being designed, and a placeholder for it would be a dead end. Where an option waits for one of them, the interface shows it, disabled and with its reason, and **nothing about it is stored**. A stored field is a promise about its format.
+**Not in this step, on purpose:** inference, model curation, Eidolon (vaults, memory), Hestia, sync and accounts, voice, images. Each depends on something still being designed, and a placeholder for it would be a dead end. Where an option waits for one of them, the interface lists it with what it waits for, and **nothing about it is stored**. A stored field is a promise about its format.
 
 ## 2. Layout and tools
 
@@ -30,7 +30,7 @@ The mechanism is Kumbu²'s: follow the system, or always light or dark; one sche
 
 Colours exist once, in `web/src/theme/schemes.ts`, and reach CSS as custom properties before the first render. (Kumbu² repeats them in CSS and tests that the two agree; one place needs no such test.)
 
-A persona has one of seven **spot colours**. A spot has to be readable on 29 schemes, so it isn't looked up but computed: it moves towards black or white in small steps until it reads at 4.5:1 on every ground of the scheme. `contrast.test.ts` holds every text colour and every spot to that.
+A persona has one of seven **spot colours**. A spot has to be readable on 29 schemes, so it isn't looked up but computed: it moves towards black or white in small steps until it reads at 4.5:1 on every ground of the scheme. `theme.test.ts` holds every text colour and every spot to that.
 
 ## 4. Languages
 
@@ -53,7 +53,7 @@ Every option of Chatsundere's persona, sorted by whether it can be real yet:
 | Memory on or off, memory instructions, own "About me" | Stored |
 | Date and time | Stored; unset means on, except in roleplay |
 | Temperature | Stored |
-| Model, background helper, greeting by the helper, context window, expert by default, libraries (now vaults), connections, voice, narrator's voice | Shown, disabled, not stored |
+| Model, background helper, greeting by the helper, context window, expert by default, libraries (now vaults), connections, voice, narrator's voice | Listed under “Later”, not stored |
 
 New, from the demo: **age** (18 or over) and **how chats work** (one ongoing chat, or a new chat per topic).
 
@@ -64,7 +64,7 @@ Chatsundere's editor was a hub of eight tiles that led to sub-pages; an option w
 - **One page, no sub-pages.** Every option is on it, in the order in which one thinks of a character: look, character, chats, memory, model.
 - **An option that depends on another appears below it** when that one is on (narration below roleplay), and nowhere before.
 - **Creating and editing are the same page.** A new persona needs only a name. One button creates it; after that, every change saves itself.
-- **Jump marks**, at the side on a wide window and as a row on a phone, replace the hub.
+- **Jump marks** in a row that stays at the top replace the hub.
 - **"What the model is told"** shows the composed instructions, so that a switch's effect can be read and not guessed.
 
 ### 5.3 The instructions
@@ -83,7 +83,7 @@ The vault key is random, made at the first start, and never derived from a login
 
 Taken over from Chatsundere, with two changes:
 
-- **Vectors are stored in 8 bits** (one scale per vector, 773 bytes) instead of 4 bits in blocks of 16. In use the 4-bit format cost precision; on the test corpus, recall@10 against the unquantised vectors is what `codec.recall.test.ts` measures.
+- **Vectors are stored in 8 bits** (one scale per vector, 768 bytes) instead of 4 bits in blocks of 16. In use the 4-bit format cost precision; on the test corpus, recall@10 against the unquantised vectors is 99.5 % (`vectors.test.ts` measures it; Chatsundere's decision record names 97.3 % for 4 bits).
 - **The model runs in 8 bits everywhere**, on WebAssembly. Chatsundere used 4-bit block-quantised weights on WebGPU: another loss of precision, and query and document could come from different weights. WebGPU can return with 16-bit weights if indexing large vaults proves too slow.
 
 The package stores nothing: a document's vectors form one **bundle** naming the model, the format and the text's hash. The app will seal it as a record like any other. Nothing in the app calls the engine yet, so the image doesn't carry the model (about 310 MB).

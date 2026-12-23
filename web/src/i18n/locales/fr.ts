@@ -37,7 +37,7 @@ export default {
   },
   gallery: {
     emptyTitle: "Personne pour l’instant",
-    emptyText: "Un persona, c’est quelqu’un à qui parler : de la compagnie, une expertise, un personnage. Un nom suffit pour commencer.",
+    emptyText: "Un persona, c’est quelqu’un à qui parler : de la compagnie, une expertise, un personnage. Un nom suffit pour commencer.",
     unnamed: "Sans nom",
   },
   persona: {
@@ -45,7 +45,7 @@ export default {
     createNamed: "Créer {{name}}",
     saving: "Enregistrement…",
     saved: "Enregistré",
-    notSaved: "Non enregistré. Votre dernière modification est toujours là ; réessayez.",
+    notSaved: "Non enregistré. Votre dernière modification est toujours là ; réessayez.",
     sections: "Sur cette page",
     portraitOf: "Portrait de {{name}}",
   },
@@ -56,7 +56,7 @@ export default {
     taglineHint: "Cuisiner avec ce qu’il reste au frigo",
     age: "Âge",
     ageHint: "18 ans ou plus",
-    ageTooYoung: "Les personas sont adultes : 18 ans ou plus.",
+    ageTooYoung: "Les personas sont adultes : 18 ans ou plus.",
     upload: "Importer un portrait",
     change: "Changer de portrait",
     remove: "Retirer",
@@ -88,18 +88,18 @@ export default {
     tonality: "Chatsuki Tonality",
     tonalityText: "Ouvert à tous les sujets, chaleureux, sans leçons",
     adult: "Persona pour adultes",
-    adultText: "Le contenu explicite est permis. Caché avec « Masquer le contenu privé ».",
+    adultText: "Le contenu explicite est permis. Caché avec « Masquer le contenu privé ».",
     adultHidden: "Indisponible tant que le contenu privé est masqué (Réglages, Confidentialité)",
     roleplay: "Jeu de rôle",
     roleplayText: "Reste dans son rôle, répond brièvement, raconte ce qu’il fait entre astérisques",
     narration: "Raconte ce qu’il fait",
     narrations: {
-      first: "En « je »",
+      first: "En « je »",
       third: "Par son nom",
     },
     narrationSamples: {
-      first: "*Je mets l’eau à chauffer.* Un thé ?",
-      third: "*{{name}} met l’eau à chauffer.* Un thé ?",
+      first: "*Je mets l’eau à chauffer.* Un thé ?",
+      third: "*{{name}} met l’eau à chauffer.* Un thé ?",
     },
     greeting: "Ouvre chaque discussion",
     greetingText: "Écrit chaque fois un nouveau premier message, selon vos règles",
@@ -131,7 +131,7 @@ export default {
   model: {
     title: "Modèle",
     temperature: "Température",
-    temperatureText: "Basse : prévisible. Haute : plein d’idées, moins fiable.",
+    temperatureText: "Basse : prévisible. Haute : plein d’idées, moins fiable.",
     laterText: "Pour que vous sachiez ce qui arrive. Rien n’est encore réglé ici.",
     options: {
       model: "Modèle",
@@ -160,7 +160,7 @@ export default {
   remove: {
     title: "Supprimer le persona",
     text: "Supprime définitivement {{name}} et son portrait de cet appareil.",
-    question: "Supprimer {{name}} ?",
+    question: "Supprimer {{name}} ?",
     questionText: "Il n’y a pas de copie ni de retour possible.",
   },
   settings: {
@@ -213,7 +213,7 @@ export default {
     keptTitle: "Ce qui est gardé, et où",
     kept: "Tout reste dans ce navigateur, chiffré. Chatsuki n’a pas de serveur qui pourrait le lire, ne compte rien et n’interroge aucune autre adresse.",
     lockTitle: "Ce que cela ne protège pas",
-    lock: "Il n’y a pas encore de verrouillage : quiconque peut utiliser ce navigateur peut ouvrir Chatsuki.",
+    lock: "Il n’y a pas encore de verrouillage : quiconque peut utiliser ce navigateur peut ouvrir Chatsuki.",
     lossTitle: "Si vous effacez les données du navigateur",
     loss: "Tout ce qui est ici disparaît alors. Il n’y a pas de copie tant que Chatsuki ne sait pas synchroniser.",
     persistent: "Le navigateur a promis de ne pas les effacer de lui-même.",

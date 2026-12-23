@@ -1,0 +1,12 @@
+# Chatsuki on a server of your own. Browsers allow encryption only over https (or on localhost): put your reverse
+# proxy with its certificate in front.
+services:
+  chatsuki:
+    image: ghcr.io/scai-ngo/chatsuki:${CHATSUKI_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${CHATSUKI_LISTEN:-127.0.0.1:8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

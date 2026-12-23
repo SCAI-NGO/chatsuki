@@ -1,0 +1,32 @@
+name: Embedding model
+
+# The engine with the real model, when it changes: the model is 310 MB, too much for every pull request.
+on:
+  pull_request:
+    paths: [packages/embeddings/**, pnpm-lock.yaml, .github/workflows/embeddings.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The embedding engine with the real model in Chromium: 8-bit weights, vectors as the model card has them.
+  embeddings:
+    name: Embedding model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm install -g pnpm@10.32.1
+      - run: pnpm install --frozen-lockfile
+      # About 300 MB, pinned by commit and SHA-256 in the script.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/embeddings/public/model
+          key: model-${{ hashFiles('packages/embeddings/scripts/fetch-model.mjs') }}
+      - run: pnpm -C packages/embeddings fetch-model
+      - run: pnpm -C packages/embeddings exec playwright install --with-deps chromium
+      - run: pnpm -C packages/embeddings smoke

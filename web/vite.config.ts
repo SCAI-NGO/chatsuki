@@ -15,7 +15,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: { __VERSION__: JSON.stringify(version) },
   // No source is inlined as data: URLs: the server's policy allows fonts and pictures from its own files only.
-  build: { assetsInlineLimit: 0 },
+  build: { assetsInlineLimit: 0, license: { fileName: "third-party-licences.md" } },
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],

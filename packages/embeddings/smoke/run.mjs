@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The engine with the real model in Chromium: `pnpm fetch-model` first, then `pnpm smoke`. By hand, not in CI, for
-// the model's 310 MB. The numbers are the model card's (0.327 and 0.070), which rounding to 8 bits moves a little.
+// The engine with the real model in Chromium: `pnpm fetch-model` first, then `pnpm smoke`. In CI only when
+// the engine changes (embeddings.yml), for the model's 310 MB. The numbers are the model card's (0.327 and 0.070), which rounding to 8 bits moves a little.
 // CHROMIUM names another Chromium than the one Playwright installed.
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
