@@ -12,7 +12,7 @@ import { SetLock } from "./SetLock";
  * All there is while the app is locked. `open` gives null for a wrong passphrase; `start` takes the opened storage,
  * `enter` shows the app. Who came in by the recovery key has no passphrase any more and chooses one first.
  */
-export function LockScreen({ open, start, enter }: { open: (typed: string) => Promise<Vaulted | null>; start: (storage: Vaulted) => Promise<void>; enter: () => void }) {
+export function LockScreen({ open, start, enter }: { open: (typed: string) => Promise<Vaulted | null>; start: (storage: Vaulted, typed: string) => Promise<void>; enter: () => void }) {
   const { t } = useTranslation();
   const [recovered, setRecovered] = useState(false);
   const [lost, setLost] = useState(false);
@@ -33,7 +33,7 @@ export function LockScreen({ open, start, enter }: { open: (typed: string) => Pr
           submit={async ({ known }) => {
             const storage = await open(known);
             if (!storage) return t("lock.wrong");
-            await start(storage);
+            await start(storage, known);
             if (storage.openedBy === "recovery") setRecovered(true);
             else enter();
           }}

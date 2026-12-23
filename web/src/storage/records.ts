@@ -57,8 +57,11 @@ export function recordType<T extends Kept>(collection: string, fields: Fields<T>
   };
 }
 
-/** What is about this device's connection to a server: what it knows of each record there, and its access. */
-export const deviceCollections: readonly string[] = ["sync", "device"];
+/**
+ * What is about the connection to a server: what this device knows of each record there, its access, and the recovery
+ * key of all its devices. A backup leaves them out: it opens in its own way, and connects nobody.
+ */
+export const connectionCollections: readonly string[] = ["sync", "device", "recovery"];
 
 /** The only way to anything that is kept. Features ask it, never the database, so that sync can come in beneath them. */
 export interface Storage {

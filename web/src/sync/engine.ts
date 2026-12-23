@@ -47,6 +47,7 @@ export class SyncEngine {
   private suspicious = new Set<string>();
   private tooLarge = new Map<string, Place>();
   private knows: string;
+  private stopped = false;
   private unfollow: () => void;
 
   constructor(
@@ -67,8 +68,14 @@ export class SyncEngine {
     });
   }
 
+  /** Ends a run that is under way before its next step. */
   stop(): void {
+    this.stopped = true;
     this.unfollow();
+  }
+
+  private goOn(): void {
+    if (this.stopped) throw new Error("Syncing was stopped.");
   }
 
   /** Reads and sends until both sides are the same. */
@@ -94,6 +101,7 @@ export class SyncEngine {
     let met = new Set<string>();
     let turned = false;
     for (;;) {
+      this.goOn();
       const page = await this.remote.changes(since);
       const other = epoch !== undefined && page.epoch !== epoch;
       if (since > 0 && (other || since < page.oldest)) {
@@ -105,6 +113,7 @@ export class SyncEngine {
       turned ||= other;
       epoch = page.epoch;
       for (const record of page.records) {
+        this.goOn();
         const place = await this.take(record, turned);
         if (place && all) met.add(entryId(place));
       }
@@ -226,6 +235,7 @@ export class SyncEngine {
     if (!this.scanned) await this.scan();
     // Conflicts bring new things to send. A server that answers with nothing else must not keep the app busy for ever.
     for (let turns = 0; this.touched.size > 0; turns++) {
+      this.goOn();
       if (turns > 1000) throw new Error("The server keeps refusing the same changes.");
       const next = await this.batch();
       if (next.length === 0) continue;

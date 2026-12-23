@@ -26,7 +26,7 @@ import {
 } from "@chatsuki/crypto";
 import { argon2id } from "./argon2";
 import { Database, VaultGone, type VaultRow } from "./database";
-import { deviceCollections, type Kept, type Place, type RecordType, type Storage, type SyncRule } from "./records";
+import { connectionCollections, type Kept, type Place, type RecordType, type Storage, type SyncRule } from "./records";
 import { entryId, entryType, noted } from "../sync/entry";
 import { merge, type Row, sameRow } from "../sync/merge";
 
@@ -55,6 +55,8 @@ export interface Vaulted extends Storage {
   unlock(): Promise<void>;
   /** Whether this passphrase (not the recovery key) opens it. */
   opens(passphrase: string): Promise<boolean>;
+  /** Whether this recovery key opens it. */
+  recovers(written: string): Promise<boolean>;
   /** Everything as one file. Without a lock it needs a passphrase of its own. */
   backup(madeAt: number, passphrase?: string): Promise<Blob>;
   /** Puts a backup in place of everything here. How this device opens stays as it is. */
@@ -75,7 +77,7 @@ export interface Vaulted extends Storage {
 }
 
 /** Whether it belongs into a backup: what is about this device's connection means nothing elsewhere. */
-const ofPerson = (r: SealedRecord) => !deviceCollections.includes(r.collection);
+const ofPerson = (r: SealedRecord) => !connectionCollections.includes(r.collection);
 
 const deviceSlotOf = (row: VaultRow) => row.slots.find((s) => s.kind === "device");
 
@@ -259,6 +261,7 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
       changeKey(async ({ id }, bytes) => ({ row: "vault", id, slots: [await passphraseSlot(id, bytes, passphrase, kdf), await recoverySlot(id, bytes, recovery)] })),
     unlock: () => changeKey(deviceRow),
     opens: async (passphrase) => (await openWith(row.id, row.slots, passphrase, kdf))?.by === "passphrase",
+    recovers: async (written) => (await openWith(row.id, row.slots.filter((s) => s.kind === "recovery"), written, kdf)) !== null,
     backup: (madeAt, passphrase) =>
       steady(async (vault) => {
         const kept = await db.all();

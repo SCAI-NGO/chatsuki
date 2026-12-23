@@ -22,7 +22,7 @@ export function startSync(
   types: readonly RecordType<Kept>[],
   tell: (state: SyncState) => void,
   locks: Pick<LockManager, "request"> = navigator.locks,
-): { stop(): void; again(): void } {
+): { stop(): Promise<void>; again(): void } {
   const ended = new AbortController();
   let again = () => {};
   tell({ kind: "elsewhere" });
@@ -32,16 +32,20 @@ export function startSync(
     if (ended.signal.aborted) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wait = firstWait;
-    let running = false;
+    let running: Promise<void> | undefined;
     let wanted = false;
-    const engine = new SyncEngine(storage, remote, types, () => void run());
+    const engine = new SyncEngine(storage, remote, types, () => run());
 
-    async function run(): Promise<void> {
-      if (running) {
-        wanted = true;
-        return;
-      }
-      running = true;
+    function run(): void {
+      if (running) wanted = true;
+      else
+        running = turn().finally(() => {
+          running = undefined;
+          // Asked for just as it ended.
+          if (wanted && !ended.signal.aborted) run();
+        });
+    }
+    async function turn(): Promise<void> {
       clearTimeout(timer);
       do {
         wanted = false;
@@ -57,31 +61,38 @@ export function startSync(
           if (problem === "failed") console.warn(e);
           tell({ kind: "stopped", problem });
           if (problem === "unreachable" || problem === "failed") {
-            timer = setTimeout(() => void run(), wait);
+            timer = setTimeout(run, wait);
             wait = Math.min(wait * 2, longestWait);
           }
         }
       } while (wanted && !ended.signal.aborted);
-      running = false;
     }
 
-    again = () => void run();
+    again = run;
     const back = () => {
       wait = firstWait;
-      void run();
+      run();
     };
-    const unlisten = remote.onChange(() => void run());
+    const unlisten = remote.onChange(run);
     globalThis.addEventListener?.("online", back);
-    void run();
+    run();
     await new Promise<void>((done) => ended.signal.addEventListener("abort", () => done()));
     clearTimeout(timer);
     unlisten();
     globalThis.removeEventListener?.("online", back);
     engine.stop();
+    await running;
   });
   // Ended while it was still waiting for its turn.
-  held.catch((e: unknown) => {
+  const over = held.catch((e: unknown) => {
     if (!ended.signal.aborted) console.warn(e);
   });
-  return { stop: () => ended.abort(), again: () => again() };
+  return {
+    /** Nothing is read or written any more once it is done. */
+    stop() {
+      ended.abort();
+      return over;
+    },
+    again: () => again(),
+  };
 }
