@@ -95,5 +95,5 @@ C2Zero asks for more than encryption: the operator must not be able to read anyt
 ## 9. Open points
 
 - **An app lock.** Without one, whoever can use the browser profile can read the data. The slot is ready; the design is a decision of its own (passphrase, passkey, or both).
-- **The check that a character is an adult.** The age field refuses anything under 18, and the rule goes with every request. A check of the free text itself belongs before the first inference.
+- **The check that a character is an adult.** The age field refuses anything under 18, and the rule goes with every request. Decided since: that is enough, there is no check of the free text ([ADR 0014](../../adr/0014-no-moderation-of-chats.md)).
 - **Export and backup.** Until sync exists, clearing the browser's data loses everything. The app asks the browser for persistent storage.
