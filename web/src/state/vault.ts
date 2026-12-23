@@ -56,7 +56,8 @@ const overdue = () => {
 };
 const lockIfOverdue = () => void (overdue() && lockNow());
 
-function used(): void {
+/** Somebody uses the app: they touched it, or talk with it. */
+export function stillUsed(): void {
   // The first touch after a long sleep mustn't count as use before anybody has looked at the clock.
   if (overdue()) {
     void lockNow();
@@ -88,11 +89,11 @@ export async function startVault(from: Vaulted, loadPage: () => void = () => win
   const touches = ["pointerdown", "keydown", "wheel", "touchmove"];
   const looks = ["visibilitychange", "focus", "pageshow"];
   const tick = setInterval(lockIfOverdue, 5_000);
-  for (const e of touches) window.addEventListener(e, used, { capture: true, passive: true });
+  for (const e of touches) window.addEventListener(e, stillUsed, { capture: true, passive: true });
   for (const e of looks) window.addEventListener(e, lockIfOverdue, true);
   return () => {
     clearInterval(tick);
-    for (const e of touches) window.removeEventListener(e, used, true);
+    for (const e of touches) window.removeEventListener(e, stillUsed, true);
     for (const e of looks) window.removeEventListener(e, lockIfOverdue, true);
   };
 }

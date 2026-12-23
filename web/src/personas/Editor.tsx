@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { VoicePicker } from "../voice/VoicePicker";
+import { useCanSpeak, useSpeech } from "../voice/services";
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -132,8 +134,6 @@ const later = [
   ["helperGreeting", "models"],
   ["expert", "models"],
   ["connections", "connections"],
-  ["voice", "voice"],
-  ["narrator", "voice"],
 ] as const;
 
 /** Its own model, or the one of the settings. */
@@ -208,6 +208,27 @@ function ModelSection({ persona, change }: EditorProps) {
   );
 }
 
+function VoiceSection({ persona, change }: EditorProps) {
+  const { t } = useTranslation();
+  const usual = useSpeech((s) => s.settings.usual);
+  const gap = useCanSpeak(persona);
+  if (gap === "noSpeaker")
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-ink2">{t("voice.why.noSpeaker")}</p>
+        <Link to="/settings/voice" className={buttonLook("quiet")}>
+          {t("voice.toSettings")}
+        </Link>
+      </div>
+    );
+  return (
+    <>
+      <VoicePicker label={t("voice.title")} value={persona.voice} none={usual ? t("voice.asUsualNamed", { name: usual.name }) : t("voice.asUsual")} change={(voice) => change({ voice })} />
+      {persona.roleplay && <VoicePicker label={t("voice.narrator")} value={persona.narratorVoice} none={t("voice.narratorNone")} change={(narratorVoice) => change({ narratorVoice })} />}
+    </>
+  );
+}
+
 function ToldSection({ persona }: EditorProps) {
   const { t } = useTranslation();
   const general = useData((d) => d.general);
@@ -234,6 +255,7 @@ const sections = [
   ["chats", ChatsSection],
   ["memory", MemorySection],
   ["vaults", VaultsSection],
+  ["voice", VoiceSection],
   ["model", ModelSection],
   ["told", ToldSection],
 ] as const;

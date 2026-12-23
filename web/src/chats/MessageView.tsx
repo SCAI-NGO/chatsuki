@@ -2,6 +2,7 @@
 import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Ellipsis, FilePlus, GitBranch, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ReadButton } from "../voice/InChat";
 import { Face } from "../personas/Face";
 import { fontClass } from "../personas/looks";
 import type { Persona } from "../personas/persona";
@@ -209,6 +210,7 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
       {message.end !== "done" && <p className="pt-1.5 text-sm text-ink3">{t(`talk.ends.${message.end}`)}</p>}
       <div className="-ml-2.5 flex items-center">
         <CopyButton text={plainText(message)} />
+        <ReadButton message={message} persona={persona} />
         <BookmarkButton message={message} />
         {again && (
           <IconButton label={t("talk.again")} className={small} disabled={busy} onClick={again}>

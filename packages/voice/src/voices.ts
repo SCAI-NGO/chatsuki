@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { isJuvenileVoice } from "./juvenile.ts";
 import { type Asking, json, request, SpeechError } from "./request.ts";
-import type { Speaker } from "./services.ts";
+import type { ServiceId, Speaker } from "./services.ts";
 
 export interface Voice {
   id: string;
@@ -72,4 +72,10 @@ export async function voicesOf(speaker: Speaker, key: string, signal?: AbortSign
   const names = (model?.supported_parameters as Row | undefined)?.voices;
   if (!Array.isArray(names)) throw new SpeechError("stranger");
   return sorted(names.flatMap((name) => (text(name) ? [{ id: name as string, name: name as string }] : [])));
+}
+
+/** Rejects if the service doesn't take this key. nano-gpt shows its lists to everybody, so there a wrong one comes out with the first use. */
+export async function tryKey(service: ServiceId, key: string, signal?: AbortSignal): Promise<void> {
+  const cheapest: Record<ServiceId, string> = { xai: "/tts/voices", elevenlabs: "https://api.elevenlabs.io/v2/voices?page_size=1", mistral: "/models", "nano-gpt": "/models" };
+  await json(await request({ service, key, signal }, cheapest[service], undefined, 30), signal);
 }
