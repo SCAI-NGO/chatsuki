@@ -282,7 +282,7 @@ function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Cha
   };
   const label = t("talk.message", { name: persona.name || t("gallery.unnamed") });
   return (
-    <div ref={box} className="mx-auto grid w-full max-w-[768px] flex-none gap-2 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+    <div ref={box} className="mx-auto grid w-full max-w-[768px] flex-none grid-cols-1 gap-2 px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
       {adding && (
         <AttachPanel
           add={(chosen) => {
@@ -484,7 +484,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
       </header>
       {panel && (
         <div className="max-h-[65%] flex-none overflow-y-auto overscroll-contain border-b border-line bg-side">
-          <div className="mx-auto grid max-w-[720px] gap-5 px-4 py-4 md:px-6">{panel === "model" ? <ModelPanel chat={chat} persona={persona} full={full} /> : <DetailsPanel chat={chat} persona={persona} path={path} go={goTo} />}</div>
+          <div className="mx-auto grid max-w-[720px] grid-cols-1 gap-5 px-4 py-4 md:px-6">{panel === "model" ? <ModelPanel chat={chat} persona={persona} full={full} /> : <DetailsPanel chat={chat} persona={persona} path={path} go={goTo} />}</div>
         </div>
       )}
       <div ref={scroller} data-scroller onScroll={scrolled} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">

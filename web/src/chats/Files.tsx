@@ -11,7 +11,7 @@ export function Files({ files, remove }: { files: readonly Attached[]; remove?: 
   if (files.length === 0) return null;
   const shown = open === undefined ? undefined : files[open];
   return (
-    <div className="grid w-full min-w-0 gap-2">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-2">
       <ul className={`flex flex-wrap gap-2 ${remove ? "" : "justify-end"}`}>
         {files.map((f, n) => (
           <li key={n} className="flex max-w-full items-center rounded-[11px] bg-raise ring-[1.5px] ring-inset ring-line">

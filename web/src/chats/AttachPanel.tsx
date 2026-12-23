@@ -22,7 +22,7 @@ export function AttachPanel({ add }: { add: (files: File[]) => void }) {
     .sort((a, b) => b.writtenAt - a.writtenAt)
     .slice(0, most);
   return (
-    <div className="grid gap-4 rounded-2xl bg-side p-4">
+    <div className="grid grid-cols-1 gap-4 rounded-2xl bg-side p-4">
       <div className="grid justify-items-start gap-1.5">
         <input
           ref={input}
@@ -42,7 +42,7 @@ export function AttachPanel({ add }: { add: (files: File[]) => void }) {
         <p className="text-sm text-ink3">{t("talk.attachText")}</p>
       </div>
       {notes.length > 0 && (
-        <div className="grid gap-1">
+        <div className="grid grid-cols-1 gap-1">
           <h3 className="text-sm font-semibold text-ink3">{t("talk.attachNote")}</h3>
           {notes.length > most && <input type="text" autoComplete="off" aria-label={t("talk.attachFind")} placeholder={t("talk.attachFind")} value={typed} onChange={(e) => setTyped(e.target.value)} className={`${fieldLook} my-1 h-11`} />}
           {found.map((n) => (

@@ -116,7 +116,7 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite, branc
   const [more, setMore] = useState(false);
   if (text !== undefined)
     return (
-      <div className="grid w-full gap-2 self-end">
+      <div className="grid w-full grid-cols-1 gap-2 self-end">
         <Files files={files} remove={(at) => setFiles(files.filter((_, n) => n !== at))} />
         <TextArea autoFocus aria-label={t("talk.edit")} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex justify-end gap-2">
@@ -135,7 +135,7 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite, branc
       </div>
     );
   return (
-    <div id={`m-${message.id}`} className="grid max-w-[84%] min-w-0 justify-items-end self-end">
+    <div id={`m-${message.id}`} className="grid max-w-[84%] min-w-0 grid-cols-1 justify-items-end self-end">
       {message.files.length > 0 && (
         <div className="w-full pb-2">
           <Files files={message.files} />

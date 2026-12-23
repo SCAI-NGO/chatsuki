@@ -34,7 +34,7 @@ export function BookmarksPage() {
       {groups.length === 0 ? (
         <Empty title={t("talk.bookmarksEmpty")} text={t("talk.bookmarksEmptyText")} />
       ) : (
-        <div className="mx-auto grid max-w-[720px] gap-6 px-4 py-5 md:px-6">
+        <div className="mx-auto grid max-w-[720px] grid-cols-1 gap-6 px-4 py-5 md:px-6">
           {groups.map(({ chat, persona, marked }) => (
             <section key={chat.id}>
               <h2 className="flex items-center gap-2.5 pb-1 font-display font-bold">

@@ -17,9 +17,9 @@ export const bookmarkType = recordType<Bookmark>("bookmarks", {
   createdAt: [0, (v) => typeof v === "number"],
 }, { partOf: ({ chat }) => ({ collection: "chats", id: chat }), deletionWins: true });
 
-/** The first line that says something, without Markdown's signs at its beginning. */
+/** The first line that says something, without Markdown's signs. */
 export function firstWords(message: Pick<Message, "text" | "files">): string {
-  const lines = plainText(message).split("\n").map((l) => l.replace(/^[\s#>*_`~|-]+|[*_`~|\s]+$/g, "")).filter(Boolean);
+  const lines = plainText(message).split("\n").map((l) => l.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__|~~|`/g, "").replace(/^[\s#>*_|-]+|[*_|\s]+$/g, "")).filter(Boolean);
   return titleFrom(lines[0] ?? message.files[0]?.name ?? "") || "…";
 }
 export const nameOf = (bookmark: Bookmark | undefined, message: Pick<Message, "text" | "files">): string => bookmark?.name || firstWords(message);
