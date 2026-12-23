@@ -106,8 +106,9 @@ function Drive({ chat, persona, back }: { chat: Chat; persona: Persona; back: st
   const [talk, setTalk] = useState<Talk>();
   const foot = useRef<HTMLDivElement>(null);
   useVoiceHere(chat.id);
-  // Only a tap in Chatsuki brings this; a reload loses the right to make a sound and asks for another.
-  const tapped = (from as { tapped?: boolean } | null)?.tapped === true;
+  // Only a tap in Chatsuki brings this, and it counts once: after a reload the browser wants another before a sound.
+  const [tapped] = useState((from as { tapped?: boolean } | null)?.tapped === true);
+  useEffect(() => void navigate(".", { replace: true, state: null }), []);
 
   useEffect(() => {
     const made = talkIn(chat.id, () => personaNow.current, () => redraw((n) => n + 1));

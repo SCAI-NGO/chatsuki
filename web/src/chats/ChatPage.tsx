@@ -23,7 +23,6 @@ import { download } from "../ui/download";
 import { useTitle } from "../ui/hooks";
 import { Moon } from "../ui/Moon";
 import { BackLink } from "../ui/Page";
-import { wakeOutput } from "../voice/output";
 import { AttachPanel } from "./AttachPanel";
 import { type Attached, readFiles, type Refused } from "./attached";
 import { firstWords } from "./bookmark";
