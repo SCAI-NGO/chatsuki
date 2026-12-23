@@ -3,6 +3,7 @@ import { Component, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ChatPage } from "./chats/ChatPage";
+import { BookmarksPage } from "./chats/BookmarksPage";
 import { ChatsPage, NewChatPage } from "./chats/ChatsPage";
 import { VaultPage } from "./notes/VaultPage";
 import { VaultsPage } from "./notes/VaultsPage";
@@ -50,6 +51,7 @@ export function App() {
         <Route path="/chats" element={<ChatsPage />} />
         <Route path="/chats/new" element={<NewChatPage />} />
         <Route path="/chats/new/:persona" element={<ChatPage />} />
+        <Route path="/chats/bookmarks" element={<BookmarksPage />} />
         <Route path="/chats/:id" element={<ChatPage />} />
         <Route path="/vaults" element={<VaultsPage />} />
         <Route path="/vaults/:vault/:note?" element={<VaultPage />} />

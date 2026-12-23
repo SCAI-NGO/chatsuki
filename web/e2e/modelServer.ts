@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 export async function modelServer({ lets = true }: { /** Whether it lets web pages in. */ lets?: boolean } = {}) {
   const asked: { messages: { role: string; content: string }[]; tools?: { function: { name: string } }[] }[] = [];
   let pause = 0;
+  let next: string | undefined;
   const server = createServer(async (request, response) => {
     if (lets) for (const h of ["origin", "headers", "methods"]) response.setHeader(`Access-Control-Allow-${h[0]!.toUpperCase()}${h.slice(1)}`, "*");
     if (request.method === "OPTIONS") return void response.writeHead(204).end();
@@ -33,7 +34,8 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     if (body.tools && last.role === "user") return call("search_notes", { words: "pier" });
     if (body.tools?.some((t: { function: { name: string } }) => t.function.name === "append_to_note") && last.role === "tool" && last.content.includes("Harbour.md:")) return call("append_to_note", { vault: "Fogmoor", path: "Harbour.md", text: "Rebuilt in autumn." });
     const said = last.content as string;
-    const words = said.startsWith("Generate a short") ? ["Lamps", " by the sea"] : ["The **barnacle**", " keeper", " says: ", said.split("\n").at(-1)!];
+    const words = said.startsWith("Generate a short") ? ["Lamps", " by the sea"] : next !== undefined ? next.split(/(?<=\n)/) : ["The **barnacle**", " keeper", " says: ", said.split("\n").at(-1)!];
+    if (!said.startsWith("Generate a short")) next = undefined;
     if (body.think !== false) response.write(`${JSON.stringify({ message: { thinking: "Foghorns" } })}\n`);
     for (const word of words) {
       response.write(`${JSON.stringify({ message: { content: word } })}\n`);
@@ -47,6 +49,8 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     asked,
     /** Waits so long after each word. */
     slow: (ms: number) => void (pause = ms),
+    /** Answers with this once, line by line. */
+    say: (text: string) => void (next = text),
     close: () => {
       server.closeAllConnections();
       server.close();

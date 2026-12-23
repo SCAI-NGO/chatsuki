@@ -5,6 +5,8 @@ import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { knowsTime, type Persona } from "../personas/persona";
 import { type Fields, recordType } from "../storage/records";
 import { isSteps, piecesOf, type Step } from "./step";
+import { type Attached, isAttached, withFiles } from "./attached";
+import { displayPlainText } from "../teal/plainText";
 
 /** A chat with one persona. Its messages are records of their own, chained from `tip` backwards. */
 export interface Chat {
@@ -36,6 +38,8 @@ export interface Message {
   before: string | null;
   by: "user" | "persona";
   text: string;
+  /** What the user gave along, as it was then. */
+  files: Attached[];
   thinking: string;
   /** What the persona did with its tools on the way. */
   steps: Step[];
@@ -83,6 +87,7 @@ export const messageType = recordType<Message>("messages", {
   before: [null, textOrNull],
   by: ["user", oneOf("user", "persona")],
   text: ["", text],
+  files: [[], isAttached],
   thinking: ["", text],
   steps: [[], isSteps],
   createdAt: [0, number],
@@ -93,9 +98,12 @@ export const messageType = recordType<Message>("messages", {
 }, { partOf: ({ chat }) => ({ collection: "chats", id: chat }), deletionWins: true });
 
 /** What was typed and not sent, by chat; it stays on the device. */
-export const unsentType = recordType<{ id: string; text: string }>("unsent", { text: ["", text] });
+export const unsentType = recordType<{ id: string; text: string; files: Attached[] }>("unsent", { text: ["", text], files: [[], isAttached] });
 
 export type Messages = ReadonlyMap<string, Message>;
+
+/** What a message says, for everything that isn't the chat itself: copying, searching, titles, notes, files. */
+export const plainText = ({ by, text }: Pick<Message, "by" | "text">): string => (by === "persona" ? displayPlainText(text) : text);
 
 /** The messages from the first to the last one, as far as they are loaded. */
 export function pathTo(messages: Messages, tip: string | null): Message[] {
@@ -175,7 +183,10 @@ export function turnsFor(persona: Persona, instructions: string, path: readonly 
   // A template wants the user to begin.
   if (path[0]?.by !== "user") add("user", openingRules(persona));
   for (const m of path) {
-    if (m.by === "user") add("user", clock ? `${sentStamp(m)}\n${m.text}` : m.text);
+    if (m.by === "user") {
+      const words = withFiles(m.text, m.files);
+      add("user", clock ? `${sentStamp(m)}\n${words}` : words);
+    }
     else if (tools.length === 0 || m.steps.length === 0) add("assistant", m.text);
     else
       for (const { text, steps } of piecesOf(m.text, m.steps)) {

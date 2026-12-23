@@ -12,20 +12,9 @@ import { openBackup, type OpenedBackup } from "../storage/sealed";
 import { SealError } from "@chatsuki/crypto";
 import { Block } from "../ui/Block";
 import { Button } from "../ui/controls";
+import { download, isoDay } from "../ui/download";
 
 const dateAndTime = (at: number) => new Intl.DateTimeFormat(formatLocale(), { dateStyle: "long", timeStyle: "short" }).format(at);
-
-function download(file: Blob): void {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  const now = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  link.download = `chatsuki-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.chatsuki`;
-  link.click();
-  // The browser has to have read it before the address goes.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 function Save() {
   const { t } = useTranslation();
@@ -33,7 +22,7 @@ function Save() {
   const [asking, setAsking] = useState(false);
   const [state, setState] = useState<"busy" | "failed">();
   const save = async (passphrase?: string) => {
-    download(await makeBackup(passphrase));
+    download(await makeBackup(passphrase), `chatsuki-${isoDay(Date.now())}.chatsuki`);
     setAsking(false);
   };
   const saveLocked = async () => {

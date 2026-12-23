@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search, SquarePen } from "lucide-react";
+import { Bookmark as BookmarkIcon, Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search, SquarePen } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import type { Chat, Message } from "../chats/chat";
+import { firstWords } from "../chats/bookmark";
+import { type Chat, type Message, plainText } from "../chats/chat";
 import { titleOfChat } from "../chats/ChatsPage";
 import { findInNotes, type FoundNote } from "../notes/eidolon";
 import { folderOf, type Note, titleOf } from "../notes/note";
@@ -12,9 +13,9 @@ import type { Persona } from "../personas/persona";
 import { settingsSections } from "../settings/SettingsPage";
 import { setHidePrivate, useHidePrivate, useShownChats, useShownPersonas, useShownVaults } from "../state/privacy";
 import { loadAllMessages, useChats } from "../state/chats";
+import { useBookmarks } from "../state/bookmarks";
 import { useNotes } from "../state/notes";
 import { lockNow, useVault } from "../state/vault";
-import { displayPlainText } from "../teal/plainText";
 import { findPersonas, foldFast, matches, passage, type Piece } from "./find";
 
 interface Entry {
@@ -54,11 +55,10 @@ function useFoundNotes(typed: string): { note: Note; line?: string }[] {
 }
 
 /** What a message says as it is shown: a persona's with TEAL's emojis in place of its tags. */
-const textOf = (m: Message) => (m.by === "persona" ? displayPlainText(m.text) : m.text);
 const plain = new WeakMap<Message, string>();
 /** A message as it is searched; made once, as folding letter by letter takes long over thousands of them. */
 const plainOf = (m: Message) => {
-  const known = plain.get(m) ?? foldFast(textOf(m));
+  const known = plain.get(m) ?? foldFast(plainText(m));
   plain.set(m, known);
   return known;
 };
@@ -94,6 +94,10 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
   const vaults = useShownVaults();
   const notes = useFoundNotes(typed);
   const chats = useFoundChats(typed);
+  const shownChats = useShownChats();
+  const messages = useChats((d) => d.messages);
+  // Those with a name of their own; the others are found by what the message says.
+  const marked = [...useBookmarks().values()].filter((b) => typed.trim() && b.name && matches(b.name, typed));
   const word = typed.trim().split(/\s+/)[0] ?? "";
   const icon = { size: 20, strokeWidth: 1.75 };
   const commands: Entry[] = [
@@ -119,7 +123,7 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
     {
       title: t("nav.chats"),
       entries: chats.map(({ chat, persona, said }) => {
-        const pieces = said && (passage(textOf(said), typed) ?? passage(textOf(said), word));
+        const pieces = said && (passage(plainText(said), typed) ?? passage(plainText(said), word));
         return {
           id: `chat-${chat.id}`,
           picture: <Face persona={persona} size={40} />,
@@ -127,6 +131,15 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
           below: pieces ? <Passage pieces={pieces} /> : persona.name,
           run: () => navigate(`/chats/${chat.id}`, { state: said && { message: said.id } }),
         };
+      }),
+    },
+    {
+      title: t("talk.bookmarks"),
+      entries: marked.flatMap((b) => {
+        const chat = shownChats.find((c) => c.chat.id === b.chat);
+        const message = messages.get(b.id);
+        if (!chat || !message) return [];
+        return [glyph({ id: `bookmark-${b.id}`, picture: <BookmarkIcon {...icon} />, title: b.name, below: firstWords(message), run: () => navigate(`/chats/${b.chat}`, { state: { message: b.id } }) })];
       }),
     },
     {

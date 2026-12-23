@@ -8,7 +8,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 
 - **Personas** with portrait, character, roleplay, memory settings and more, all on one page that saves by itself. "What the model is told" shows the exact text your choices make.
 - **Six ready-made personas** to begin with or to take apart.
-- **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question.
+- **Chats** on your own models, streamed, with the model's thoughts, and with every earlier version of an answer or a question. With files and notes given along, code in colours, formulas, bookmarks, and a new chat from any message.
 - **TEAL**, the way personas laugh, whisper and tease, shown as emojis and styles.
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.

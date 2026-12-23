@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { bookmarkType } from "../chats/bookmark";
 import { chatType, messageType } from "../chats/chat";
 import { connectionType, knownType, usualType } from "../models/records";
 import { noteType, vaultType } from "../notes/note";
@@ -12,4 +13,4 @@ import { recoveryType } from "./recovery";
  * names the last of them. A new kind of record comes in here; one that isn't here
  * stays on its device.
  */
-export const syncedTypes = [portraitType, vaultType, personaType, noteType, connectionType, knownType, usualType, messageType, chatType, generalType, recoveryType] as unknown as readonly RecordType<Kept>[];
+export const syncedTypes = [portraitType, vaultType, personaType, noteType, connectionType, knownType, usualType, messageType, chatType, bookmarkType, generalType, recoveryType] as unknown as readonly RecordType<Kept>[];

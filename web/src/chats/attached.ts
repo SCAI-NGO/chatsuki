@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/** A text given along with a message: a file from the device, or a note, as it was when it was sent. */
+export interface Attached {
+  name: string;
+  text: string;
+}
+
+export const isAttached = (v: unknown): v is Attached[] => Array.isArray(v) && v.every((f: Partial<Attached> | null) => typeof f?.name === "string" && typeof f.text === "string");
+
+/** What all files of a message may take, as they are kept: a message with its text has to fit into one record that can be synced. */
+export const mostBytes = 600_000;
+export const bytesOf = (files: readonly Attached[]): number => new TextEncoder().encode(JSON.stringify(files)).length;
+
+/** A message as the model reads it: what was given along, each in a block no line of it can end, then the words. */
+export function withFiles(words: string, files: readonly Attached[]): string {
+  if (files.length === 0) return words;
+  const blocks = files.map(({ name, text }) => {
+    const longest = Math.max(2, ...[...text.matchAll(/`{3,}/g)].map((m) => m[0].length));
+    const fence = "`".repeat(longest + 1);
+    return `Attachment: ${name}\n${fence}\n${text}\n${fence}`;
+  });
+  return [...blocks, words].filter(Boolean).join("\n\n");
+}
+
+export interface Refused {
+  name: string;
+  why: "kind" | "size";
+}
+
+/** Reads files that hold text, as far as there is room beside `before`. What a file holds decides, not what it is called. */
+export async function readFiles(chosen: readonly File[], before: readonly Attached[]): Promise<{ files: Attached[]; refused: Refused[] }> {
+  const files = [...before];
+  const refused: Refused[] = [];
+  for (const file of chosen) {
+    const name = file.name.replace(/\s+/g, " ").trim() || "file.txt";
+    try {
+      // A picture is refused for what it is, whatever its size.
+      const head = new Uint8Array(await file.slice(0, 4_096).arrayBuffer());
+      if (head.includes(0) || /^(image|audio|video)\/(?!svg)/.test(file.type)) refused.push({ name, why: "kind" });
+      else if (file.size > mostBytes) refused.push({ name, why: "size" });
+      else {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        if (bytesOf([...files, { name, text }]) > mostBytes) refused.push({ name, why: "size" });
+        else files.push({ name, text });
+      }
+    } catch {
+      refused.push({ name, why: "kind" });
+    }
+  }
+  return { files, refused };
+}
