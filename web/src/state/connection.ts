@@ -2,6 +2,8 @@
 import { readRecoveryKey } from "@chatsuki/crypto";
 import type { DeviceCode, Hestia, TokenStore } from "hestia-client";
 import { create } from "zustand";
+import { hestiaProxy, hestiaWays } from "../net/hestia";
+import { setProxy } from "../net/ways";
 import { connectionCollections, type Kept, recordType } from "../storage/records";
 import type { Vaulted } from "../storage/sealed";
 import { type Arrival, carryCode, codeIn, joinLink, travelling } from "../sync/arrival";
@@ -9,6 +11,7 @@ import { entryType } from "../sync/entry";
 import { hasCode, hestiaRemote, makeHestia as makeReal, type MakeHestia, problemOf, sealedStore } from "../sync/hestia";
 import { recoveryId, recoveryType } from "../sync/recovery";
 import { RemoteError } from "../sync/remote";
+import { hostOf } from "../sync/server";
 import { startSync, type SyncState } from "../sync/runner";
 import { syncedTypes } from "../sync/types";
 import { useChats } from "./chats";
@@ -115,6 +118,7 @@ export async function startConnection(from: Vaulted, address: string | undefined
   locks = withLocks;
   answers = {};
   syncing = undefined;
+  setProxy(hestiaWays, undefined);
   connection = await storage.get(connectionType, connectionId);
   const server = address ?? connection?.server ?? "";
   useConnection.setState({ server, state: { kind: server ? "off" : "none" }, news: undefined, invited: arrival.code !== undefined });
@@ -279,6 +283,7 @@ const removeAll = async (collection: string, ids: readonly string[]) => {
 
 function startSyncing(): void {
   set({ kind: "on", sync: { kind: "elsewhere" } });
+  setProxy(hestiaWays, hestiaProxy(hestia, hostOf(connection!.server)));
   syncing = startSync(
     storage,
     hestiaRemote(hestia, connection!.secret),
@@ -341,6 +346,7 @@ export async function removeOthers(passphrase: string): Promise<string> {
 /** Ends this device's access as far as the server can be reached. For when everything here is about to go. */
 export async function signOut(): Promise<void> {
   await syncing?.stop();
+  setProxy(hestiaWays, undefined);
   if (hestia) await hestia.signOut().catch(() => {});
 }
 

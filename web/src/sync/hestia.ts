@@ -23,7 +23,8 @@ export const makeHestia: MakeHestia = async (server, store) => {
   return createHestia({
     server,
     app: { name: "Chatsuki", domain },
-    scopes: ["records"],
+    // "proxy": it makes the calls somebody sends its way (net/hestia.ts).
+    scopes: ["records", "proxy"],
     collections: [...new Set([...syncedTypes, recoveryType].map((t) => t.collection))],
     redirectUri: window.location.origin + arrivalPath,
     store,
@@ -41,11 +42,12 @@ export const sealedStore = (storage: Storage): TokenStore => ({
   delete: (key) => storage.delete(accessType, accessId(key)),
 });
 
-const codeOf = (e: unknown) => (e instanceof Error && e.name === "HestiaError" ? (e as Error & { code: string; status?: number }) : undefined);
+/** An error hestia-client throws on purpose; undefined for any other. */
+export const errorOf = (e: unknown) => (e instanceof Error && e.name === "HestiaError" ? (e as Error & { code: string; status?: number }) : undefined);
 
 /** What hestia-client throws, as the engine knows it. */
 export function problemOf(e: unknown): unknown {
-  const found = codeOf(e);
+  const found = errorOf(e);
   if (!found) return e;
   switch (found.code) {
     case "unreachable":
@@ -61,7 +63,7 @@ export function problemOf(e: unknown): unknown {
       return new RemoteError("refused", { cause: e });
   }
 }
-export const hasCode = (e: unknown, ...codes: string[]) => codes.includes(codeOf(e)?.code ?? "");
+export const hasCode = (e: unknown, ...codes: string[]) => codes.includes(errorOf(e)?.code ?? "");
 
 const shown = (record: OpenedRecord): RemoteRecord => {
   const { rev } = record;

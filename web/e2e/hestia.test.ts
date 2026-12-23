@@ -3,16 +3,19 @@
 // the commit in web/vendor/HESTIA_COMMIT, and the Chatsuki at BASE_URL has HESTIA_URL as its CHATSUKI_HESTIA.
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { type ChildProcess, spawn } from "node:child_process";
+import { createServer, request, type Server } from "node:http";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import decodeQR from "qr/decode.js";
+import { modelServer } from "./modelServer";
 
 const { HESTIA_DIR, HESTIA_URL = "http://localhost:8790", BASE_URL = "" } = process.env;
 const passphrase = "a synthetic passphrase";
 
 let data: string;
-let hestia: ChildProcess;
+const programs: ChildProcess[] = [];
+let front: Server;
 let output = "";
 const contexts: BrowserContext[] = [];
 const problems: string[] = [];
@@ -23,17 +26,35 @@ test.skip(!HESTIA_DIR, "needs HESTIA_DIR");
 
 test.beforeAll(async () => {
   data = mkdtempSync(join(tmpdir(), "chatsuki-hestia-"));
-  hestia = spawn("bun", ["src/main.ts"], {
-    cwd: join(HESTIA_DIR!, "apps/core"),
-    env: { PATH: process.env.PATH, HESTIA_PUBLIC_URL: HESTIA_URL, HESTIA_PORT: new URL(HESTIA_URL).port, HESTIA_DATA_DIR: data, HESTIA_GROUP: "on", HESTIA_APP_URL: BASE_URL },
-    stdio: ["ignore", "pipe", "pipe"],
+  const port = Number(new URL(HESTIA_URL).port);
+  const run = (folder: string, env: Record<string, string>, ...options: string[]) => {
+    const program = spawn("bun", [...options, "src/main.ts"], { cwd: join(HESTIA_DIR!, "apps", folder), env: { PATH: process.env.PATH, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    for (const stream of [program.stdout, program.stderr]) stream.on("data", (chunk) => (output += chunk));
+    programs.push(program);
+  };
+  run("core", { HESTIA_PUBLIC_URL: HESTIA_URL, HESTIA_PORT: String(port + 1), HESTIA_DATA_DIR: data, HESTIA_GROUP: "on", HESTIA_APP_URL: BASE_URL });
+  // Its internet is one address, https://api.synthetic.example, which leads to this computer.
+  run("proxy", { HESTIA_CORE_URL: `http://127.0.0.1:${port + 1}`, HESTIA_PORT: String(port + 2) }, "--preload", join(HESTIA_DIR!, "e2e/internet.ts"));
+  // One address for both, as Hestia's own web server arranges it.
+  front = createServer((incoming, outgoing) => {
+    const { method, headers, url: path } = incoming;
+    const onward = request({ host: "127.0.0.1", port: path === "/api/v1/proxy" ? port + 2 : port + 1, method, headers, path }, (answer) => {
+      outgoing.writeHead(answer.statusCode!, answer.headers);
+      outgoing.flushHeaders();
+      answer.pipe(outgoing).on("error", () => {});
+    });
+    onward.on("error", () => outgoing.destroy());
+    outgoing.on("close", () => onward.destroy());
+    incoming.pipe(onward);
   });
-  for (const stream of [hestia.stdout!, hestia.stderr!]) stream.on("data", (chunk) => (output += chunk));
-  await expect.poll(() => /^Setup token: .+\n/m.test(output), { message: "Hestia starts" }).toBe(true);
+  await new Promise<void>((done) => front.listen(port, "localhost", done));
+  await expect.poll(() => /^Setup token: .+\n/m.test(output) && output.includes("hestia-proxy listening"), { message: "Hestia starts" }).toBe(true);
 });
 test.afterAll(async () => {
   await Promise.all(contexts.map((c) => c.close()));
-  hestia?.kill("SIGKILL");
+  for (const program of programs) program.kill("SIGKILL");
+  front?.closeAllConnections();
+  front?.close();
   if (data) rmSync(data, { recursive: true, force: true });
 });
 
@@ -164,6 +185,35 @@ test("two people, two devices each, on one server that can read nothing", async 
   await phone.getByLabel("Name", { exact: true }).fill("Quillwort the Younger");
   await expect(laptop.getByRole("main").getByText("Quillwort the Younger")).toBeVisible();
 
+  // A service that lets no web pages in is asked by the server, once its address is allowed there.
+  const shut = await modelServer({ lets: false });
+  const service = shut.address.replace("localhost", "https://api.synthetic.example");
+  await laptop.goto("/settings/models");
+  await laptop.getByLabel("Passphrase or recovery key").fill(passphrase);
+  await laptop.getByRole("button", { name: "Open" }).click();
+  await laptop.getByLabel("Address").fill(service);
+  const through = laptop.getByRole("radio", { name: new URL(HESTIA_URL).host });
+  await expect(through).toHaveAccessibleDescription(/can read it/);
+  await through.check();
+  await laptop.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(laptop.getByRole("alert")).toContainText("This address isn't allowed yet.");
+  await laptop.getByRole("link", { name: new URL(HESTIA_URL).host }).click();
+  const allowing = await laptop.context().waitForEvent("page");
+  await allowing.getByRole("button", { name: `Allow ${service}` }).click();
+  await expect(allowing.getByRole("button", { name: `Remove ${service}` })).toBeVisible();
+  await allowing.close();
+  await laptop.getByRole("button", { name: "Connect", exact: true }).click();
+  await laptop.getByRole("radio", { name: /tiny-moon/ }).check();
+  await laptop.goto("/personas");
+  await laptop.getByLabel("Passphrase or recovery key").fill(passphrase);
+  await laptop.getByRole("button", { name: "Open" }).click();
+  await laptop.getByRole("main").getByText("Quillwort").first().click();
+  await laptop.getByRole("link", { name: /chat/i }).first().click();
+  await laptop.getByRole("textbox").last().fill("What about the pier?");
+  await laptop.keyboard.press("Enter");
+  await expect(laptop.getByText("keeper says: What about the pier?")).toBeVisible();
+  expect(shut.asked.length).toBeGreaterThan(0);
+
   // The second person is invited, has an account of their own, and sees nothing of the first.
   await laptop.goto(HESTIA_URL);
   await laptop.getByRole("link", { name: "People" }).click();
@@ -242,4 +292,6 @@ test("two people, two devices each, on one server that can read nothing", async 
 
   for (const text of ["Quillwort", "Marmalade", passphrase, recovery, theirs, fresh, link.split("#")[1]!]) expect(readable(text), text).toEqual([]);
   expect(problems).toEqual([]);
+  // Not before: the laptop asks it again whenever it opens.
+  shut.close();
 });

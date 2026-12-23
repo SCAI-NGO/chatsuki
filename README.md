@@ -56,6 +56,8 @@ Settings, Models, or simply start a chat. The browser asks the model server itse
 | Ollama | `OLLAMA_ORIGINS=https://chatsuki.example.org ollama serve` |
 | llama.cpp, vLLM | Allow it by themselves, unless `--cors-origins` or `--allowed-origins` was set to something else |
 
+A service that never allows web pages can be asked through the [Hestia](#several-devices-several-people) instead, chosen for each server where it is connected. The Hestia then reads what passes, keys included; `HESTIA_PROXY=off` there takes the choice away.
+
 A page that came over https can reach a server without a certificate only on the same device, or, in Chrome and once you allow it, in the home network. A model server with https works everywhere.
 
 ## Connect a voice

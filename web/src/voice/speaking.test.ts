@@ -4,8 +4,9 @@ import { chatType, messageType } from "../chats/chat";
 import { newPersona, type Persona } from "../personas/persona";
 import { useChats } from "../state/chats";
 import { addPersona, startData } from "../state/data";
+import { type Proxy, setProxy } from "../net/ways";
 import { memoryStorage } from "../storage/memory";
-import { changeVoice, connectSpeech, useSpeech, voiceOf } from "./services";
+import { changeVoice, chooseSpeechWay, connectSpeech, useSpeech, voiceOf } from "./services";
 import { pauseSpeaking, readAloud, resumeSpeaking, skipPiece, speakAlong, stopSpeaking, tryPieceAgain, useSpeaking } from "./speaking";
 
 /** What was played; each sound ends when it is told to. */
@@ -60,13 +61,48 @@ describe("a speech service", () => {
   it("isn't kept with a key it doesn't take, and brings a first voice with it", async () => {
     expect(useSpeech.getState().settings.usual).toEqual({ speaker: "xai/grok-tts", voice: "ara", name: "Ara" });
     expect(await connectSpeech("xai", "wrong")).toEqual({ trouble: "key", detail: "" });
-    expect(useSpeech.getState().keys.get("xai")).toBe("right");
+    expect(useSpeech.getState().keys.get("xai")).toEqual({ key: "right", way: { by: "direct" } });
   });
 
   it("speaks with a persona's own voice, and with the usual one if that service is gone", () => {
     const own = { speaker: "xai/grok-tts", voice: "leo", name: "Leo" };
     expect(voiceOf({ voice: own, narratorVoice: null }, "narrator")?.voice).toBe("leo");
     expect(voiceOf({ voice: { ...own, speaker: "elevenlabs/eleven_v4" }, narratorVoice: null }, "dialogue")?.voice).toBe("ara");
+  });
+});
+
+describe("the way to a speech service", () => {
+  const hestia = { by: "hestia" } as const;
+  let through: string[];
+  let allowed: boolean;
+  const proxy: Proxy = {
+    offered: async () => [],
+    fetch: async (_, to) => (through.push(String(to)), Response.json({ voices })),
+    allow: async () => allowed,
+  };
+  beforeEach(() => {
+    through = [];
+    allowed = false;
+    setProxy(["hestia"], proxy);
+  });
+  afterEach(() => setProxy(["hestia"], undefined));
+  const way = () => useSpeech.getState().keys.get("xai")?.way.by;
+
+  it("changes once it is allowed, and then holds for every call", async () => {
+    expect(await chooseSpeechWay("xai", hestia)).toEqual({ trouble: "forbidden", detail: "https://api.x.ai" });
+    expect(way()).toBe("direct");
+    allowed = true;
+    expect(await chooseSpeechWay("xai", hestia)).toBeUndefined();
+    expect(way()).toBe("hestia");
+    await voiceOf({ voice: null, narratorVoice: null }, "dialogue")!.access.fetch("https://api.x.ai/v1/tts");
+    expect(through).toEqual(["https://api.x.ai/v1/tts"]);
+  });
+
+  it("stays when the key is changed", async () => {
+    allowed = true;
+    await connectSpeech("xai", "another", hestia);
+    expect(through[0]).toContain("/tts/voices");
+    expect(useSpeech.getState().keys.get("xai")).toEqual({ key: "another", way: hestia });
   });
 });
 
