@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { ChevronRight, Info, Lock, Palette, UserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Navigate, NavLink, useParams } from "react-router-dom";
+import { useWide } from "../ui/hooks";
+import { Page } from "../ui/Page";
+import { About } from "./About";
+import { Appearance } from "./Appearance";
+import { Privacy } from "./Privacy";
+import { You } from "./You";
+
+const sections = [
+  { id: "you", Icon: UserRound, Section: You },
+  { id: "appearance", Icon: Palette, Section: Appearance },
+  { id: "privacy", Icon: Lock, Section: Privacy },
+  { id: "about", Icon: Info, Section: About },
+] as const;
+
+/** The list of settings and, beside it or (on a phone) in its place, the one that is open. */
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const wide = useWide();
+  const { section } = useParams();
+  const open = sections.find((s) => s.id === section);
+  if (section && !open) return <Navigate to="/settings" replace />;
+  if (wide && !open) return <Navigate to="/settings/you" replace />;
+  const list = (
+    <nav aria-label={t("settings.title")} className="grid content-start gap-0.5 p-2.5 md:w-68 md:flex-none">
+      {sections.map(({ id, Icon }) => (
+        <NavLink key={id} to={`/settings/${id}`} replace={wide} className={({ isActive }) => `flex min-h-15 items-center gap-3.5 rounded-xl px-3 hover:bg-soft ${isActive ? "bg-soft" : ""}`}>
+          <Icon size={20} strokeWidth={1.75} className="flex-none text-ink2" />
+          <span className="min-w-0 flex-1 leading-snug">
+            <b className="block font-semibold">{t(`settings.${id}`)}</b>
+            <small className="block text-sm text-ink3">{t(`settings.${id}Text`)}</small>
+          </span>
+          <ChevronRight size={18} className="flex-none text-ink3 md:hidden" />
+        </NavLink>
+      ))}
+    </nav>
+  );
+  if (!wide && !open) return <Page title={t("settings.title")}>{list}</Page>;
+  const { id, Section } = open!;
+  return (
+    <Page title={wide ? t("settings.title") : t(`settings.${id}`)} back={wide ? undefined : "/settings"}>
+      <div className="mx-auto flex max-w-[1000px]">
+        {wide && list}
+        <section aria-label={t(`settings.${id}`)} className="grid min-w-0 max-w-[720px] flex-1 content-start gap-6 px-4 pt-5 pb-16 md:px-6">
+          <Section />
+        </section>
+      </div>
+    </Page>
+  );
+}

@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { create } from "zustand";
+import { addPersona, useData } from "../state/data";
+import { Button } from "../ui/controls";
+import { Page } from "../ui/Page";
+import { Editor } from "./Editor";
+import { Hero } from "./Hero";
+import { useSpot } from "./looks";
+import { newPersona, type Persona } from "./persona";
+
+/** The persona being made. It outlives the page, so that a look at another one doesn't cost what was typed. */
+export const useDraft = create<Persona | null>(() => null);
+export const setDraft = (draft: Persona | null) => useDraft.setState(draft, true);
+
+export function NewPersonaPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [first] = useState(() => newPersona(useData.getState().personas));
+  const draft = useDraft() ?? first;
+  const spot = useSpot(draft);
+  const [failed, setFailed] = useState(false);
+  const name = draft.name.trim();
+
+  const make = async () => {
+    const wrong = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (wrong) {
+      wrong.focus();
+      return;
+    }
+    try {
+      await addPersona({ ...draft, name, createdAt: Date.now() });
+    } catch {
+      setFailed(true);
+      return;
+    }
+    setDraft(null);
+    navigate(`/personas/${draft.id}`, { replace: true });
+  };
+
+  return (
+    <Page
+      title={t("nav.newPersona")}
+      back="/personas"
+      action={
+        <Button look="main" disabled={!name} onClick={() => void make()} className="max-w-[55%] min-w-0">
+          <span className="truncate">{name ? t("persona.createNamed", { name }) : t("persona.create")}</span>
+        </Button>
+      }
+    >
+      <div style={spot}>
+        {failed && (
+          <p role="alert" className="bg-bg px-4 py-3 text-danger">
+            {t("persona.notSaved")}
+          </p>
+        )}
+        <Hero persona={draft} />
+        <Editor persona={draft} isNew change={(change) => setDraft({ ...(useDraft.getState() ?? first), ...change })} />
+      </div>
+    </Page>
+  );
+}
