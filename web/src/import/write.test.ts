@@ -5,10 +5,11 @@ import { bookmarkType } from "../chats/bookmark";
 import { type Chat, chatType, messageType } from "../chats/chat";
 import { noteType, vaultType } from "../notes/note";
 import { newPersona, personaType, portraitType } from "../personas/persona";
-import { useChats } from "../state/chats";
+import { openChat, useChats } from "../state/chats";
 import { changeGeneral, keepImport, saveNow, startData, trashPersona, useData } from "../state/data";
 import { trashNote, trashVault, useNotes } from "../state/notes";
 import { useTrash } from "../state/trash";
+import { pictureType, sightType } from "../pictures/picture";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
 import { entryType } from "../sync/entry";
@@ -18,10 +19,12 @@ import { openExport } from "./open";
 import { addTalk, emptyParcel, type Parcel } from "./parcel";
 import { keepParcel } from "./write";
 
-vi.mock("../pictures/draw", () => ({ drawPortrait: async () => ({ type: "image/webp", bytes: new Uint8Array([1]) }) }));
+const drawPicture = vi.hoisted(() => vi.fn());
+vi.mock("../pictures/draw", () => ({ drawPicture, drawPortrait: async () => ({ type: "image/webp", bytes: new Uint8Array([1]) }) }));
 
 let storage: Storage;
 beforeEach(async () => {
+  drawPicture.mockReset().mockResolvedValue({ type: "image/jpeg", bytes: new Uint8Array([2]), width: 4, height: 3 });
   storage = memoryStorage();
   await startData(storage);
 });
@@ -31,7 +34,7 @@ const account = async (name = "account.tar.gz"): Promise<Parcel> => {
   return opened.parcel;
 };
 const bring = (parcel: Parcel) => keepImport(parcel, () => {});
-const none = { personas: 0, chats: 0, messages: 0, vaults: 0, notes: 0 };
+const none = { personas: 0, chats: 0, messages: 0, pictures: 0, vaults: 0, notes: 0 };
 /** A parcel with one chat of so many messages. */
 const chatOf = (n: number, chat: Partial<Chat> = {}): Parcel => {
   const parcel = emptyParcel("Chatsundere");
@@ -43,7 +46,7 @@ describe("an import", () => {
   it("brings all that is in the file, and shows it", async () => {
     const shares: number[] = [];
     const report = await keepImport(await account(), (s) => shares.push(s));
-    expect(report).toMatchObject({ added: { personas: 2, chats: 2, messages: 3, vaults: 4, notes: 9 }, whole: true, pictures: 0, general: "taken" });
+    expect(report).toMatchObject({ added: { personas: 2, chats: 2, messages: 3, pictures: 1, vaults: 4, notes: 9 }, whole: true, unread: 0, general: "taken" });
     expect(report.added).toEqual(report.held);
     expect(shares).toEqual([...shares].sort((a, b) => a - b));
     expect(shares.at(-1)).toBe(1);
@@ -142,8 +145,45 @@ describe("an import", () => {
   it("goes on without a picture the browser can't read, and says when something didn't arrive", async () => {
     const parcel = await account();
     const lossy: Storage = { ...storage, add: (type, records, done) => storage.add(type, type.collection === "messages" ? records.slice(1) : records, done) };
-    const report = await keepParcel(parcel, lossy, { instructions: "", aboutMe: "" }, () => {}, undefined, () => Promise.reject(new Error("no picture")));
-    expect(report).toMatchObject({ pictures: 1, whole: false });
+    const report = await keepParcel(parcel, lossy, { instructions: "", aboutMe: "" }, () => {}, undefined, { portrait: () => Promise.reject(new Error("no picture")), picture: drawPicture });
+    expect(report).toMatchObject({ unread: 1, whole: false });
     expect(await storage.get(personaType, "mara")).toMatchObject({ portrait: null });
+  });
+
+  it("keeps a picture as the chat's own, with what was seen in it", async () => {
+    await bring(await account());
+    const { pictures, files } = (await storage.get(messageType, "h1"))!;
+    expect(pictures).toMatchObject([{ name: "pier.jpg", width: 4, height: 3 }]);
+    expect(pictures[0]!.id).toMatch(/^harbour\//);
+    expect(files.map((f) => f.name)).toEqual(["boats.txt", "lost.jpg"]);
+    expect(await storage.get(pictureType, pictures[0]!.id)).toBeDefined();
+    expect(await storage.get(sightType, pictures[0]!.id)).toMatchObject({ text: "A pier at dawn.", model: "Chatsundere" });
+    expect((await bring(await account())).added).toEqual(none);
+    expect(drawPicture).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a message that is here the pictures it had to do without, also where it is shown", async () => {
+    drawPicture.mockRejectedValueOnce(new Error("unreadable"));
+    expect(await bring(await account())).toMatchObject({ added: { pictures: 0 }, unread: 1, whole: true });
+    expect(await storage.get(messageType, "h1")).toMatchObject({ pictures: [], files: [{ name: "boats.txt" }, { name: "lost.jpg" }, { name: "pier.jpg", text: "A pier at dawn." }] });
+    await openChat("harbour");
+    expect((await bring(await account())).added).toEqual({ ...none, pictures: 1 });
+    expect(await storage.get(messageType, "h1")).toMatchObject({ pictures: [{ name: "pier.jpg" }], files: [{ name: "boats.txt" }, { name: "lost.jpg" }] });
+    expect(useChats.getState().messages.get("h1")!.pictures).toHaveLength(1);
+  });
+
+  it("gives the pictures of a chat that comes back under other ids to that one", async () => {
+    await storage.put(entryType, { ...entryType.fresh("chats/harbour"), rev: 3, seen: 3 });
+    expect(await bring(await account())).toMatchObject({ added: { pictures: 1 }, whole: true });
+    const [picture] = await storage.list(pictureType);
+    expect(picture!.id).not.toMatch(/^harbour\//);
+    expect((await storage.list(chatType)).some((c) => picture!.id.startsWith(`${c.id}/`))).toBe(true);
+  });
+
+  it("stops when there is no room for a picture, and goes on from there", async () => {
+    const full: Storage = { ...storage, put: (type, record) => (type.collection === "pictures" ? Promise.reject(new Error("full")) : storage.put(type, record)) };
+    const parcel = await account();
+    await expect(keepParcel(parcel, full, { instructions: "", aboutMe: "" }, () => {})).rejects.toThrow("full");
+    expect(await bring(parcel)).toMatchObject({ added: { pictures: 1 }, whole: true });
   });
 });

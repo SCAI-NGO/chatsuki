@@ -48,7 +48,7 @@ Chosen under Settings › Models, or right at the composer when it is needed. It
 
 ## 7. Second step: pictures from imports
 
-Chatsundere's export holds the files; Chatsune's and ChatGPT's hold some. They come along with stable ids, so importing twice adds nothing twice, and importing the same file again fills in what the first import left out.
+Chatsundere's export holds the files, and ChatGPT's zip most of them. They come along with stable ids, so importing twice adds nothing twice, and importing the same file again fills in what an earlier import left out. Those a persona drew stand at its answer. The details are in the [import's spec](2026-12-24-import-design.md); Chatsune's stay in the file.
 
 ## 8. Limits
 

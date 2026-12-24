@@ -17,6 +17,9 @@ export interface Drawn {
   bytes: Uint8Array<ArrayBuffer>;
 }
 
+/** Its name once it is drawn anew. */
+export const jpegName = (name: string): string => `${name.replace(/\s+/g, " ").trim().replace(/\.[a-z0-9]{1,5}$/i, "") || "picture"}.jpg`;
+
 /** The most pictures one message may have. */
 export const mostPictures = 10;
 

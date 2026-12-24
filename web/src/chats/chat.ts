@@ -36,7 +36,7 @@ export interface Chat {
 
 /**
  * One message. It is written once, when it is whole, and never changed: trying again or writing something else makes
- * another message after the same one, and both stay.
+ * another message after the same one, and both stay. Only an import may add pictures it had to leave out before.
  */
 export interface Message {
   id: string;
@@ -47,7 +47,7 @@ export interface Message {
   text: string;
   /** What the user gave along, as it was then. */
   files: Attached[];
-  /** The pictures the user gave along. */
+  /** The pictures the user gave along, or that came with an answer in another app. */
   pictures: Pictured[];
   thinking: string;
   /** What the persona did with its tools on the way. */
@@ -130,6 +130,9 @@ export function pathTo(messages: Messages, tip: string | null): Message[] {
   }
   return path.reverse();
 }
+
+/** The pictures a model gets to see: servers take none in an answer. */
+export const givenPictures = (path: readonly Message[]): Pictured[] => path.flatMap((m) => (m.by === "user" ? m.pictures : []));
 
 /** The messages that stand at the same place, in the order they came to be; for each message its place among them. */
 export function versions(messages: Messages, chat: string): Map<string, string[]> {
@@ -237,8 +240,9 @@ export function stillRead(path: readonly Message[], room: number | null): Messag
   let left = room / 2;
   let from = path.length;
   while (from > 0) {
-    const { text, files, pictures, steps } = path[from - 1]!;
-    left -= tokensOf(withFiles(text, files)) + pictures.reduce((n, p) => n + tokensOfPicture(p), 0) + (steps.length > 0 ? tokensOf(JSON.stringify(steps)) : 0);
+    const message = path[from - 1]!;
+    const { text, files, steps } = message;
+    left -= tokensOf(withFiles(text, files)) + givenPictures([message]).reduce((n, p) => n + tokensOfPicture(p), 0) + (steps.length > 0 ? tokensOf(JSON.stringify(steps)) : 0);
     if (left < 0) break;
     from--;
   }

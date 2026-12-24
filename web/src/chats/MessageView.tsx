@@ -216,10 +216,15 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
   const [more, setMore] = useState(false);
   return (
     <Article id={message.id} persona={persona} thinking={message.thinking} text={message.text} steps={message.steps} whole={fresh}>
+      {message.pictures.length > 0 && (
+        <div className="py-2">
+          <Pictures pictures={message.pictures} theirs />
+        </div>
+      )}
       {message.end !== "done" && <p className="pt-1.5 text-sm text-ink3">{t(`talk.ends.${message.end}`)}</p>}
       <div className="-ml-2.5 flex items-center">
-        <CopyButton text={plainText(message)} />
-        <ReadButton message={message} persona={persona} />
+        {message.text && <CopyButton text={plainText(message)} />}
+        {message.text && <ReadButton message={message} persona={persona} />}
         <BookmarkButton message={message} />
         {again && (
           <IconButton label={t("talk.again")} className={small} disabled={busy} onClick={again}>

@@ -6,7 +6,7 @@ import { newPersona, type Persona } from "../personas/persona";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
 import { type Asked, fakeOllama } from "../test/models";
-import { beginChat, branch, deleteChat, keepUnsent, openChat, quiet, rewrite, send, setUnsentPictures, tryAgain, unsentKey, chatOf, useChats } from "./chats";
+import { beginChat, branch, deleteChat, keepUnsent, openChat, quiet, rereadMessages, rewrite, send, setUnsentPictures, tryAgain, unsentKey, chatOf, useChats } from "./chats";
 import { addPersona, deletePersona, startData } from "./data";
 import { canSee, check, chooseEyes, chooseUsual, connect, disconnect, useModels } from "./models";
 import { takePicture } from "./pictures";
@@ -52,6 +52,18 @@ afterEach(async () => {
 
 describe("a model that sees", () => {
   beforeEach(() => chooseUsual(ref("eyes")));
+
+  it("gets none from an answer that brought one along from another app", async () => {
+    const id = begin();
+    await send(id, persona, "Draw a boat");
+    const picture = { id: `${id}/boat`, name: "boat.jpg", width: 280, height: 140 };
+    await storage.put(pictureType, { id: picture.id, type: "image/jpeg", bytes: new Uint8Array([1]) });
+    const answer = last(id, "persona");
+    await storage.change(messageType, answer.id, { pictures: [picture] });
+    await rereadMessages([answer.id]);
+    await send(id, persona, "Thank you");
+    expect(said().at(-1)!.messages.every((m) => !m.images?.length)).toBe(true);
+  });
 
   it("is looked at before the first picture, gets it with its name, and again in the answers after", async () => {
     const id = begin();
