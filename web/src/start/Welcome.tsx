@@ -21,12 +21,12 @@ export function Welcome() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [restoring, setRestoring] = useState(false);
+  const [goingTo, setGoingTo] = useState<string>();
   useTitle("");
   // Only once the address is there: the app would open the old one first, and "/" leads away to the gallery.
   useEffect(() => {
-    if (restoring && pathname === "/settings/backup") void sayAdult();
-  }, [restoring, pathname]);
+    if (goingTo && pathname === goingTo) void sayAdult();
+  }, [goingTo, pathname]);
   return (
     <main className="mx-auto grid min-h-dvh max-w-[460px] content-start px-5 pt-6 pb-10 md:content-center">
       <div aria-hidden="true" className="relative h-52 overflow-hidden">
@@ -40,15 +40,18 @@ export function Welcome() {
         <Button look="main" className="min-h-13 py-2" onClick={() => void sayAdult()}>
           {t("welcome.adult")}
         </Button>
-        <Button
-          className="min-h-13 py-2"
-          onClick={() => {
-            setRestoring(true);
-            navigate("/settings/backup");
-          }}
-        >
-          {t("welcome.restore")}
-        </Button>
+        {(["import", "backup"] as const).map((place) => (
+          <Button
+            key={place}
+            className="min-h-13 py-2"
+            onClick={() => {
+              setGoingTo(`/settings/${place}`);
+              navigate(`/settings/${place}`);
+            }}
+          >
+            {t(place === "import" ? "welcome.import" : "welcome.restore")}
+          </Button>
+        ))}
       </div>
       <p className="pt-2.5 text-sm text-ink3">{t("welcome.confirm")}</p>
     </main>

@@ -12,6 +12,11 @@ export function memoryStorage(): Storage {
       return kept && type.read(kept);
     },
     put: async (type, record) => void of(type.collection).set(record.id, record),
+    add: async (type, records) => {
+      const fresh = records.filter((r) => !of(type.collection).has(r.id));
+      for (const r of fresh) of(type.collection).set(r.id, r);
+      return fresh.length;
+    },
     change: async (type, id, change) => {
       const kept = of(type.collection).get(id);
       if (!kept) return undefined;

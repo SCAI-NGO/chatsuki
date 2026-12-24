@@ -78,6 +78,8 @@ export interface Storage {
   get<T extends Kept>(type: RecordType<T>, id: string): Promise<T | undefined>;
   /** Keeps the record, in place of what was under its id. */
   put<T extends Kept>(type: RecordType<T>, record: T): Promise<void>;
+  /** Keeps those of the records whose ids aren't taken yet, many in one step, and gives their number. */
+  add<T extends Kept>(type: RecordType<T>, records: readonly T[], done?: (records: number) => void): Promise<number>;
   /**
    * Changes these fields of what is kept and gives the whole; what another tab did to the others stays. Undefined: it is
    * gone. `from` is what the fields held when somebody began to change them: a text that has become another one since,

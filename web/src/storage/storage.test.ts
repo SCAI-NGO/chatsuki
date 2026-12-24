@@ -55,6 +55,22 @@ describe("sealed storage", () => {
     for (const word of ["Ilse", "manuscripts", ilse.id, "instructions", "RIFF"]) expect(seen).not.toContain(word);
   });
 
+  it("adds many at once, only those that aren't there, and tells this tab as well", async () => {
+    const s = await start(name());
+    const first = { ...newPersona(), name: "First" };
+    await s.put(personaType, first);
+    const heard = vi.fn();
+    s.watch(personaType.collection, heard);
+    const more = Array.from({ length: 450 }, (_, i) => ({ ...newPersona(), name: `Persona ${i}` }));
+    const done: number[] = [];
+    expect(await s.add(personaType, [{ ...first, name: "Another" }, ...more], (n) => done.push(n))).toBe(450);
+    expect(done).toEqual([200, 400, 451]);
+    expect(heard).toHaveBeenCalled();
+    expect((await s.list(personaType)).length).toBe(451);
+    expect(await s.get(personaType, first.id)).toEqual(first);
+    expect(await s.get(personaType, more[449]!.id)).toEqual(more[449]);
+  });
+
   it("deletes", async () => {
     const s = await start(name());
     const p = newPersona();
