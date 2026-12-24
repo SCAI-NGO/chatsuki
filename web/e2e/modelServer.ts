@@ -50,6 +50,9 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
       if (last.role === "user") return call("get_weather", { city: /in (\w+) right/.exec(last.content)![1]! });
       return void response.end(JSON.stringify({ message: { content: "It is 42." }, done: true, done_reason: "stop" }));
     }
+    // What a memory asks.
+    if (last.content.startsWith("Extract now")) return void response.end(JSON.stringify({ message: { content: '[{"content": "Keeps hens", "category": "fact", "is_correction": false}]' }, done: true, done_reason: "stop" }));
+    if (last.content.startsWith("Output only the new memory")) return void response.end(JSON.stringify({ message: { content: "Keeps hens by the sea." }, done: true, done_reason: "stop" }));
     if (last.content.startsWith("What colour is this image?")) return void response.end(JSON.stringify({ message: { content: colourOf(last.images[0]) }, done: true, done_reason: "stop" }));
     asked.push(body);
     if (body.messages[0].content.startsWith("Please describe this image")) return void response.end(JSON.stringify({ message: { content: "A lighthouse at dusk." }, done: true, done_reason: "stop" }));

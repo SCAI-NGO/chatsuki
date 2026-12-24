@@ -33,7 +33,7 @@ export const withTool = (tools: readonly string[], tool: string, on: boolean): s
  * The names of our own tools. A server's tool never gets one of them, whether ours is there at the moment or not: what
  * a step means goes by its tool's name.
  */
-export const ours = ["list_notes", "search_notes", "read_note", "create_note", "append_to_note", "change_note", "calculate_js", "search_web", "open_page", "ask_expert"];
+export const ours = ["list_notes", "search_notes", "read_note", "create_note", "append_to_note", "change_note", "calculate_js", "search_web", "open_page", "ask_expert", "write_memory_entry"];
 
 export const no = (result: string): Done => ({ result, ok: false, note: null });
 

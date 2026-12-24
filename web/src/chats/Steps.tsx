@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Calculator, ChevronDown, FilePenLine, FileText, Globe, GraduationCap, Search, Wrench } from "lucide-react";
+import { Brain, Calculator, ChevronDown, FilePenLine, FileText, Globe, GraduationCap, Search, Wrench } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -10,7 +10,7 @@ import type { Step } from "./step";
 
 const Prose = lazy(() => import("../ui/Prose"));
 
-const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change", calculate_js: "calculate", search_web: "web", open_page: "page", ask_expert: "expert" } as const;
+const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change", calculate_js: "calculate", search_web: "web", open_page: "page", ask_expert: "expert", write_memory_entry: "remember" } as const;
 
 const passage = "max-h-72 overflow-auto font-mono text-[0.8125rem] leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]";
 const hostOf = (address?: string) => address?.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "");
@@ -67,6 +67,7 @@ function StepRow({ step }: { step: Step }) {
   const before = note && writes ? beforeStep(step, note.text) : undefined;
   const Icon = writes ? FilePenLine : kind === "read" ? FileText : Search;
   if (kind === "calculate") return <OpenStep step={step} label={label} icon={Calculator} />;
+  if (kind === "remember") return <OpenStep step={step} label={label} icon={Brain} />;
   if (kind === "expert") return <OpenStep step={step} label={label.trim()} icon={GraduationCap} />;
   if (kind === "used") return <OpenStep step={step} label={label} icon={Wrench} />;
   if (kind === "web" || kind === "page") return <OpenStep step={step} label={label} icon={Globe} />;

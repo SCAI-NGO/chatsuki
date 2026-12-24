@@ -71,12 +71,15 @@ export function readChatsune(files: Files, blobs: ReadonlyMap<string, Blob>, man
   const memory = jsonOf(files, "memory.json");
   const remembered = {
     bodies: rows(memory.memory_bodies).filter((b) => text(b.content).trim()).map((b) => ({ id: idFrom(id, text(b.content)), text: text(b.content), version: number(b.version) ?? 0, at: time(b.created_at) ?? persona.createdAt })),
-    entries: rows(memory.journal_entries).filter((e) => text(e.content).trim()).map((e) => ({ text: text(e.content), at: time(e.created_at) ?? persona.createdAt, about: text(e.category), waits: e.state === "uncommitted" })),
+    entries: rows(memory.journal_entries).filter((e) => text(e.content).trim()).map((e) => ({ text: text(e.content), at: time(e.created_at) ?? persona.createdAt, about: text(e.category), waits: e.state === "uncommitted", open: e.state !== "archived" })),
   };
   if (remembered.bodies.length + remembered.entries.length > 0) {
     const vault = addVault(parcel, { id: thingsOf(id), name: t("import.vaultOf", { name: persona.name, from: parcel.from }), about: t("import.vaultAbout"), adult: persona.adult, createdAt: persona.createdAt });
-    addMemory(parcel, vault, remembered);
+    addMemory(parcel, id, vault, remembered);
     if (persona.memory) persona.vaults = [{ vault, access: "read" }];
+    // Up to the last thing it remembered its chats have been looked through.
+    const until = Math.max(...[...remembered.bodies, ...remembered.entries].map((r) => r.at));
+    for (const { chat } of parcel.talks) chat.learnedUntil = until;
   }
   parcel.personas.push(persona);
   return parcel;

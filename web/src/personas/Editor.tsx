@@ -16,6 +16,9 @@ import { aboutMcp } from "../tools/mcp/toolbox";
 import { useExpert } from "../tools/expert/services";
 import { aboutExpert } from "../tools/expert/toolbox";
 import { ToolSwitches } from "../tools/ToolSwitches";
+import { MemoryPanel, useMemoryOf } from "../memory/MemoryPanel";
+import { toldOf } from "../memory/memory";
+import { aboutRemembering } from "../memory/tool";
 import { composeInstructions } from "../prompt/compose";
 import { EffortChoice, ModelList } from "../models/ModelList";
 import { knownId, shortModel } from "../models/records";
@@ -114,7 +117,7 @@ function Later({ options }: { options: readonly (readonly [name: string, note: s
   );
 }
 
-function MemorySection({ persona, change }: EditorProps) {
+function MemorySection({ persona, change, isNew }: EditorProps) {
   const { t } = useTranslation();
   const general = useData((d) => d.general.aboutMe).trim();
   return (
@@ -122,7 +125,15 @@ function MemorySection({ persona, change }: EditorProps) {
       <Labelled label={t("memory.aboutMe")} hint={t("memory.aboutMeText")}>
         {(ids) => <TextArea {...ids} rows={2} placeholder={general || t("memory.aboutMeNone")} value={persona.aboutMe} onChange={(e) => change({ aboutMe: e.target.value })} />}
       </Labelled>
-      <Later options={[[t("memory.remember"), t("memory.rememberText")]]} />
+      <div>
+        <Switch label={t("memory.remember")} hint={t("memory.rememberText")} on={persona.memory} change={(memory) => change({ memory })} />
+        {persona.memory && (
+          <div className="mt-1 grid gap-5 border-l-[2.5px] border-spot pl-4">
+            <Labelled label={t("memory.watch")}>{(ids) => <TextArea {...ids} rows={2} placeholder={t("memory.watchHint")} value={persona.memoryInstructions} onChange={(e) => change({ memoryInstructions: e.target.value })} />}</Labelled>
+            {!isNew && <MemoryPanel persona={persona} />}
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -250,6 +261,7 @@ function ToldSection({ persona }: EditorProps) {
   const expert = useExpert() && persona.tools.includes("expert");
   const servers = useMcp((m) => m.servers).filter((s) => persona.tools.includes(s.id));
   const { shower } = useLook();
+  const remembered = useMemoryOf(persona.id);
   const [shown, setShown] = useState(false);
   return (
     <div>
@@ -259,7 +271,7 @@ function ToldSection({ persona }: EditorProps) {
       </Button>
       {shown && (
         <p lang="en" className="mt-3 rounded-xl bg-side px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb, expert && aboutExpert, ...servers.map(aboutMcp)].filter(Boolean).join("\n\n"), shower)}
+          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb, expert && aboutExpert, ...servers.map(aboutMcp), persona.memory && aboutRemembering].filter(Boolean).join("\n\n"), shower, persona.memory ? toldOf(remembered, null) : "")}
         </p>
       )}
     </div>

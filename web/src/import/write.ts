@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { bookmarkType } from "../chats/bookmark";
 import { chatType, type Message, messageType } from "../chats/chat";
-import { folderOf, type Note, type NoteVault, noteType, pathOf, tidyFolder, titleFor, titleOf, vaultNameProblem, vaultType } from "../notes/note";
+import { folderOf, memoryVaultName, type Note, type NoteVault, noteType, pathOf, tidyFolder, titleFor, titleOf, vaultNameProblem, vaultType } from "../notes/note";
 import { i18n } from "../i18n/i18n";
+import { memoryTextId, memoryVaultId, places } from "../memory/memory";
 import { type Persona, personaType, portraitType } from "../personas/persona";
 import { drawPicture, drawPortrait } from "../pictures/draw";
 import { jpegName, pictureId, pictureType, sightType } from "../pictures/picture";
@@ -151,6 +152,16 @@ export async function keepParcel(parcel: Parcel, storage: Storage, general: Gene
   }
   added.personas = await add("personas", async (s) => (await restore(personaType, backFrom(trashed.personas, parcel.personas.map((p) => ({ id: really(p.id) }))))) + (await storage.add(personaType, fresh, s)));
   added.notes = await add("notes", async (s) => (await restore(noteType, returning(place.notes, back.notes), ({ path }) => ({ path }))) + (await storage.add(noteType, place.notes, s)));
+  for (const { persona: of, text, facts } of parcel.memories) {
+    const persona = really(of);
+    const vault = memoryVaultId(persona);
+    // Where it has begun to remember here, that stands.
+    if (notes.some((n) => n.vault === vault && n.text.trim())) continue;
+    const note = (id: string, path: string, text: string, at: number): Note => ({ ...noteType.fresh(id), vault, path, text, createdAt: at, writtenAt: at });
+    await storage.add(vaultType, [{ ...vaultType.fresh(vault), name: memoryVaultName(persona), createdAt: Date.now() }]);
+    if (text.trim() && (await storage.change(noteType, memoryTextId(persona), { text })) === undefined) await storage.add(noteType, [note(memoryTextId(persona), places.text, text, Date.now())]);
+    await storage.add(noteType, facts.map((f, i) => note(idFrom("memory fact", persona, f.text), pathOf(places.facts, `${new Date(f.at).toISOString().slice(0, 10)} ${i + 1}`), f.text, f.at)));
+  }
   // Messages before their chats: a chat never names one that isn't there.
   added.messages = await add("messages", (s) => storage.add(messageType, talks.filter((k) => k.pictures.size === 0).flatMap((k) => k.messages), s));
   // Chat by chat, so that an import that stops has something to go on from.

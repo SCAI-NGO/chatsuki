@@ -29,7 +29,7 @@ test("a script a model writes calculates, and reaches nothing", async ({ page, m
   // Offered once the check after the first answer has shown that it uses tools.
   await expect(async () => {
     await ask("Again");
-    expect(models.asked.at(-1)!.tools?.map((t) => t.function.name)).toEqual(["calculate_js"]);
+    expect(models.asked.at(-1)!.tools?.map((t) => t.function.name)).toContain("calculate_js");
   }).toPass();
   // Without the image's policy a script could still load others.
   const policy = await page.request.get(baseURL!).then((r) => r.headers()["content-security-policy"]);

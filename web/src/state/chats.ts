@@ -8,6 +8,7 @@ import { type Attached, givenBy } from "../chats/attached";
 import { argsOf, type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
 import { type Hands, type OpenVault, openVaults, vaultTools } from "../notes/tools";
+import { memoryTool } from "../memory/tool";
 import { broughtIn } from "../notes/triggers";
 import type { Pictured } from "../pictures/picture";
 import type { Persona } from "../personas/persona";
@@ -26,6 +27,7 @@ import { findByMeaning } from "./meaning";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
 import { deletePictures, dropUnsentPictures, pictureFor, startPictures, sweepUnsentPictures, viewsOf } from "./pictures";
+import { keepFact, rememberedOf, toldTo } from "./remembered";
 import { useHidePrivate } from "./privacy";
 import { numbered } from "./numbered";
 import { apart, isDue, useTrash } from "./trash";
@@ -71,6 +73,7 @@ const changed = <V>(map: ReadonlyMap<string, V>, id: string, value: V | undefine
 
 let storage: Storage;
 let general: () => General;
+let answered: (chat: string, persona: string, model: ModelRef) => Promise<void> = async () => {};
 const byUse = (a: Chat, b: Chat) => b.usedAt - a.usedAt || a.id.localeCompare(b.id);
 
 const answers = new Map<string, { stop: AbortController; done: Promise<void>; checks?: boolean }>();
@@ -97,8 +100,10 @@ export async function lookAtChats(): Promise<void> {
   for (const c of chats) if (c.tip !== null && !messages.has(c.tip) && loaded(c.id)) await openChat(c.id);
 }
 
-export async function startChats(from: Storage, currentGeneral: () => General): Promise<void> {
+/** `whenAnswered`: what else is to be done once an answer is there. */
+export async function startChats(from: Storage, currentGeneral: () => General, whenAnswered = answered): Promise<void> {
   storage = from;
+  answered = whenAnswered;
   general = currentGeneral;
   answers.clear();
   loadingAll = undefined;
@@ -220,7 +225,7 @@ export function choiceOf(chat: Pick<Chat, "model" | "effort">, persona: Pick<Per
   const [own, theirs] = [there(chat.model), there(persona.model)];
   return { model: own ?? theirs ?? there(usual), effort: chat.effort ?? persona.effort ?? "default", from: own ? "chat" : theirs ? "persona" : "usual" };
 }
-const chosen = (chat: Chat, persona: Persona) => {
+export const chosen = (chat: Pick<Chat, "model" | "effort">, persona: Persona) => {
   const { usual, connections } = useModels.getState();
   return choiceOf(chat, persona, usual, connections);
 };
@@ -256,7 +261,7 @@ export const mayUse = (chat: Pick<Chat, "tools">, persona: Pick<Persona, "tools"
 /** Whether a model uses tools when it thinks this long, or a little longer where it can only then. */
 export const canUseTools = (profile: Profile, effort: Effort): boolean => usesTools(profile, effortFor(profile, effort, true));
 
-const requestFor = (profile: Profile | null, effort: Effort, withTools = false) => {
+export const requestFor = (profile: Profile | null, effort: Effort, withTools = false) => {
   const real = profile ? effortFor(profile, effort, withTools) : undefined;
   return { send: real && profile?.sends[real], trace: profile?.trace, room: profile?.context.room ?? null };
 };
@@ -313,6 +318,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
           ]
         : []),
       calculator,
+      ...(persona.memory ? [memoryTool(() => rememberedOf(persona.id), (fact) => keepFact(persona.id, fact))] : []),
     ];
     const servers = useMcp.getState().servers.filter((s) => mayUse(chat, persona, s.id));
     const all = [...own, ...mcpTools(servers, chatId, ours, callMcp)];
@@ -347,7 +353,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
       show();
     }
     why = trouble;
-    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n"), lookNow().shower), path, room, tools, views);
+    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n"), lookNow().shower, toldTo(persona, room)), path, room, tools, views);
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
       let sealed: unknown[] | undefined;
@@ -398,12 +404,13 @@ async function write(chatId: string, persona: Persona, before: string | null, si
   if ((!why || why.trouble === "undescribed") && message.end === "done") void after(chatId, persona, model, now.steps);
 }
 
-/** What can wait until the answer is there: a title, and a look at a model nobody has checked. */
+/** What can wait until the answer is there: a title, a look at a model nobody has checked, and the persona's memory. */
 async function after(chatId: string, persona: Persona, model: ModelRef, steps: readonly Step[]): Promise<void> {
   await nameChat(chatId, persona, model).catch(() => {});
   await freshen(model).catch(() => {});
   const expert = steps.some((s) => s.tool === "ask_expert") && expertNow();
   if (expert) await freshen(expert.model).catch(() => {});
+  await answered(chatId, persona.id, model).catch((e: unknown) => console.warn(e));
 }
 
 async function nameChat(chatId: string, persona: Persona, model: ModelRef): Promise<void> {
@@ -542,6 +549,7 @@ export async function stopAllAnswers(): Promise<void> {
 }
 
 export const renameChat = (id: string, title: string): Promise<void> => changeChat(id, { title: title.trim(), named: "user" });
+export const learnedUntil = (id: string, at: number): Promise<void> => changeChat(id, { learnedUntil: at });
 export const chooseForChat = (id: string, change: Partial<Pick<Chat, "model" | "effort" | "vaults" | "tools">>): Promise<void> => changeChat(id, change);
 
 /** Ends an answer and keeps what has come of it. */

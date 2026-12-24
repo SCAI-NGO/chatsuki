@@ -13,6 +13,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **TEAL**, the way personas laugh, whisper and tease, shown as emojis and styles.
 - **Hands-free**, for the car or the kitchen: a talk without pressing or looking. An orb shows how loud it is, the ribbons around it the spectrum, and a tap anywhere gives the word to the other one.
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
+- **Memory**: a persona remembers what you told it across its chats, in a text you can read and change. One switch per persona turns it off.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
 - **Trigger phrases** on notes: where one comes up in a chat, the note comes along by itself, with any model.
 - **A calculator** for models that use tools: a small script, shut in on the device, instead of sums in the head.
