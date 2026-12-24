@@ -45,6 +45,11 @@ const allVaults = () => [...useNotes.getState().vaults, ...useTrash.getState().v
 const allNotes = () => [...useNotes.getState().notes, ...useTrash.getState().notes];
 const loadVaults = async () => showVaults((await listed(vaultType)).map((v) => vaultChanges.over(v)));
 const loadNotes = async () => showNotes((await listed(noteType)).map((n) => noteChanges.over(n)));
+/** Shows what is kept. For what wrote past this file (an import). */
+export async function lookAtNotes(): Promise<void> {
+  writes++;
+  await Promise.all([loadVaults(), loadNotes()]);
+}
 const follow = (load: () => Promise<void>) => () => {
   writes++;
   void load();
