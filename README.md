@@ -62,6 +62,18 @@ A service that never allows web pages can be asked through the [Hestia](#several
 
 A page that came over https can reach a server without a certificate only on the same device, or, in Chrome and once you allow it, in the home network. A model server with https works everywhere.
 
+### Services
+
+A key is enough for these; what the others in the style of OpenAI need is their address as well.
+
+| Service | What | From the browser |
+|---|---|---|
+| OpenRouter | Hundreds of models of many providers. By default only providers that keep no prompts | yes |
+| TensorX | Open models in the EU | yes |
+| Ollama Cloud | Open models | no: through a Hestia, or connect your own Ollama after `ollama signin` |
+
+Whether a browser is let in was measured in December 2026. A model at a service is checked only after a tap, because that costs tokens ([ADR 0024](docs/adr/0024-services-we-know-by-name.md)).
+
 ## Connect a voice
 
 Settings, Voice. A key is enough, and a service that is already connected as a model server needs no second one.
@@ -92,6 +104,7 @@ BASE_URL=http://localhost:8080 pnpm -C web e2e   # against a running image, with
 HESTIA_DIR=../hestia BASE_URL=http://localhost:8080 pnpm -C web e2e hestia
 
 pnpm -C packages/models live localhost:11434 some-model   # what it finds out about a real model
+MODELS_KEY=… pnpm -C packages/models live openrouter.ai some/model   # at a service; costs tokens
 
 pnpm -C packages/embeddings fetch-model       # about 310 MB, once
 pnpm -C packages/embeddings smoke             # the embedding engine with the real model
@@ -102,7 +115,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `web/` | The app: React, Vite, Tailwind |
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
-| `packages/models` | Speaks with Ollama, llama.cpp, vLLM and servers like OpenAI's, and finds out what a model can do |
+| `packages/models` | Speaks with Ollama, llama.cpp, vLLM, OpenRouter, TensorX, Ollama Cloud and servers like OpenAI's, and finds out what a model can do |
 | `packages/voice` | TEAL, the language for how a persona speaks, and the services that speak and listen |
 | `web/vendor` | Hestia's client library, until it is on npm |
 | `deploy/` | The web server's configuration |

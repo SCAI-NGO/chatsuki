@@ -26,6 +26,9 @@ describe("a chat's messages", () => {
   it("go on along the newest", () => {
     expect(endFrom(all, "a")).toBe("d");
     expect(endFrom(all, "b")).toBe("b");
+    // Two within the same millisecond: the one that was added later.
+    const [one, two] = [say("one", "a", "persona"), say("two", "a", "persona")];
+    expect(endFrom(mapOf(one, { ...two, createdAt: one.createdAt }), "a")).toBe("two");
   });
 });
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { type Effort, isEffort, isProfile, type Kind, kinds, type Profile } from "@chatsuki/models";
+import { type Effort, isEffort, isProfile, type Kind, kinds, type Profile, serviceAt, services } from "@chatsuki/models";
 import { direct, isWay, type Way } from "../net/ways";
 import { recordType } from "../storage/records";
 
@@ -12,6 +12,8 @@ export interface Connection {
   kind: Kind;
   /** It costs nothing to ask it, so models are checked without asking the user. */
   own: boolean;
+  /** OpenRouter only: nothing but providers that keep no chats. */
+  keepsNothing: boolean;
   /** Who asks it. */
   way: Way;
   createdAt: number;
@@ -42,6 +44,7 @@ export const connectionType = recordType<Connection>("connections", {
   key: ["", text],
   kind: ["openai", (v) => kinds.includes(v as Kind)],
   own: [false, flag],
+  keepsNothing: [true, flag],
   way: [direct, isWay],
   createdAt: [0, (v) => typeof v === "number"],
 }, {});
@@ -54,7 +57,10 @@ export const usualType = recordType<{ id: string; model: ModelRef | null }>("set
 export const orNoModel: [ModelRef | null, (v: unknown) => boolean] = [null, (v) => v === null || isModelRef(v)];
 export const orNoEffort: [Effort | null, (v: unknown) => boolean] = [null, (v) => v === null || isEffort(v)];
 
-/** How a connection is called: people know their servers by address. */
-export const nameOf = ({ address }: Pick<Connection, "address">) => address.replace(/^https?:\/\//, "");
+/** How a connection is called: people know a service by its name and their servers by address. */
+export function nameOf({ address }: Pick<Connection, "address">): string {
+  const service = serviceAt(address);
+  return service ? services[service].name : address.replace(/^https?:\/\//, "");
+}
 /** A model's name without what says nothing. */
 export const shortModel = (model: string) => model.replace(/:latest$/, "").replace(/^.*\//, "");

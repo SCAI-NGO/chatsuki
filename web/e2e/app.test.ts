@@ -290,6 +290,55 @@ test("a server that lets no web page in is told how to", async ({ page }) => {
   shut.close();
 });
 
+test("a service: connected by its key, a model found among many, checked after a tap", async ({ page }) => {
+  connected.add("openrouter.ai");
+  const asked: { reasoning?: { effort?: string; enabled?: boolean }; provider?: unknown }[] = [];
+  const names = ["Harbour", "Lantern", "Tide", "Foghorn", "Anchor", "Buoy", "Reef"];
+  const data = Array.from({ length: 42 }, (_, n) => ({
+    id: `maker/${names[n % 7]!.toLowerCase()}-${n + 1}`,
+    name: `Maker: ${names[n % 7]} ${n + 1}`,
+    context_length: 262_144,
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+    pricing: n === 3 ? { prompt: "0", completion: "0" } : { prompt: "0.00000028", completion: "0.0000011" },
+    supported_parameters: ["reasoning"],
+    reasoning: { mandatory: false, supported_efforts: ["high", "low"], default_effort: "low" },
+  }));
+  await page.route("https://openrouter.ai/**", async (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (!route.request().url().endsWith("/chat/completions")) return route.fulfill({ json: { data }, headers });
+    const body = route.request().postDataJSON();
+    asked.push(body);
+    const delta = { ...(body.reasoning?.enabled !== false && { reasoning: "Foghorns, then." }), content: "A lamp for every ship." };
+    return route.fulfill({ body: `: OPENROUTER PROCESSING\n\ndata: ${JSON.stringify({ choices: [{ delta, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, headers: { ...headers, "content-type": "text/event-stream" } });
+  });
+  await make(page, "Marisol");
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  await page.getByText("OpenRouter", { exact: true }).click();
+  await page.getByLabel("Key", { exact: true }).fill("sk-or-made-up");
+  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("searchbox", { name: "Find a model" }).fill("lantern 16");
+  await page.getByRole("radio", { name: /Lantern 16/ }).click();
+  await ask(page, "Which lamp?");
+  await expect(page.getByText("A lamp for every ship.")).toBeVisible();
+  // It costs money, so nothing was asked but this.
+  expect(asked.filter((a) => a.reasoning)).toEqual([]);
+  expect(asked[0]!.provider).toEqual({ zdr: true });
+  await page.goto("/settings/models");
+  await expect(page.getByText(/about 20K tokens.*about \$0\.018/i)).toBeVisible();
+  await page.getByRole("button", { name: "Check it" }).click();
+  await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
+  expect(asked.some((a) => a.reasoning?.enabled === false)).toBe(true);
+  await page.goto("/chats");
+  await page.getByRole("main").getByRole("link", { name: /Marisol/ }).first().click();
+  await page.getByRole("button", { name: /^Model: / }).click();
+  await page.getByText("High", { exact: true }).click();
+  await page.getByRole("button", { name: /^Model: / }).click();
+  await ask(page, "And now?");
+  await expect(page.getByText("A lamp for every ship.")).toHaveCount(2);
+  expect(asked.at(-1)!.reasoning).toEqual({ effort: "high" });
+});
+
 test("two tabs show the same", async ({ page, context }) => {
   await make(page, "Ren");
   const other = await context.newPage();

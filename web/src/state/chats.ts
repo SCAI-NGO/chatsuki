@@ -280,6 +280,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n")), pathTo(useChats.getState().messages, before), room, tools);
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
+      let sealed: unknown[] | undefined;
       const [textBefore, thinkingBefore] = [now.text, now.thinking];
       for await (const part of ask(serverOf(connection), model.model, { turns, tools, ...requestFor(profile, effort, usable), temperature: persona.temperature, signal })) {
         if (part.type === "thinking" || part.type === "text") {
@@ -288,6 +289,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
           // Often enough to look alive; drawing each piece alone would keep a phone busy.
           shown ??= setTimeout(show, 60);
         } else if (part.type === "call") calls.push(part.call);
+        else if (part.type === "sealed") sealed = part.sealed;
         else if (part.type === "usage") message.usage = { input: part.input, output: part.output };
         else if (part.type === "end") message.end = part.why;
       }
@@ -303,7 +305,9 @@ async function write(chatId: string, persona: Persona, before: string | null, si
         now.steps = [...now.steps, made.at(-1)!];
         show();
       }
-      turns.push({ role: "assistant", text: now.text.slice(textBefore.length).trim(), thinking: now.thinking.slice(thinkingBefore.length).trim(), calls: made.map(({ id, tool, input }) => ({ id, name: tool, input })) }, ...made.map(({ id, tool, result }): Turn => ({ role: "tool", text: result, call: { id, name: tool } })));
+      // Sealed thinking belongs to the calls by the names the model gave them.
+      const idOf = (n: number) => (sealed && calls[n]!.id) || made[n]!.id;
+      turns.push({ role: "assistant", text: now.text.slice(textBefore.length).trim(), thinking: now.thinking.slice(thinkingBefore.length).trim(), calls: made.map(({ tool, input }, n) => ({ id: idOf(n), name: tool, input })), sealed }, ...made.map(({ tool, result }, n): Turn => ({ role: "tool", text: result, call: { id: idOf(n), name: tool } })));
     }
     if (!now.text.trim()) why = { trouble: "silent", detail: "" };
   } catch (e) {
