@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// With a real Hestia: two people with two devices each. HESTIA_DIR is a checkout of it after `pnpm install` and `pnpm build`, at
+// With a real Hestia: two people with two devices each, and a computer at home. HESTIA_DIR is a checkout of it after `pnpm install` and `pnpm build`, at
 // the commit in web/vendor/HESTIA_COMMIT, and the Chatsuki at BASE_URL has HESTIA_URL as its CHATSUKI_HESTIA.
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { type ChildProcess, spawn } from "node:child_process";
 import { createServer, request, type Server } from "node:http";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import decodeQR from "qr/decode.js";
 import { modelServer } from "./modelServer";
@@ -14,9 +15,15 @@ const { HESTIA_DIR, HESTIA_URL = "http://localhost:8790", BASE_URL = "" } = proc
 const passphrase = "a synthetic passphrase";
 
 let data: string;
+let atHome: string;
+/** The pages of the program at home. */
+const pages = `http://localhost:${Number(new URL(HESTIA_URL).port) + 4}`;
 const programs: ChildProcess[] = [];
 let front: Server;
 let output = "";
+/** What the server passed on between the app and the program at home. */
+const passed: Buffer[] = [];
+const lines = new Set<Socket>();
 const contexts: BrowserContext[] = [];
 const problems: string[] = [];
 /** The device whose access was ended. The browser notes each refusal of the server, which is what is wanted there. */
@@ -26,6 +33,7 @@ test.skip(!HESTIA_DIR, "needs HESTIA_DIR");
 
 test.beforeAll(async () => {
   data = mkdtempSync(join(tmpdir(), "chatsuki-hestia-"));
+  atHome = mkdtempSync(join(tmpdir(), "chatsuki-home-"));
   const port = Number(new URL(HESTIA_URL).port);
   const run = (folder: string, env: Record<string, string>, ...options: string[]) => {
     const program = spawn("bun", [...options, "src/main.ts"], { cwd: join(HESTIA_DIR!, "apps", folder), env: { PATH: process.env.PATH, ...env }, stdio: ["ignore", "pipe", "pipe"] });
@@ -35,7 +43,9 @@ test.beforeAll(async () => {
   run("core", { HESTIA_PUBLIC_URL: HESTIA_URL, HESTIA_PORT: String(port + 1), HESTIA_DATA_DIR: data, HESTIA_GROUP: "on", HESTIA_APP_URL: BASE_URL });
   // Its internet is one address, https://api.synthetic.example, which leads to this computer.
   run("proxy", { HESTIA_CORE_URL: `http://127.0.0.1:${port + 1}`, HESTIA_PORT: String(port + 2) }, "--preload", join(HESTIA_DIR!, "e2e/internet.ts"));
-  // One address for both, as Hestia's own web server arranges it.
+  run("link", { HESTIA_CORE_URL: `http://127.0.0.1:${port + 1}`, HESTIA_PORT: String(port + 3) });
+  run("sidecar", { HESTIA_SIDECAR_DATA: atHome, HESTIA_SIDECAR_HTTP: `127.0.0.1:${port + 4}`, HESTIA_SIDECAR_HTTPS: `127.0.0.1:${port + 5}` }, "--preload", join(HESTIA_DIR!, "e2e/internet.ts"));
+  // One address for all of the server, as Hestia's own web server arranges it.
   front = createServer((incoming, outgoing) => {
     const { method, headers, url: path } = incoming;
     const onward = request({ host: "127.0.0.1", port: path === "/api/v1/proxy" ? port + 2 : port + 1, method, headers, path }, (answer) => {
@@ -47,15 +57,28 @@ test.beforeAll(async () => {
     outgoing.on("close", () => onward.destroy());
     incoming.pipe(onward);
   });
+  // The lines of the apps and of the program at home.
+  front.on("upgrade", (incoming, client: Socket, head) => {
+    const relay = connect(port + 3, "127.0.0.1", () => {
+      const names = incoming.rawHeaders;
+      relay.write(`GET ${incoming.url} HTTP/1.1\r\n${names.flatMap((name, i) => (i % 2 ? [] : [`${name}: ${names[i + 1]}\r\n`])).join("")}\r\n`);
+      relay.write(head);
+      client.pipe(relay).pipe(client);
+    });
+    relay.on("data", (chunk: Buffer) => passed.push(chunk));
+    for (const [one, other] of [[client, relay], [relay, client]] as const) one.on("error", () => other.destroy()).on("close", () => other.destroy());
+    lines.add(client);
+  });
   await new Promise<void>((done) => front.listen(port, "localhost", done));
-  await expect.poll(() => /^Setup token: .+\n/m.test(output) && output.includes("hestia-proxy listening"), { message: "Hestia starts" }).toBe(true);
+  await expect.poll(() => /^Setup token: .+\n/m.test(output) && ["hestia-proxy listening", "hestia-link listening", "\nSetup code: "].every((said) => output.includes(said)), { message: "Hestia starts" }).toBe(true);
 });
 test.afterAll(async () => {
   await Promise.all(contexts.map((c) => c.close()));
   for (const program of programs) program.kill("SIGKILL");
+  for (const line of lines) line.destroy();
   front?.closeAllConnections();
   front?.close();
-  if (data) rmSync(data, { recursive: true, force: true });
+  for (const folder of [data, atHome]) if (folder) rmSync(folder, { recursive: true, force: true });
 });
 
 /** A browser of its own, watched for errors and for requests to anywhere else. */
@@ -66,7 +89,7 @@ async function device(browser: Browser): Promise<Page> {
   context.on("console", (m) => m.type() === "error" && !(page === lost && /status of 40[01]/.test(m.text())) && problems.push(m.text()));
   context.on("weberror", (e) => problems.push(String(e.error())));
   context.on("request", (r) => {
-    if (![BASE_URL, HESTIA_URL].some((known) => r.url().startsWith(`${known}/`)) && !/^(blob|data):/.test(r.url())) problems.push(`asked ${r.url()}`);
+    if (![BASE_URL, HESTIA_URL, HESTIA_URL.replace("http", "ws")].some((known) => r.url().startsWith(`${known}/`)) && !/^(blob|data):/.test(r.url())) problems.push(`asked ${r.url()}`);
   });
   return page;
 }
@@ -116,6 +139,33 @@ async function connectFirst(page: Page): Promise<string> {
   await page.getByRole("button", { name: "I have saved it" }).click();
   await upToDate(page);
   return key;
+}
+
+/** Opens a chat with Quillwort and waits for the model's answer. */
+async function ask(page: Page, question: string): Promise<void> {
+  await unlock(page, "/personas");
+  await page.getByRole("main").getByText("Quillwort").first().click();
+  await page.getByRole("link", { name: /chat/i }).first().click();
+  await page.getByRole("textbox").last().fill(question);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`keeper says: ${question}`)).toBeVisible();
+}
+
+/** The program at home, as its pages use it. */
+async function atProgram() {
+  let cookie = "";
+  let pass = "";
+  const ask = async (path: string, body?: object) => {
+    const answer = await fetch(pages + path, { method: body ? "POST" : "GET", headers: { Origin: pages, Cookie: cookie, "X-Hestia-Home-Pass": pass, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+    if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
+    cookie = answer.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+    const text = await answer.text();
+    const said = text ? JSON.parse(text) : {};
+    pass = said.pass ?? pass;
+    return said;
+  };
+  await ask("/api/setup", { code: /^Setup code: (.+)\n/m.exec(output)![1], password: "synthetic horse at home" });
+  return ask;
 }
 
 /** What a camera would read. */
@@ -204,15 +254,42 @@ test("two people, two devices each, on one server that can read nothing", async 
   await allowing.close();
   await laptop.getByRole("button", { name: "Connect", exact: true }).click();
   await laptop.getByRole("radio", { name: /tiny-moon/ }).check();
-  await laptop.goto("/personas");
-  await laptop.getByLabel("Passphrase or recovery key").fill(passphrase);
-  await laptop.getByRole("button", { name: "Open" }).click();
-  await laptop.getByRole("main").getByText("Quillwort").first().click();
-  await laptop.getByRole("link", { name: /chat/i }).first().click();
-  await laptop.getByRole("textbox").last().fill("What about the pier?");
-  await laptop.keyboard.press("Enter");
-  await expect(laptop.getByText("keeper says: What about the pier?")).toBeVisible();
+  await ask(laptop, "What about the pier?");
   expect(shut.asked.length).toBeGreaterThan(0);
+
+  // Or a computer at home asks it, and then the server reads nothing of it.
+  const program = await atProgram();
+  await laptop.goto(HESTIA_URL);
+  await laptop.getByRole("button", { name: "Add a home link" }).click();
+  await laptop.getByLabel("Name of the computer").fill("Attic");
+  await laptop.getByRole("button", { name: "Make a code" }).click();
+  await program("/api/home", { code: await laptop.getByText(/^hestia-home:/).innerText() });
+  const { code } = await program("/api/links", { name: "Chatsuki", services: [] });
+  await unlock(laptop, "/settings/devices");
+  await laptop.getByLabel("Code from the program at home").fill("hestia-link:nonsense");
+  await laptop.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(laptop.getByText("This code doesn't fit.")).toBeVisible();
+  await laptop.getByLabel("Code from the program at home").fill(code);
+  await laptop.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(laptop.getByRole("listitem").filter({ hasText: "Attic" })).toContainText("Ready");
+  await unlock(laptop, "/settings/models");
+  await laptop.getByRole("button", { name: "Settings of this server" }).click();
+  const byAttic = laptop.getByRole("radio", { name: "Attic" });
+  await expect(byAttic).toHaveAccessibleDescription(/can't read any of it/);
+  await byAttic.click();
+  await expect(laptop.getByRole("alert")).toContainText("This address isn't allowed yet.");
+  const [wanted] = (await program("/api/overview")).links;
+  expect(wanted.targets).toMatchObject([{ origin: service, approved: false }]);
+  await program("/api/links/targets/approve", { id: wanted.id, origin: service });
+  await byAttic.click();
+  await expect(byAttic).toBeChecked();
+  const before = shut.asked.length;
+  passed.length = 0;
+  await ask(laptop, "And what of the lighthouse?");
+  expect(shut.asked.length).toBeGreaterThan(before);
+  const line = Buffer.concat(passed);
+  expect(line.length).toBeGreaterThan(0);
+  for (const text of ["lighthouse", "synthetic.example", "/api/chat"]) expect(line.includes(text), text).toBe(false);
 
   // The second person is invited, has an account of their own, and sees nothing of the first.
   await laptop.goto(HESTIA_URL);

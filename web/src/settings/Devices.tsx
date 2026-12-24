@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { formatLocale } from "../i18n/i18n";
 import { PassphraseForm } from "../lock/PassphraseForm";
 import { CopyButton, RecoveryKey } from "../lock/RecoveryKey";
-import { changeRecovery, connect, deviceLink, disconnect, proceed, type Question, removeOthers, sharedRecovery, shortestConnected, syncAgain, useConnection } from "../state/connection";
+import { changeRecovery, deviceLink, disconnect, proceed, type Question, removeOthers, sharedRecovery, shortestConnected, syncAgain, useConnection } from "../state/connection";
 import { opensWith } from "../state/vault";
 import type { SyncState } from "../sync/runner";
 import { hostOf } from "../sync/server";
@@ -14,35 +14,10 @@ import { Block } from "../ui/Block";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, buttonLook, fieldLook, Labelled } from "../ui/controls";
 import { QrCode } from "../ui/QrCode";
+import { Homes } from "./Homes";
+import { SignIn, Wrong } from "./SignIn";
 
 const Frame = ({ children }: { children: ReactNode }) => <div className="grid gap-3 rounded-xl p-4 ring-[1.5px] ring-inset ring-line">{children}</div>;
-const Wrong = ({ children }: { children: ReactNode }) => (
-  <p role="alert" className="text-danger">
-    {children}
-  </p>
-);
-
-function SignIn({ label }: { label: string }) {
-  const { t } = useTranslation();
-  const [state, setState] = useState<"busy" | "failed">();
-  const go = async () => {
-    setState("busy");
-    try {
-      await connect();
-    } catch (e) {
-      console.warn(e);
-      setState("failed");
-    }
-  };
-  return (
-    <>
-      {state === "failed" && <Wrong>{t("devices.unreachable")}</Wrong>}
-      <Button look="main" className="justify-self-start" disabled={state === "busy"} onClick={() => void go()}>
-        {state === "busy" ? t("lock.busy") : label}
-      </Button>
-    </>
-  );
-}
 
 function CodeForm({ wrong }: { wrong: boolean }) {
   const { t } = useTranslation();
@@ -328,6 +303,9 @@ export function Devices() {
           </Block>
           <Block title={t("devices.add")}>
             <AddDevice />
+          </Block>
+          <Block title={t("devices.home")}>
+            <Homes />
           </Block>
           <Block title={t("lock.recoveryTitle")}>
             <KeyAfter action={t("devices.showKey")} text={t("devices.keyText")} get={async (passphrase) => (await sharedRecovery()) ?? changeRecovery(passphrase)} />

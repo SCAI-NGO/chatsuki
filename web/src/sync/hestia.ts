@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Hestia, HestiaOptions, OpenedRecord, TokenStore } from "hestia-client";
+import { noiseWorker } from "../net/noise";
 import { argon2id } from "../storage/argon2";
 import { type Kept, recordType, type Storage } from "../storage/records";
 import { type Remote, RemoteError, type RemoteRecord } from "./remote";
@@ -23,12 +24,13 @@ export const makeHestia: MakeHestia = async (server, store) => {
   return createHestia({
     server,
     app: { name: "Chatsuki", domain },
-    // "proxy": it makes the calls somebody sends its way (net/hestia.ts).
-    scopes: ["records", "proxy"],
+    // Who makes the calls somebody sends their way (net/hestia.ts): "proxy" is the server, "link" a computer at home.
+    scopes: ["records", "proxy", "link"],
     collections: [...new Set([...syncedTypes, recoveryType].map((t) => t.collection))],
     redirectUri: window.location.origin + arrivalPath,
     store,
     stretch,
+    linkWorker: noiseWorker,
   });
 };
 
@@ -72,13 +74,21 @@ const shown = (record: OpenedRecord): RemoteRecord => {
   return record.state === "ok" ? { state: "ok", rev, collection, key, value: record.value } : { state: "deleted", rev, collection, key };
 };
 
-/** Hestia as the engine sees a backend. `secret` opens its vault, which is locked again after every load of the page. */
+const openings = new WeakMap<Hestia, Promise<void>>();
+/** Opens the vault where it is locked, as after every load of the page and after another tab has changed the key. */
+export async function openVault(hestia: Hestia, secret: string): Promise<void> {
+  if ((await hestia.vault.state()) !== "locked") return;
+  let opening = openings.get(hestia);
+  // Whoever comes meanwhile waits for the same one: it takes its time and 64 MiB.
+  if (!opening) openings.set(hestia, (opening = hestia.vault.unlock({ passphrase: secret }).finally(() => openings.delete(hestia))));
+  await opening;
+}
+
+/** Hestia as the engine sees a backend. `secret` opens its vault. */
 export function hestiaRemote(hestia: Hestia, secret: string): Remote {
-  let opening: Promise<void> | undefined;
   async function use<T>(work: () => Promise<T>): Promise<T> {
     try {
-      // Also after another tab has changed the key.
-      if ((await hestia.vault.state()) === "locked") await (opening ??= hestia.vault.unlock({ passphrase: secret }).finally(() => (opening = undefined)));
+      await openVault(hestia, secret);
       return await work();
     } catch (e) {
       throw problemOf(e);

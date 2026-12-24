@@ -27,6 +27,7 @@ Many services refuse calls from web pages (CORS), so somebody has to make the ca
 ## Consequences
 
 - Where a server is connected, the app shows each way with what it can read.
+- A computer at home needs its encryption in a worker: [ADR 0025](0025-the-link-home-is-encrypted-in-a-worker.md).
 - What is sent through Hestia's proxy is readable there. The security architecture lists it.
 - Chatsuki asks Hestia for the right `proxy` when a device connects. Devices connected before have to be disconnected and connected again.
 - An address has to be allowed once for each way, by the person, outside Chatsuki. A script in the page can't allow itself new addresses.

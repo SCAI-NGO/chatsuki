@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readRecoveryKey } from "@chatsuki/crypto";
-import type { DeviceCode, Hestia, TokenStore } from "hestia-client";
+import type { DeviceCode, Hestia, Home, TokenStore } from "hestia-client";
 import { create } from "zustand";
 import { hestiaProxy, hestiaWays } from "../net/hestia";
-import { setProxy } from "../net/ways";
+import { loadWays, setProxy } from "../net/ways";
 import { connectionCollections, type Kept, recordType } from "../storage/records";
 import type { Vaulted } from "../storage/sealed";
 import { type Arrival, carryCode, codeIn, joinLink, travelling } from "../sync/arrival";
 import { entryType } from "../sync/entry";
-import { hasCode, hestiaRemote, makeHestia as makeReal, type MakeHestia, problemOf, sealedStore } from "../sync/hestia";
+import { errorOf, hasCode, hestiaRemote, makeHestia as makeReal, type MakeHestia, openVault, problemOf, sealedStore } from "../sync/hestia";
 import { recoveryId, recoveryType } from "../sync/recovery";
 import { RemoteError } from "../sync/remote";
 import { hostOf } from "../sync/server";
@@ -285,7 +285,7 @@ const removeAll = async (collection: string, ids: readonly string[]) => {
 
 function startSyncing(): void {
   set({ kind: "on", sync: { kind: "elsewhere" } });
-  setProxy(hestiaWays, hestiaProxy(hestia, hostOf(connection!.server)));
+  setProxy(hestiaWays, hestiaProxy(hestia, hostOf(connection!.server), connection!.secret));
   syncing = startSync(
     storage,
     hestiaRemote(hestia, connection!.secret),
@@ -317,8 +317,38 @@ async function shareRecovery(passphrase: string): Promise<void> {
 /** The recovery key all devices share; undefined without a connection. */
 export const sharedRecovery = async (): Promise<string | undefined> => (isConnected(useConnection.getState()) ? (await storage.get(recoveryType, recoveryId))?.key || undefined : undefined);
 
-async function opened(): Promise<void> {
-  if ((await hestia.vault.state()) === "locked") await hestia.vault.unlock({ passphrase: connection!.secret });
+const opened = () => openVault(hestia, connection!.secret);
+
+/** Why nothing came of a computer at home. `right`: this device's access doesn't cover it; `off`: the server has none. */
+export type HomeTrouble = "wrong" | "offline" | "right" | "off" | "unreachable" | "failed";
+export function homeTroubleOf(e: unknown): HomeTrouble {
+  const { code, status } = errorOf(e) ?? {};
+  if (code === "bad_code") return "wrong";
+  if (code === "home_offline") return "offline";
+  if (code === "unreachable") return "unreachable";
+  if (status === 403) return "right";
+  if (status === 404) return "off";
+  console.warn(e);
+  return "failed";
+}
+
+/** The person's computers at home, those included that Chatsuki isn't linked with. */
+export async function homes(): Promise<Home[]> {
+  await opened();
+  return hestia.link.homes();
+}
+
+/** Takes the code the program at home shows, for all devices. The program has to be running. */
+export async function linkHome(code: string): Promise<void> {
+  await opened();
+  await hestia.link.add(code);
+  await loadWays();
+}
+
+export async function unlinkHome(id: string): Promise<void> {
+  await opened();
+  await hestia.link.remove(id);
+  await loadWays();
 }
 
 /** Lets one more device in. The link works once, for ten minutes. */
