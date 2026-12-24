@@ -6,10 +6,13 @@ import {
   makeBackup,
   newDeviceKey,
   newVault,
+  openPasskeySlot,
+  openPassphraseBytes,
   openRecord,
   openSlot,
   openSlotBytes,
   openWith,
+  passkeySlot,
   passphraseSlot,
   readBackup,
   checkBackup,
@@ -25,7 +28,7 @@ import {
   writeBackup,
 } from "@chatsuki/crypto";
 import { argon2id } from "./argon2";
-import { Database, VaultGone, type VaultRow } from "./database";
+import { Database, type Passkeys, VaultGone, type VaultRow } from "./database";
 import { connectionCollections, type Kept, type Place, type RecordType, type Storage, type SyncRule } from "./records";
 import { entryId, entryType, noted } from "../sync/entry";
 import { merge, type Row, sameRow } from "../sync/merge";
@@ -40,15 +43,23 @@ export interface OpenedBackup {
   records: SealedRecord[];
 }
 
+/** What a passkey said when the browser asked it: which one it is, and its secret for the salt. */
+export interface PasskeyAnswer {
+  id: Bytes;
+  secret: Bytes;
+  transports?: string[];
+}
+
 /** The storage in this browser, and what can be done with all of it. */
 export interface Vaulted extends Storage {
   /** Whether it takes a passphrase to open it. */
   readonly locked: boolean;
   /** What opened it: "device" where there is no lock. */
-  readonly openedBy: "device" | "passphrase" | "recovery";
+  readonly openedBy: "device" | "passphrase" | "recovery" | "passkey";
   /**
-   * Makes the passphrase and the recovery key the only ways in. Everything is sealed anew under another vault key: the
-   * old one lay beside the data, or could be known to whoever knew the old passphrase.
+   * Makes the passphrase and the recovery key the only ways in, until the passkeys there were are confirmed.
+   * Everything is sealed anew under another vault key: the old one lay beside the data, or could be known to whoever
+   * knew the old passphrase.
    */
   lock(passphrase: string, recovery: RecoveryKey): Promise<void>;
   /** Takes the lock away, again with a new key. */
@@ -57,6 +68,11 @@ export interface Vaulted extends Storage {
   opens(passphrase: string): Promise<boolean>;
   /** Whether this recovery key opens it. */
   recovers(written: string): Promise<boolean>;
+  /** The passkeys, and the salt to ask them with. */
+  passkeys(): Promise<Passkeys>;
+  /** Lets a passkey open it as well, a new one or one from before the lock changed. False: it is another passphrase. */
+  addPasskey(passphrase: string, salt: Bytes, answer: PasskeyAnswer, addedAt: number): Promise<boolean>;
+  removePasskey(id: Bytes): Promise<void>;
   /** Everything as one file. Without a lock it needs a passphrase of its own. */
   backup(madeAt: number, passphrase?: string): Promise<Blob>;
   /** Puts a backup in place of everything here. How this device opens stays as it is. */
@@ -87,6 +103,23 @@ const deviceSlotOf = (row: VaultRow) => row.slots.find((s) => s.kind === "device
 async function deviceRow(vault: Vault, bytes: Bytes): Promise<VaultRow> {
   const deviceKey = await newDeviceKey();
   return { row: "vault", id: vault.id, slots: [await wrapKey(vault.id, "device", bytes, deviceKey)], deviceKey };
+}
+
+const sameBytes = (a: Bytes, b: Bytes) => a.length === b.length && a.every((x, i) => x === b[i]);
+const randomSalt = (): Bytes => crypto.getRandomValues(new Uint8Array(32));
+const noPasskeys = (): Passkeys => ({ salt: randomSalt(), all: [] });
+
+/** The passkeys for a vault with another key: known, but nothing they open yet, and with another salt. */
+const unconfirmed = (kept: Passkeys | undefined): Passkeys | undefined => kept && { salt: randomSalt(), all: kept.all.map(({ slot: _, ...p }) => p) };
+
+/** The passkeys of an app that is locked, or none. */
+export async function lockedPasskeys(name = "chatsuki"): Promise<Passkeys | undefined> {
+  const db = await Database.open(name);
+  try {
+    return (await db.vault())?.passkeys;
+  } finally {
+    db.close();
+  }
 }
 
 /** A vault nobody has used, with its row; its key's bytes are gone once the row is made. */
@@ -126,9 +159,9 @@ export async function destroyStorage(name = "chatsuki"): Promise<void> {
 
 /**
  * Records in this browser, sealed before they reach its database (docs/security-architecture.md). Null: it is locked,
- * and what was typed (if anything) is neither its passphrase nor its recovery key.
+ * and what was given (if anything) is neither its passphrase nor its recovery key nor one of its passkeys.
  */
-export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = argon2id): Promise<Vaulted | null> {
+export async function openStorage(name = "chatsuki", given?: string | PasskeyAnswer, kdf: Kdf = argon2id): Promise<Vaulted | null> {
   const db = await Database.open(name);
   let row = (await db.vault()) ?? (await db.addVault((await freshVault(deviceRow)).row));
   const slot = deviceSlotOf(row);
@@ -136,8 +169,12 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
   if (slot) {
     if (!row.deviceKey) throw new SealError("The device's key is missing.");
     opened = { vault: await openSlot(row.id, slot, row.deviceKey), by: "device" };
-  } else if (typed !== undefined) {
-    opened = await openWith(row.id, row.slots, typed, kdf);
+  } else if (typeof given === "string") {
+    opened = await openWith(row.id, row.slots, given, kdf);
+  } else if (given) {
+    const passkey = row.passkeys?.all.find((p) => sameBytes(p.id, given.id));
+    const vault = passkey?.slot && (await openPasskeySlot(row.id, passkey.slot, given.secret));
+    if (vault) opened = { vault, by: "passkey" };
   }
   if (!opened) {
     db.close();
@@ -177,12 +214,12 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
   }
 
   /** Replaces the vault's row, its records or both, however often another tab writes in between. */
-  function exchange(next: (records: SealedRecord[]) => Promise<{ vault: Vault; row: VaultRow; records: SealedRecord[] }>): Promise<void> {
+  function exchange(next: (records: SealedRecord[], row: VaultRow) => Promise<{ vault: Vault; row: VaultRow; records: SealedRecord[] }>): Promise<void> {
     const work = exchanging.then(async () => {
       for (let tries = 0; tries < 10; tries++) {
         const kept = await db.all();
         if (kept.row?.id !== vault.id) throw new VaultGone("The vault was changed in another tab.");
-        const made = await next(kept.records);
+        const made = await next(kept.records, kept.row);
         if (await db.exchange(vault.id, kept.records, made.row, made.records)) {
           ({ vault, row } = made);
           return;
@@ -197,7 +234,11 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
   /** Everything sealed anew for a new vault that opens as `rowOf` says. */
   async function changeKey(rowOf: (vault: Vault, bytes: Bytes) => Promise<VaultRow>): Promise<void> {
     const fresh = await freshVault(rowOf);
-    await exchange(async (records) => ({ ...fresh, records: await Promise.all(records.map((r) => sealAgain(vault, fresh.vault, r))) }));
+    const rowAfter = (kept: VaultRow): VaultRow => {
+      const passkeys = fresh.row.deviceKey ? undefined : unconfirmed(kept.passkeys);
+      return passkeys ? { ...fresh.row, passkeys } : fresh.row;
+    };
+    await exchange(async (records, kept) => ({ vault: fresh.vault, row: rowAfter(kept), records: await Promise.all(records.map((r) => sealAgain(vault, fresh.vault, r))) }));
     post("reopen");
   }
 
@@ -265,6 +306,23 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
     unlock: () => changeKey(deviceRow),
     opens: async (passphrase) => (await openWith(row.id, row.slots, passphrase, kdf))?.by === "passphrase",
     recovers: async (written) => (await openWith(row.id, row.slots.filter((s) => s.kind === "recovery"), written, kdf)) !== null,
+    passkeys: async () => (await db.vault())?.passkeys ?? noPasskeys(),
+    addPasskey: (passphrase, salt, { id, secret, transports = [] }, addedAt) =>
+      steady(async (vault) => {
+        const bytes = await openPassphraseBytes(vault.id, row.slots, passphrase, kdf);
+        if (!bytes) return false;
+        const slot = await passkeySlot(vault.id, bytes, secret);
+        bytes.fill(0);
+        await db.changePasskeys(vault.id, (kept = { salt, all: [] }) => {
+          // Asked with a salt that isn't the vault's, it would never open anything.
+          if (!sameBytes(kept.salt, salt)) throw new VaultGone("The passkeys were changed in another tab.");
+          const before = kept.all.find((p) => sameBytes(p.id, id));
+          const others = kept.all.filter((p) => p !== before);
+          return { salt, all: [...others, before ? { ...before, slot } : { id, transports, addedAt, slot }] };
+        });
+        return true;
+      }),
+    removePasskey: (id) => steady((vault) => db.changePasskeys(vault.id, (kept = noPasskeys()) => ({ ...kept, all: kept.all.filter((p) => !sameBytes(p.id, id)) }))),
     backup: (madeAt, passphrase) =>
       steady(async (vault) => {
         const kept = await db.all();
@@ -279,7 +337,7 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
         return new Blob(writeBackup(await makeBackup(vault, slots, kept.records.filter(ofPerson), madeAt)), { type: "application/octet-stream" });
       }),
     async restore(from) {
-      await exchange(async (kept) => {
+      await exchange(async (kept, row) => {
         // Above every revision there was, here and in the backup: none is ever used twice for one record.
         const highest = new Map(kept.map((r) => [`${r.collection}/${r.id}`, r.revision]));
         const records = from.records.filter(ofPerson).map((r) =>

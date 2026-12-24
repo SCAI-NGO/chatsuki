@@ -44,8 +44,10 @@ export function PassphraseForm({
   least = shortest,
   action,
   danger,
+  second,
   submit,
   cancel,
+  cancelLabel,
   children,
 }: {
   known?: string;
@@ -54,8 +56,11 @@ export function PassphraseForm({
   least?: number;
   action: string;
   danger?: boolean;
+  /** Something else on the page is the first choice. */
+  second?: boolean;
   submit: (typed: { known: string; fresh: string }) => Promise<string | undefined>;
   cancel?: () => void;
+  cancelLabel?: string;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -84,7 +89,7 @@ export function PassphraseForm({
   };
   return (
     <form onSubmit={(e) => void send(e)} className="grid gap-4">
-      {known && <Secret autoFocus label={known} error={wrong.known} value={typed.known} change={set("known")} complete="current-password" />}
+      {known && <Secret autoFocus={!second} label={known} error={wrong.known} value={typed.known} change={set("known")} complete="current-password" />}
       {fresh && (
         <>
           <Secret autoFocus={!known} label={t("lock.fresh")} hint={t("lock.freshText", { n: least })} error={wrong.fresh} value={typed.fresh} change={set("fresh")} complete="new-password" />
@@ -98,10 +103,10 @@ export function PassphraseForm({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" look={danger ? "danger" : "main"} disabled={busy || (known !== undefined && !typed.known) || (fresh && !typed.fresh)}>
+        <Button type="submit" look={danger ? "danger" : second ? "quiet" : "main"} disabled={busy || (known !== undefined && !typed.known) || (fresh && !typed.fresh)}>
           {busy ? t("lock.busy") : action}
         </Button>
-        {cancel && <Button onClick={cancel}>{t("common.cancel")}</Button>}
+        {cancel && <Button onClick={cancel}>{cancelLabel ?? t("common.cancel")}</Button>}
       </div>
     </form>
   );
