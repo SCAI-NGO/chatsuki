@@ -7,12 +7,13 @@ import type { Grant } from "../notes/note";
 import { tidyPhrases } from "../notes/triggers";
 import { type Persona, personaType, temperature } from "../personas/persona";
 import { type Spot, spotNames, spots } from "../theme/spots";
+import { shortModel } from "../models/records";
 import type { VoiceRef } from "../voice/records";
 import { type Files, parseJson, UnreadableFile } from "./archive";
-import { addMemory, addNote, addTalk, addVault, emptyParcel, leave, type Parcel, type Said, thingsOf } from "./parcel";
+import { addMemory, addNote, addTalk, addVault, emptyParcel, leave, type LoosePicture, type Parcel, type Said, thingsOf } from "./parcel";
 import { idFrom, isRow, number, type Row, row, rows, text, texts, time } from "./value";
 
-/** The files of an export that are read. Pictures, sound and films stay in it, but for the personas' own pictures. */
+/** The files of an export that are read. Sound and films stay in it. */
 export const wantedOfChatsundere = (name: string): boolean => /^[a-z-]+\.json$/.test(name) || /^avatar\.\w+$/.test(name) || /^blobs\/[^/.]+\.(webp|png|jpe?g|gif)$/.test(name);
 
 type Tables = Readonly<Record<string, Row[]>>;
@@ -159,12 +160,16 @@ export function stepFrom(pill: Row, at: number): Step | null {
   return { id: stepId(), tool: Object.hasOwn(renamed, tool) ? renamed[tool]! : tool, input, result: failed || (typeof p.result === "string" ? p.result : JSON.stringify(p.result ?? "")), ok: pill.status === "completed" && !failed, note: null, at };
 }
 
-function saidFrom(m: Row, pills: ReadonlyMap<string, Row>, attached: readonly Row[], parcel: Parcel): Said | null {
+/** The picture of an attachment or artefact, if it is in the file. */
+type Shown = (one: Row) => LoosePicture | undefined;
+
+function saidFrom(m: Row, pills: ReadonlyMap<string, Row>, attached: readonly Row[], shown: Shown, made: ReadonlyMap<string, Row>, parcel: Parcel): Said | null {
   const role = text(m.role);
   if (role !== "user" && role !== "persona") return null;
   let said = "";
   const thinking: string[] = [];
   const steps: Step[] = [];
+  const pictures: LoosePicture[] = [];
   for (const block of rows(m.contentBlocks)) {
     if (block.type === "text") said += said && !/\s$/.test(said) && !/^\s/.test(text(block.text)) && steps.at(-1)?.at === said.length ? `\n\n${text(block.text)}` : text(block.text);
     else if (block.type === "reasoning" && text(block.text).trim()) thinking.push(text(block.text));
@@ -172,13 +177,23 @@ function saidFrom(m: Row, pills: ReadonlyMap<string, Row>, attached: readonly Ro
       const pill = pills.get(text(block.pillId));
       const step = pill && stepFrom(pill, said.length);
       if (step) steps.push(step);
+      // What it drew, or got from a tool.
+      for (const id of texts(row(pill?.payload).artefactIds)) {
+        const picture = made.has(id) && shown(made.get(id)!);
+        if (picture) pictures.push(picture);
+      }
     }
   }
-  const files = [...attached].sort((a, b) => (number(a.order) ?? 0) - (number(b.order) ?? 0)).map((a) => {
+  const files = [...attached].sort((a, b) => (number(a.order) ?? 0) - (number(b.order) ?? 0)).flatMap((a) => {
     const name = text(a.fileName) || "file";
-    if (a.kind === "text") return { name, text: text(a.text) };
+    if (a.kind === "text") return [{ name, text: text(a.text) }];
+    const picture = shown(a);
+    if (picture) {
+      pictures.push(picture);
+      return [];
+    }
     leave(parcel, "media");
-    return { name, text: text(row(a.visionDescription).text) || i18n.t("import.picture") };
+    return [{ name, text: text(row(a.visionDescription).text) || i18n.t("import.picture") }];
   });
   return {
     id: text(m.id),
@@ -187,6 +202,7 @@ function saidFrom(m: Row, pills: ReadonlyMap<string, Row>, attached: readonly Ro
     thinking: thinking.join("\n\n"),
     steps,
     files,
+    pictures,
     ...(time(m.createdAt) !== undefined && { createdAt: time(m.createdAt)! }),
     ...(number(m.utcOffsetMinutes) !== undefined && { offset: number(m.utcOffsetMinutes)! }),
     end: m.streamingState === "incomplete" ? "stopped" : "done",
@@ -200,7 +216,7 @@ const fenced = (language: string, code: string) => {
 const extension = (name: string) => /\.(\w{1,12})$/.exec(name)?.[1]?.toLowerCase() ?? "";
 
 /** What Chatsundere wrote, as Chatsuki's records: everything there was, or one persona or library. */
-export function readChatsundere(files: Files, manifest: Row): Parcel {
+export function readChatsundere(files: Files, blobs: ReadonlyMap<string, Blob>, manifest: Row): Parcel {
   const format = text(manifest.format);
   if (manifest.version !== 1) throw new UnreadableFile("A newer version of Chatsundere made this file.");
   const parcel = emptyParcel("Chatsundere");
@@ -208,6 +224,7 @@ export function readChatsundere(files: Files, manifest: Row): Parcel {
   if (format === "chatsundere/account") tables = accountTables(files, manifest);
   else if (format === "chatsundere/knowledge") tables = libraryTables(files);
   else ({ tables, guessed: parcel.guessed } = personaTables(files));
+  const byId = new Map([...blobs].map(([name, blob]) => [name.replace(/^blobs\/|\.\w+$/g, ""), blob]));
   const table = (name: string): Row[] => tables[name] ?? [];
   /** The rows with an id; what has none can't be told apart from others. */
   const named = (name: string): (Row & { id: string })[] =>
@@ -239,8 +256,8 @@ export function readChatsundere(files: Files, manifest: Row): Parcel {
   for (const p of personas) {
     const persona = personaFrom(p, p.id, voices);
     if ((text(p.voice) && !persona.voice) || (text(p.narratorVoice) && !persona.narratorVoice)) leave(parcel, "voices");
-    const picture = [...files].find(([name]) => name.startsWith(format === "chatsundere/account" ? `blobs/${p.id}.` : "avatar."));
-    if (picture) parcel.pictures.set(p.id, new Blob([picture[1]]));
+    const picture = byId.get(format === "chatsundere/account" ? p.id : "avatar");
+    if (picture) parcel.pictures.set(p.id, picture);
     const made = (artefacts.get(p.id) ?? []).filter((a) => a.kind === "text");
     const remembered = {
       bodies: (bodies.get(p.id) ?? []).filter((b) => text(b.content).trim()).map((b) => ({ id: text(b.id), text: text(b.content), version: number(b.version) ?? 0, at: time(b.createdAt) ?? 0 })),
@@ -261,11 +278,16 @@ export function readChatsundere(files: Files, manifest: Row): Parcel {
     }
     parcel.personas.push(persona);
   }
-  leave(parcel, "media", table("artefacts").filter((a) => a.kind !== "text").length);
 
   const messages = by(named("messages"), "chatId");
   const pills = new Map(named("pills").map((p) => [p.id, p]));
   const attached = by(table("attachments").filter((a) => a.state !== "deleted"), "messageId");
+  const shown: Shown = (one) => {
+    const blob = one.kind === "image" ? byId.get(text(one.id)) : undefined;
+    const told = row(one.visionDescription);
+    return blob && { id: idFrom("picture", text(one.id)), name: text(one.fileName) || text(one.title), open: async () => blob, ...(text(told.text) && { sight: { text: text(told.text), model: shortModel(text(told.model)) || parcel.from } }) };
+  };
+  const drawn = new Map(table("artefacts").filter((a) => a.kind !== "text").map((a) => [text(a.id), a]));
   const here = new Set(personas.map((p) => p.id));
   for (const c of named("chats")) {
     if (!here.has(text(c.personaId))) {
@@ -273,10 +295,13 @@ export function readChatsundere(files: Files, manifest: Row): Parcel {
       continue;
     }
     const own = [...(messages.get(c.id) ?? [])].sort(inOrder);
-    const said = own.map((m) => saidFrom(m, pills, attached.get(text(m.id)) ?? [], parcel)).filter((s) => s !== null);
+    const said = own.map((m) => saidFrom(m, pills, attached.get(text(m.id)) ?? [], shown, drawn, parcel)).filter((s) => s !== null);
     const marks = own.filter((m) => m.bookmarked === true).map((m) => ({ message: text(m.id), name: text(m.bookmarkLabel) }));
     addTalk(parcel, { id: c.id, persona: text(c.personaId), title: text(c.title), vaults: grantsFrom(c.libraryIds), createdAt: time(c.createdAt) ?? 0 }, said, marks);
   }
+
+  const placed = new Set(parcel.talks.flatMap((k) => [...k.pictures.values()].flat().map((p) => p.id)));
+  leave(parcel, "media", [...drawn.keys()].filter((id) => !placed.has(idFrom("picture", id))).length);
 
   const templates = named("seed-templates");
   if (templates.length > 0) {

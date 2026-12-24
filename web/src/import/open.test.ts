@@ -26,8 +26,8 @@ describe("Chatsundere", () => {
   it("is read whole, and what has no place here is counted", async () => {
     const parcel = await parcelIn(fixture("account.tar.gz"));
     // The chat in which nobody said anything isn't one.
-    expect(countsOf(parcel)).toEqual({ personas: 2, chats: 2, messages: 3, vaults: 4, notes: 9 });
-    expect(parcel.left).toEqual({ media: 2, voices: 1, services: 1, summaries: 1, looks: 1, drafts: 1 });
+    expect(countsOf(parcel)).toEqual({ personas: 2, chats: 2, messages: 3, pictures: 1, vaults: 4, notes: 9 });
+    expect(parcel.left).toEqual({ media: 1, voices: 1, services: 1, summaries: 1, looks: 1, drafts: 1 });
     expect(parcel.missing).toEqual(["lost.jpg · Mara · The harbour"]);
     expect(parcel.general).toEqual({ instructions: "Be brief.", aboutMe: "Likes lighthouses." });
   });
@@ -50,11 +50,32 @@ describe("Chatsundere", () => {
     const [harbour, fog] = ["harbour", "fog"].map((id) => talks.find((k) => k.chat.id === id));
     expect(harbour!.chat).toMatchObject({ id: "harbour", persona: "mara", title: "The harbour", named: "user", tip: "h2", vaults: [{ vault: "coast", access: "read" }], createdAt: start, usedAt: start + 2 });
     expect(harbour!.messages).toMatchObject([
-      { id: "h1", by: "user", before: null, text: "When is high water?", offset: 120, files: [{ name: "pier.jpg", text: "A pier at dawn." }, { name: "boats.txt", text: "Green boat, red boat." }, { name: "lost.jpg", text: "This picture stayed in the export." }] },
+      { id: "h1", by: "user", before: null, text: "When is high water?", offset: 120, files: [{ name: "boats.txt", text: "Green boat, red boat." }, { name: "lost.jpg", text: "This picture stayed in the export." }] },
       { id: "h2", by: "persona", before: "h1", text: "At **six**.", thinking: "I look it up.", steps: [{ tool: "search_web", input: { query: "tides" }, result: "High water 06:00", ok: true, at: 0 }] },
     ]);
+    expect(harbour!.pictures.get("h1")).toMatchObject([{ name: "pier.jpg", sight: { text: "A pier at dawn.", model: "Chatsundere" } }]);
+    expect((await harbour!.pictures.get("h1")![0]!.open()).size).toBe(3);
     expect(harbour!.bookmarks).toMatchObject([{ id: "h2", chat: "harbour", name: "High water" }]);
     expect(fog!.chat).toMatchObject({ title: "How thick is the fog?", named: "start" });
+  });
+
+  it("finds the pictures of an answer, and counts what belongs to none", async () => {
+    const manifest = { format: "chatsundere/account", version: 1, counts: {} };
+    const made = (id: string, kind = "image") => ({ id, chatId: "c", personaId: "p", kind, title: `Drawn ${id}`, fileName: `${id}.png` });
+    const parcel = await parcelIn(
+      tarGz({
+        "manifest.json": manifest,
+        "personas.json": [{ id: "p", name: "Mara" }],
+        "chats.json": [{ id: "c", personaId: "p", title: "Boats" }],
+        "messages.json": [{ id: "m", chatId: "c", role: "persona", createdAt: start, contentBlocks: [{ type: "pill", pillId: "x" }] }],
+        "pills.json": [{ id: "x", kind: "tool-call", status: "completed", payload: { name: "generate_image", argumentsJson: "{}", result: "ok", artefactIds: ["a", "gone"] } }],
+        "artefacts.json": [made("a"), made("gone"), made("loose"), made("film", "video")],
+        "blobs/a.png": new Uint8Array(4),
+        "blobs/loose.png": new Uint8Array(4),
+      }),
+    );
+    expect(parcel.talks[0]!.pictures.get("m")).toMatchObject([{ name: "a.png" }]);
+    expect(parcel.left).toEqual({ media: 3 });
   });
 
   it("knows its own tools again under their names there", () => {
@@ -85,11 +106,11 @@ describe("Chatsundere", () => {
 
   it("reads the files with one persona and one library", async () => {
     const one = await parcelIn(fixture("persona.tar.gz"));
-    expect(countsOf(one)).toEqual({ personas: 1, chats: 1, messages: 2, vaults: 1, notes: 6 });
+    expect(countsOf(one)).toEqual({ personas: 1, chats: 1, messages: 2, pictures: 1, vaults: 1, notes: 6 });
     expect(one.talks[0]!.chat).toMatchObject({ id: "harbour", persona: one.personas[0]!.id });
     expect(one.pictures.size).toBe(1);
     const library = await parcelIn(fixture("library.tar.gz"));
-    expect(countsOf(library)).toEqual({ personas: 0, chats: 0, messages: 0, vaults: 1, notes: 1 });
+    expect(countsOf(library)).toEqual({ personas: 0, chats: 0, messages: 0, pictures: 0, vaults: 1, notes: 1 });
   });
 
   it("isn't taken for whole when something is missing, nor when it is newer", async () => {
@@ -122,7 +143,7 @@ describe("Chatsune", () => {
   it("gives a persona with its chats and memories, the same ids each time", async () => {
     const file = () => tarGz({ "manifest.json": manifest, "persona.json": persona, "sessions.json": { sessions: [session, { ...session, original_id: "s2", session_fields: { deleted_at: "2026-05-03" } }] }, "memory.json": memory });
     const parcel = await parcelIn(file());
-    expect(countsOf(parcel)).toEqual({ personas: 1, chats: 1, messages: 2, vaults: 1, notes: 2 });
+    expect(countsOf(parcel)).toEqual({ personas: 1, chats: 1, messages: 2, pictures: 0, vaults: 1, notes: 2 });
     expect(parcel.personas[0]).toMatchObject({ name: "Wren", instructions: "You sing.", createdAt: Date.UTC(2026, 4, 1, 9) });
     expect(parcel.talks[0]!.messages).toMatchObject([{ by: "user", text: "Sing", files: [{ name: "score.png" }] }, { by: "persona", text: "La", thinking: "Which key?" }]);
     expect(parcel.left).toEqual({ media: 1 });
@@ -168,6 +189,26 @@ describe("ChatGPT", () => {
       expect(parcel.talks[0]!.chat).toMatchObject({ title: "Bread", createdAt: start });
       expect(parcel.left).toEqual({ media: 1, steps: 1, broken: 1 });
     }
+  });
+
+  it("brings the pictures that are in the zip, those it drew at the answer", async () => {
+    const chat = gpt("1");
+    const picture = (id: string) => ({ content_type: "image_asset_pointer", asset_pointer: id });
+    Object.assign(chat.mapping.e.message, { content: { content_type: "multimodal_text", parts: [picture("file-service://file-Ab1"), picture("file-service://file-Gone"), "Look"] }, metadata: { attachments: [{ id: "file-Ab1", name: "loaf.png" }] } });
+    const said = (role: string, more: object) => ({ id: role, author: { role }, status: "finished_successfully", recipient: "all", ...more });
+    Object.assign(chat.mapping, {
+      f: { parent: "e", message: said("tool", { content: { content_type: "multimodal_text", parts: [picture("sediment://file_00cd")] } }) },
+      g: { parent: "f", message: said("assistant", { content: { content_type: "text", parts: ["Like this?"] } }) },
+      h: { parent: "g", message: said("tool", { id: "again", content: { content_type: "multimodal_text", parts: [picture("sediment://file_00ef#p_0")] } }) },
+    });
+    chat.current_node = "h";
+    const foreign = await foreignIn(zip({ "conversations.json": [chat], "file-Ab1-loaf.png": new Uint8Array(5), "user-x/file_00cd-1.webp": new Uint8Array(6), "file_00ef.dat": new Uint8Array(7) }));
+    const { talks, left } = parcelFrom(foreign, new Set(foreign.chats.map((c) => c.id)), null);
+    const [look, like, last] = talks[0]!.messages.slice(-3);
+    expect([look, like, last].map((m) => [m!.by, m!.text, m!.files.length])).toEqual([["user", "Look", 1], ["persona", "Like this?", 0], ["persona", "", 0]]);
+    const sizes = await Promise.all([look, like, last].map(async (m) => Promise.all(talks[0]!.pictures.get(m!.id)!.map(async (p) => [p.name, (await p.open()).size]))));
+    expect(sizes).toEqual([[["loaf.png", 5]], [["Picture", 6]], [["Picture", 7]]]);
+    expect(left).toEqual({ media: 1, steps: 1 });
   });
 
   it("is put together when it comes in several files, and only what is chosen is taken", async () => {

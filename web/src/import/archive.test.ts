@@ -2,18 +2,18 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { tarGz, zip } from "../test/archives";
-import { parseJson, readTarGz, readZip, UnreadableFile } from "./archive";
+import { parseJson, readTarGz, listZip, UnreadableFile } from "./archive";
 
 const all = () => true;
 const unzip = async (file: Blob, wanted: (name: string) => boolean = all) => {
   const found: Record<string, unknown> = {};
-  for await (const { name, bytes } of readZip(file, wanted)) found[name] = parseJson(bytes);
+  for (const { name, read } of await listZip(file)) if (wanted(name)) found[name] = parseJson(await read());
   return found;
 };
 
 describe("a gzipped tar", () => {
   it("gives the wanted files and passes the others", async () => {
-    const files = await readTarGz(tarGz({ "a.json": [1], "film.mp4": new Uint8Array(5000), "b.json": { b: "ü" } }), (n) => n.endsWith(".json"));
+    const { files } = await readTarGz(tarGz({ "a.json": [1], "film.mp4": new Uint8Array(5000), "b.json": { b: "ü" } }), (n) => n.endsWith(".json"));
     expect([...files].map(([name, bytes]) => [name, parseJson(bytes)])).toEqual([["a.json", [1]], ["b.json", { b: "ü" }]]);
   });
 

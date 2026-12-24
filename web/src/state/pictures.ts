@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { answer, effortFor, ServerError } from "@chatsuki/models";
 import { create } from "zustand";
-import type { Message } from "../chats/chat";
+import { givenPictures, type Message } from "../chats/chat";
 import { type ModelRef, shortModel } from "../models/records";
 import { drawPicture } from "../pictures/draw";
-import { type Drawn, mostPictures, type Pictured, pictureId, pictureType, type Sight, sightType, unsentPictureType } from "../pictures/picture";
+import { type Drawn, jpegName, mostPictures, type Pictured, pictureId, pictureType, type Sight, sightType, unsentPictureType } from "../pictures/picture";
 import { newest, type View, type Views } from "../pictures/view";
 import { adultsOnly, describesPictures } from "../prompt/texts";
 import type { Storage } from "../storage/records";
@@ -45,8 +45,7 @@ export async function takePicture(file: File): Promise<Pictured> {
   const { type, bytes, width, height } = await drawPicture(file);
   const id = crypto.randomUUID();
   await storage.put(unsentPictureType, { id, type, bytes, at: Date.now() });
-  const name = file.name.replace(/\s+/g, " ").trim().replace(/\.[a-z0-9]{1,5}$/i, "");
-  return { id, name: `${name || "picture"}.jpg`, width, height };
+  return { id, name: jpegName(file.name), width, height };
 }
 
 export async function dropUnsentPictures(pictures: readonly Pictured[]): Promise<void> {
@@ -131,7 +130,7 @@ export const eyesNow = (): ModelRef | null => {
  * ones, each once and for good; `trouble` says why one of the last message wasn't.
  */
 export async function viewsOf(path: readonly Message[], model: ModelRef, { signal, describing }: { signal?: AbortSignal; describing?: () => void } = {}): Promise<{ views: Views; trouble?: Failure }> {
-  const all = path.flatMap((m) => m.pictures);
+  const all = givenPictures(path);
   const views = new Map<string, View>();
   if (all.length === 0) return { views };
   const sees = canSee(model);

@@ -55,15 +55,19 @@ const latin = new TextDecoder("latin1");
 const utf8 = new TextDecoder();
 const field = (block: Uint8Array, at: number, length: number, as = latin) => as.decode(block.subarray(at, at + length)).replace(/\0.*$/s, "");
 
-/** The wanted files of a gzipped tar. The others (pictures and films may be gigabytes) go past without being kept. */
-export async function readTarGz(file: Blob, wanted: (name: string) => boolean): Promise<Files> {
+/**
+ * The wanted files of a gzipped tar. The others (films may be gigabytes) go past without being kept. Those that are only
+ * looked at later, one by one, become Blobs, which a browser needn't hold in memory.
+ */
+export async function readTarGz(file: Blob, wanted: (name: string) => boolean, later: (name: string) => boolean = () => false): Promise<{ files: Files; blobs: Map<string, Blob> }> {
   const files: Files = new Map();
+  const blobs = new Map<string, Blob>();
   const from = reader(inflate(file, "gzip"));
   try {
     for (;;) {
       const header = await from.take(512);
       // Some writers leave out the two empty blocks at the end.
-      if (!header || header.every((b) => b === 0)) return files;
+      if (!header || header.every((b) => b === 0)) return { files, blobs };
       if (field(header, 257, 5) !== "ustar") throw new UnreadableFile("Not a tar archive.");
       const prefix = field(header, 345, 155, utf8);
       const name = (prefix ? `${prefix}/` : "") + field(header, 0, 100, utf8);
@@ -73,7 +77,9 @@ export async function readTarGz(file: Blob, wanted: (name: string) => boolean): 
       const padding = (512 - (size % 512)) % 512;
       const bytes = plain && wanted(name) ? await from.take(size) : (await from.skip(size)) && undefined;
       if (bytes === null || bytes === false || !(await from.skip(padding))) throw new UnreadableFile("The archive is cut off.");
-      if (bytes) files.set(name.replace(/^\.\//, ""), bytes);
+      const plainName = name.replace(/^\.\//, "");
+      if (bytes && later(plainName)) blobs.set(plainName, new Blob([bytes]));
+      else if (bytes) files.set(plainName, bytes);
     }
   } catch (e) {
     // What a damaged gzip throws differs between browsers.
@@ -83,8 +89,14 @@ export async function readTarGz(file: Blob, wanted: (name: string) => boolean): 
   }
 }
 
-/** The wanted files of a zip, each read when it is its turn: only the list at the end and what is wanted is loaded. */
-export async function* readZip(file: Blob, wanted: (name: string) => boolean): AsyncGenerator<{ name: string; bytes: Bytes }> {
+export interface Zipped {
+  name: string;
+  read: () => Promise<Bytes>;
+}
+
+/** The files in a zip, each read when somebody asks for it: only the list at the end is loaded. */
+export async function listZip(file: Blob): Promise<Zipped[]> {
+  const found: Zipped[] = [];
   const at = async (from: number, to: number) => new DataView(await file.slice(from, to).arrayBuffer());
   // The end's record, before a comment of any length.
   const tailFrom = Math.max(0, file.size - 65_557);
@@ -128,21 +140,25 @@ export async function* readZip(file: Blob, wanted: (name: string) => boolean): A
       e += 4 + length;
     }
     p = next;
-    if (name.endsWith("/") || !wanted(name)) continue;
-    if (flags & 1 || (method !== 0 && method !== 8)) throw new UnreadableFile("The zip is encrypted or packed in an unusual way.");
-    const local = await at(start, start + 30);
-    if (local.byteLength < 30 || local.getUint32(0, true) !== 0x04034b50) throw new UnreadableFile("The zip is damaged.");
-    const body = start + 30 + local.getUint16(26, true) + local.getUint16(28, true);
-    const raw = file.slice(body, body + packed);
-    let bytes: Bytes;
-    try {
-      bytes = new Uint8Array(await new Response(method === 0 ? raw : inflate(raw, "deflate-raw")).arrayBuffer());
-    } catch (e) {
-      throw new UnreadableFile(String(e));
-    }
-    if (bytes.length !== full) throw new UnreadableFile("A file in the zip is cut off.");
-    yield { name, bytes };
+    if (!name.endsWith("/")) found.push({ name, read: () => unpacked(file, { flags, method, packed, full, start }) });
   }
+  return found;
+}
+
+async function unpacked(file: Blob, { flags, method, packed, full, start }: Record<"flags" | "method" | "packed" | "full" | "start", number>): Promise<Bytes> {
+  if (flags & 1 || (method !== 0 && method !== 8)) throw new UnreadableFile("The zip is encrypted or packed in an unusual way.");
+  const local = new DataView(await file.slice(start, start + 30).arrayBuffer());
+  if (local.byteLength < 30 || local.getUint32(0, true) !== 0x04034b50) throw new UnreadableFile("The zip is damaged.");
+  const body = start + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+  const raw = file.slice(body, body + packed);
+  let bytes: Bytes;
+  try {
+    bytes = new Uint8Array(await new Response(method === 0 ? raw : inflate(raw, "deflate-raw")).arrayBuffer());
+  } catch (e) {
+    throw new UnreadableFile(String(e));
+  }
+  if (bytes.length !== full) throw new UnreadableFile("A file in the zip is cut off.");
+  return bytes;
 }
 
 /** Reads JSON, of which nothing is known yet. */

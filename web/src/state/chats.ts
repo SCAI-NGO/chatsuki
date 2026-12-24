@@ -3,7 +3,7 @@ import { answer, type Call, chat as ask, contextOf, type Effort, effortFor, type
 import { stripTeal } from "@chatsuki/voice";
 import { lookNow } from "../theme/look";
 import { create } from "zustand";
-import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, plainText, stillRead, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
+import { type Chat, chatType, endFrom, givenPictures, type Message, type Messages, messageType, opens, pathTo, plainText, stillRead, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
 import { type Attached, givenBy } from "../chats/attached";
 import { argsOf, type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
@@ -169,6 +169,12 @@ export function loadAllMessages(): Promise<void> {
   return loadingAll;
 }
 
+/** Reads messages anew that an import gave pictures. */
+export async function rereadMessages(ids: Iterable<string>): Promise<void> {
+  const read = await Promise.all([...ids].filter((id) => useChats.getState().messages.has(id)).map((id) => storage.get(messageType, id)));
+  useChats.setState(({ messages }) => ({ messages: new Map([...messages, ...read.flatMap((m) => (m ? [[m.id, m] as const] : []))]) }));
+}
+
 async function changeChat(id: string, change: Partial<Chat>): Promise<void> {
   const fresh = begunAs(id);
   if (fresh) {
@@ -311,7 +317,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const servers = useMcp.getState().servers.filter((s) => mayUse(chat, persona, s.id));
     const all = [...own, ...mcpTools(servers, chatId, ours, callMcp)];
     const wanted = all.some((b) => b.wanted);
-    const looks = path.some((m) => m.pictures.length > 0);
+    const looks = givenPictures(path).length > 0;
     if ((wanted || looks) && !profileOf(model)) {
       const mine = answers.get(chatId);
       if (mine) mine.checks = true;
