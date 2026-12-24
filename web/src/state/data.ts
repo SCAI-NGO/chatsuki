@@ -6,6 +6,7 @@ import { vaultType, withAccess } from "../notes/note";
 import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
+import { startWeb } from "../tools/web/services";
 import { startSpeech } from "../voice/services";
 import { startBookmarks } from "./bookmarks";
 import { Changes } from "./changes";
@@ -72,7 +73,7 @@ export async function sayAdult(): Promise<void> {
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
   await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => {

@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-const using = { room: 12_000, signal: new AbortController().signal };
+const using = { room: 12_000, signal: new AbortController().signal, steps: [] };
 
 it("ends the worker with the answer", async () => {
   const coming = calculator.use("calculate_js", { code: "1 + 1" }, using);

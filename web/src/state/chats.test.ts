@@ -13,6 +13,7 @@ import { addPersona, deletePersona, keepAll, startData } from "./data";
 import { connect, disconnect, loadOffers, useModels } from "./models";
 import { addNote, addVault, changeNote, changeVault, useNotes } from "./notes";
 import { setHidePrivate } from "./privacy";
+import { connectWeb, disconnectWeb } from "../tools/web/services";
 
 let storage: Storage;
 let asked: Asked[];
@@ -353,6 +354,36 @@ describe("a note with a trigger phrase", () => {
     expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt"]);
     await rewrite(mine()[0]!.id, persona, "The red dragon");
     expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt", "World/Red dragon.md"]);
+  });
+});
+
+describe("the web", () => {
+  const isCheck = (a: Asked) => !a.messages.some((m) => m.role === "system");
+  const chats = () => asked.filter((a) => !isTitle(a) && !isCheck(a));
+  beforeEach(async () => {
+    asked = fakeOllama((a) => (isTitle(a) ? "Pier" : a.tools?.some((t) => t.function.name === "search_web") && a.messages.at(-1)!.role === "user" ? { calls: [{ name: "search_web", arguments: { query: "pier" } }] } : "It was rebuilt."), { tools: true });
+    const models = fetch;
+    vi.stubGlobal("fetch", (to: string, init: RequestInit) => (to.startsWith("https://ollama.com") ? Promise.resolve(Response.json({ results: [{ title: "Pier", url: "https://example.org/pier", content: "Rebuilt" }] })) : models(to, init)));
+    await connectWeb("ollama", "k", { by: "direct" });
+  });
+
+  it("is used where the persona or the chat may, and only there", async () => {
+    await send(begin(), persona, "What of the pier?");
+    expect(JSON.stringify(chats())).not.toContain("search_web");
+    const id = useChats.getState().chats[0]!.id;
+    await chooseForChat(id, { tools: ["web"] });
+    await send(id, persona, "Look it up");
+    const last = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).at(-1)!;
+    expect(last.steps.map((s) => [s.tool, s.ok])).toEqual([["search_web", true]]);
+    expect(last.steps[0]!.result).toContain("https://example.org/pier");
+    expect(chats().at(-1)!.tools!.map((t) => t.function.name)).toEqual(["search_web", "open_page", "calculate_js"]);
+    expect(chats().at(-1)!.messages[0]!.content).toContain("on the web");
+  });
+  it("isn't offered once nothing searches any more", async () => {
+    await disconnectWeb("ollama");
+    await send(begin(), { ...persona, tools: ["web"] }, "What of the pier?");
+    expect(words().at(-1)).toBe("It was rebuilt.");
+    expect(JSON.stringify(chats())).not.toContain("search_web");
   });
 });
 

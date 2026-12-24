@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { isTools } from "../tools/toolbox";
 import type { Effort, Tool, Turn } from "@chatsuki/models";
 import { type Grant, isGrants } from "../notes/note";
 import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
@@ -21,6 +22,8 @@ export interface Chat {
   effort: Effort | null;
   /** Vaults open in this chat, besides those the persona may always use. */
   vaults: Grant[];
+  /** What else may be used here besides what the persona may always use. */
+  tools: string[];
   /** The last message of what is shown. */
   tip: string | null;
   usedAt: number;
@@ -67,6 +70,7 @@ const chatFields: Fields<Chat> = {
   model: orNoModel,
   effort: orNoEffort,
   vaults: [[], isGrants],
+  tools: [[], isTools],
   tip: [null, textOrNull],
   usedAt: [0, number],
   createdAt: [0, number],

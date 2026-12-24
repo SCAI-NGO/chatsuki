@@ -22,7 +22,13 @@ A script has the language and a few conversions (`atob`, `TextEncoder`, `structu
 
 ## 3. The web
 
-Follows in a pull request of its own, together with its section here.
+Two tools: `search_web` and `open_page`. They are asked of a service, since a browser may read hardly any page of another address itself.
+
+- **Services:** Ollama Cloud, and nano-gpt with Linkup, Brave or Exa behind it, as in Chatsundere. A key given for a model server or a voice at the same service is used again. According to Chatsundere's tests neither lets web pages in, so each needs a way through somebody ([ADR 0017](../../adr/0017-every-call-names-its-way.md)); if one is offered, the form suggests it. Connecting makes one small search, because that alone shows that key, way and service work together.
+- **Who may:** a list of names, `tools`, on the persona and on the chat, beside the vaults. Off by default, unlike in Chatsundere: a search leaves the house. Switches stand in Settings › Tools, on the persona's page and in the chat's details.
+- **What may be opened:** [ADR 0027](../../adr/0027-pages-a-model-opens-stand-in-the-chat.md).
+- **Long pages** come in parts. Within one answer a page is fetched once.
+- **Sources:** the model is told to link the pages it used. Each step shows its result when unfolded.
 
 ## 4. MCP servers
 
