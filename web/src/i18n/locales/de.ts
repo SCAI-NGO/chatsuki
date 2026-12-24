@@ -607,6 +607,8 @@ export default {
       normal: "Normal",
       large: "Groß",
     },
+    shower: "Emoji-Regen",
+    showerHint: "Ab und zu lässt eine Persona Emojis über den Bildschirm regnen.",
     sample: "So werden die Worte einer Persona aussehen.",
   },
   privacy: {

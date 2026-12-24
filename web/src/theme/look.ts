@@ -14,6 +14,8 @@ export interface Look {
   night: string;
   textSize: (typeof textSizes)[number];
   reading: (typeof readingFonts)[number];
+  /** Whether a persona may let emojis fall over the screen. */
+  shower: boolean;
 }
 
 const storageKey = "chatsuki.look";
@@ -34,6 +36,7 @@ function read(): Look {
     night: schemeFor(kept?.night, false).id,
     textSize: oneOf(textSizes, kept?.textSize, "normal"),
     reading: oneOf(readingFonts, kept?.reading, "sans"),
+    shower: kept?.shower !== false,
   };
 }
 
@@ -86,5 +89,6 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+export const lookNow = (): Look => current().look;
 export const useLook = (): Look => useSyncExternalStore(subscribe, () => current().look, () => current().look);
 export const useScheme = (): Scheme => useSyncExternalStore(subscribe, () => current().scheme, () => current().scheme);
