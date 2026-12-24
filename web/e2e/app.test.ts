@@ -545,6 +545,7 @@ test("what was deleted comes back from the trash with all that belongs to it", a
   await field(page).fill("Which pier?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  await kept(page, "/chats", (p) => p.getByRole("main").getByRole("link", { name: /Lamps by the sea/ }));
   await page.goto(marek);
   await page.getByRole("button", { name: "Delete persona" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
