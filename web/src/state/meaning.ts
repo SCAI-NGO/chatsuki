@@ -181,11 +181,11 @@ function readSoon(pause = pauses.afterChange): void {
   }, pause);
 }
 
-/** Whether this device could: asked once, as the answer doesn't change while the page is open. */
+/** Whether this device could: asked once, as the answer doesn't change while the page is open. Without a connection there is none. */
 export async function lookForModel(): Promise<void> {
   if (useMeaning.getState().offered !== undefined) return;
   // An address that isn't there may well answer with the app's page.
-  const offered = await fetch(`${modelPath}${modelId}/config.json`, { method: "HEAD" }).then((r) => r.ok && (r.headers.get("content-type") ?? "").includes("json"), () => false);
+  const offered = await fetch(`${modelPath}${modelId}/config.json`, { method: "HEAD" }).then((r) => r.ok && (r.headers.get("content-type") ?? "").includes("json"), () => undefined);
   useMeaning.setState({ offered });
 }
 

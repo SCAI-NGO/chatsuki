@@ -7,6 +7,7 @@ import type { Passkeys } from "../storage/database";
 import type { PasskeyAnswer, Vaulted } from "../storage/sealed";
 import { Button } from "../ui/controls";
 import { Logo } from "../ui/Logo";
+import { NewVersion } from "../ui/NewVersion";
 import { useTitle } from "../ui/hooks";
 import { DeleteEverything } from "./DeleteEverything";
 import { askPasskey } from "./passkey";
@@ -83,6 +84,7 @@ export function LockScreen({
   useTitle("");
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-sm content-center gap-6 px-6 py-10">
+      {!recovered && <NewVersion />}
       <div className="grid justify-items-center gap-3 text-center">
         <Logo size={48} />
         <h1 className="font-display text-2xl font-black">{recovered ? t("lock.recoveredTitle") : t("lock.lockedTitle")}</h1>

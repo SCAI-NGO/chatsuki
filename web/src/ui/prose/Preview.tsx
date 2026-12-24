@@ -29,7 +29,7 @@ export function PagePreview({ html }: { html: string }) {
       ref={frame}
       title={t("prose.previewOf")}
       sandbox="allow-scripts"
-      src="/frames/page.html"
+      src={`/frames/page.html?${__FRAMES__}`}
       className="paper block h-[min(70dvh,34rem)] w-full"
       onLoad={() => {
         // It loads a second time when the page has been written into it.

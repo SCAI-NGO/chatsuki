@@ -25,6 +25,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
 - **Several devices**, if the server is connected to a [Hestia](https://github.com/SCAI-NGO/hestia): a QR code lets the next one in, and what is changed on one appears on the others, encrypted all the way. Several people can share one server; each has an account and data of their own.
 - **Import** from Chatsundere, Chatsune, ChatGPT and Grok.
+- **An app of its own**, if you install it, that opens without a connection.
 - **App lock** with a passphrase, a recovery key and passkeys, and **encrypted backups** as one file.
 - **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no access log, and no other address than the model servers you connect and the Hestia for your devices.
 
@@ -41,6 +42,8 @@ Browsers allow encryption only over https or on `localhost`. On a server, put a 
 Until 0.1.0 is released there is no `:latest` image; build it with `docker build -t chatsuki .`.
 
 The image holds the model for search by meaning, about 310 MB, which the browser of whoever turns that on loads from there.
+
+The browser keeps the app's files, so Chatsuki opens without a connection too. It can be installed as an app: Settings, About. On an iPhone or iPad, do that first, as the app there has data of its own. A new version is loaded in the background and starts when you say so, or when all windows were closed. A proxy in front must hand out the files as they are: if it changes one, Chatsuki needs the connection each time.
 
 Your data is in the browser, and clearing the browser's data deletes it. Save a backup from time to time (Settings, Backup).
 
@@ -123,6 +126,7 @@ pnpm -C packages/embeddings fetch-model "$PWD/web/public/model"   # for search b
 | Folder | What |
 |---|---|
 | `web/` | The app: React, Vite, Tailwind |
+| `web/sw` | The service worker that keeps the app's files |
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them |
 | `packages/models` | Speaks with Ollama, llama.cpp, vLLM, OpenRouter, TensorX, Ollama Cloud and servers like OpenAI's, and finds out what a model can do |

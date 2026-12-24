@@ -5,6 +5,7 @@ import kdf from "./storage/kdfWorker?worker&url";
 import calculator from "./tools/calculator/calculator?worker&url";
 import vad from "./voice/vadWorker?worker&url";
 
+const keeper = "/sw.js";
 const addresses = { passphrase: kdf, speech: vad, calculator, meaning, home: noise };
 
 // The server's policy lets no string become a script's address, except through this policy, and this one knows only these.
@@ -12,7 +13,7 @@ const policy = (globalThis as { trustedTypes?: { createPolicy(name: string, rule
   "chatsuki-worker",
   {
     createScriptURL(url) {
-      if (!Object.values(addresses).includes(url)) throw new TypeError("Not one of Chatsuki's workers.");
+      if (url !== keeper && !Object.values(addresses).includes(url)) throw new TypeError("Not one of Chatsuki's workers.");
       return url;
     },
   },
@@ -23,3 +24,6 @@ export function startWorker(name: keyof typeof addresses): Worker {
   const url = addresses[name];
   return new Worker(policy?.createScriptURL(url) ?? url, { type: "module", name });
 }
+
+/** Registers the worker that keeps the app's files (web/sw). The browser asks the server for it each time, not its own cache. */
+export const registerKeeper = (container: ServiceWorkerContainer): Promise<ServiceWorkerRegistration> => container.register(policy?.createScriptURL(keeper) ?? keeper, { updateViaCache: "none" });

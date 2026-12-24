@@ -32,14 +32,14 @@ interface VaultState {
 export const useVault = create<VaultState>(() => ({ locked: false, lockAfter: 15, passkeys: [], madeAt: 0, laterAt: 0 }));
 
 let storage: Vaulted;
-let load: () => void;
+let load = () => window.location.reload();
 let leaving = false;
 
 /**
  * Leaves the page and loads it anew, which is how the app locks: with the page go the key and everything that was
  * readable. What was typed is kept first, but nothing keeps the page open for long.
  */
-async function reopen(): Promise<void> {
+export async function reopen(): Promise<void> {
   if (leaving) return;
   leaving = true;
   document.documentElement.hidden = true;
@@ -76,7 +76,7 @@ export function stillUsed(): void {
 }
 
 /** Takes the opened storage, and from now on locks when nobody uses the app. */
-export async function startVault(from: Vaulted, loadPage: () => void = () => window.location.reload()): Promise<() => void> {
+export async function startVault(from: Vaulted, loadPage = load): Promise<() => void> {
   storage = from;
   load = loadPage;
   leaving = false;

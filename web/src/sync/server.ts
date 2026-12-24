@@ -3,13 +3,18 @@
 /**
  * The Hestia that whoever runs this Chatsuki has set, or "": there is none. The container makes the
  * file (deploy/50-hestia.sh).
- * Undefined: it couldn't be asked just now.
+ * Undefined: it couldn't be asked just now, or something else answered, such as a sign-in page in front of it. The
+ * app opens without a connection too, so it doesn't wait long for a server that says nothing.
  */
-export async function hestiaAddress(): Promise<string | undefined> {
-  const answer = await fetch("/server.json", { cache: "no-cache" }).catch(() => undefined);
-  if (!answer?.ok) return undefined;
-  const said = (await answer.json().catch(() => ({}))) as { hestia?: unknown };
-  return typeof said.hestia === "string" ? said.hestia : "";
+export async function hestiaAddress(patience = 4_000): Promise<string | undefined> {
+  try {
+    const answer = await fetch("/server.json", { cache: "no-cache", signal: AbortSignal.timeout(patience) });
+    if (!answer.ok) return undefined;
+    const said = (await answer.json()) as { hestia?: unknown } | null;
+    return typeof said?.hestia === "string" ? said.hestia : "";
+  } catch {
+    return undefined;
+  }
 }
 
 /** A server's address as people say it. */
