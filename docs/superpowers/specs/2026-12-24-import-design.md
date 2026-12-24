@@ -42,7 +42,7 @@ The formats of ChatGPT and Grok aren't documented and change. The import follows
 
 **Claude's calls**
 
-- *Memory as an ordinary vault.* Memory waits for the maintainer's own design, so nothing here anticipates it: `__<persona>-memory` isn't used. Notes are readable today and can be moved later.
+- *Memory as an ordinary vault.* Memory waits for the maintainer's own design, so nothing here anticipates it: `__<persona>-memory` isn't used. Notes are readable today and can be moved later. *Changed the same day by [ADR 0038](../../adr/0038-memory-made-by-itself-is-notes-in-the-hidden-vault.md): the newest text and the open facts also become the persona's memory.*
 - *Other voices are chosen anew,* because whether a voice is an adult's is checked where voices are listed.
 - *Pictures of ChatGPT are found by the start of their file's name,* in whatever folder and with whatever ending, as tools that read these exports do. Where one was drawn without a word after it, it gets a message of its own.
 - *Chatsune's pictures stay in the file:* how it stores them couldn't be looked up.

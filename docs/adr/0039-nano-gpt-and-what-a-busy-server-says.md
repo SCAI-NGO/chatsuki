@@ -1,4 +1,4 @@
-# 0038. nano-gpt is a service we know, and a busy server says nothing about a model
+# 0039. nano-gpt is a service we know, and a busy server says nothing about a model
 
 - **Date:** 2026-12-24
 - **Status:** Accepted
@@ -29,3 +29,4 @@ The check of [ADR 0012](0012-measure-what-a-model-can-do.md) met a paid service 
 - A check may take some minutes where a service is strict. It runs in the background.
 - The header isn't in nano-gpt's documentation. Where it is missing, its list is believed.
 - Whether a wrong key is noticed comes from its documentation (401); it wasn't tried.
+- What a level that goes through does is the model's affair. On harder questions, five for each level, GLM 5.4 thought clearly longer with each level and DeepSeek V4.1 Flash with "max"; Ergo thought as long with "low" as with "xhigh". The check doesn't find that out, because it would take many long answers.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { applyLanguage } from "./i18n/i18n";
 import { newPersona, type Persona, personaType, portraitType } from "./personas/persona";
 import { adultType, saveNow, startData } from "./state/data";
 import { setDraft } from "./state/draft";
+import { keepFact } from "./state/remembered";
 import { setHidePrivate } from "./state/privacy";
 import { memoryStorage } from "./storage/memory";
 import type { Storage } from "./storage/records";
@@ -125,10 +126,24 @@ describe("a persona's page", () => {
     expect((await storage.list(personaType)).filter((p) => p.deletedAt === null)).toMatchObject([{ name: "Mirei" }]);
   });
 
-  it("says that remembering things comes later", async () => {
+  it("shows what it remembers, to put right and to forget", async () => {
     await open("/personas/{id}", { name: "Ren" });
-    expect(screen.getByText("Remembers things")).toBeVisible();
-    expect(screen.queryByRole("switch", { name: "Remembers things" })).toBeNull();
+    const [{ id }] = (await storage.list(personaType)) as [Persona];
+    const text = screen.getByLabelText("What it remembers");
+    await user.type(text, "Keeps hens");
+    await user.tab();
+    await act(() => keepFact(id, { text: "Has a boat", correction: false }));
+    await user.type(screen.getByLabelText("Something it remembers"), " in Trieste");
+    await user.click(button("Show the text"));
+    expect(screen.getByText(/<usermemory>\s+Keeps hens\s+- Has a boat in Trieste\s+<\/usermemory>/, { selector: "p" })).toBeVisible();
+    await user.click(button("Forget: Has a boat in Trieste"));
+    expect(screen.queryByText("New")).toBeNull();
+    expect(button("Look through all chats")).toBeDisabled();
+    await user.click(button("Forget everything"));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Forget everything" }));
+    await waitFor(() => expect(text).toHaveValue(""));
+    await user.click(toggle("Remembers things"));
+    expect(screen.queryByLabelText("What it remembers")).toBeNull();
   });
 });
 

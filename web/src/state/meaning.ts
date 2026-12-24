@@ -2,7 +2,7 @@
 import { type Engine, hashOf, type Hit, indexDocument, isCurrent, modelId, search, startEngine } from "@chatsuki/embeddings";
 import { create } from "zustand";
 import { type Meaning, meaningType } from "../meaning/records";
-import { type Note, noteType, titleOf } from "../notes/note";
+import { isMemoryVault, type Note, noteType, titleOf } from "../notes/note";
 import type { Storage } from "../storage/records";
 import { startWorker } from "../workers";
 import { useNotes } from "./notes";
@@ -123,8 +123,11 @@ const allMeanings = () =>
 async function unread(): Promise<Note[]> {
   const known = await allMeanings();
   const left: Note[] = [];
-  for (const note of useNotes.getState().notes) {
-    if (read.has(note) || note.text.trim() === "") continue;
+  const { notes, vaults } = useNotes.getState();
+  // Nobody searches a memory.
+  const memories = new Set(vaults.filter(isMemoryVault).map((v) => v.id));
+  for (const note of notes) {
+    if (memories.has(note.vault) || read.has(note) || note.text.trim() === "") continue;
     const meaning = known.get(note.id);
     if (meaning && isCurrent(meaning, await hashOf(documentOf(note)))) read.add(note);
     else left.push(note);

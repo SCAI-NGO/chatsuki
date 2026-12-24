@@ -28,6 +28,8 @@ export interface Chat {
   tools: string[];
   /** The last message of what is shown. */
   tip: string | null;
+  /** Up to when what the user wrote has been looked through for the persona's memory. */
+  learnedUntil: number;
   usedAt: number;
   createdAt: number;
   /** Since when it is in the trash. */
@@ -76,6 +78,7 @@ const chatFields: Fields<Chat> = {
   vaults: [[], isGrants],
   tools: [[], isTools],
   tip: [null, textOrNull],
+  learnedUntil: [0, number],
   usedAt: [0, number],
   createdAt: [0, number],
   deletedAt: notDeleted,
@@ -89,7 +92,7 @@ export const chatType = recordType<Chat>("chats", chatFields, {
     const later = mine.usedAt >= theirs.usedAt ? mine : theirs;
     // A title and where it is from belong together, and the user's word stands.
     const { title, named } = mine.named === "user" || theirs.named !== "user" ? mine : theirs;
-    return { ...(both.has("tip") && { tip: later.tip }), ...((both.has("title") || both.has("named")) && { title, named }) };
+    return { ...(both.has("tip") && { tip: later.tip }), ...(both.has("learnedUntil") && { learnedUntil: Math.max(mine.learnedUntil ?? 0, theirs.learnedUntil ?? 0) }), ...((both.has("title") || both.has("named")) && { title, named }) };
   },
 });
 

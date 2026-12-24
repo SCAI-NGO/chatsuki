@@ -261,13 +261,13 @@ export function readChatsundere(files: Files, blobs: ReadonlyMap<string, Blob>, 
     const made = (artefacts.get(p.id) ?? []).filter((a) => a.kind === "text");
     const remembered = {
       bodies: (bodies.get(p.id) ?? []).filter((b) => text(b.content).trim()).map((b) => ({ id: text(b.id), text: text(b.content), version: number(b.version) ?? 0, at: time(b.createdAt) ?? 0 })),
-      entries: (journal.get(p.id) ?? []).filter((e) => text(e.content).trim()).map((e) => ({ text: text(e.content), at: time(e.createdAt) ?? 0, about: text(e.category), waits: e.state === "uncommitted" })),
+      entries: (journal.get(p.id) ?? []).filter((e) => text(e.content).trim()).map((e) => ({ text: text(e.content), at: time(e.createdAt) ?? 0, about: text(e.category), waits: e.state === "uncommitted", open: e.state !== "archived" })),
     };
     const remembers = remembered.bodies.length + remembered.entries.length > 0;
     if (made.length > 0 || remembers) {
       const vault = addVault(parcel, { id: thingsOf(p.id), name: t("import.vaultOf", { name: persona.name || t("gallery.unnamed"), from: parcel.from }), about: t("import.vaultAbout"), adult: persona.adult, createdAt: persona.createdAt });
       if (remembers) {
-        addMemory(parcel, vault, remembered);
+        addMemory(parcel, p.id, vault, remembered);
         if (persona.memory) persona.vaults.push({ vault, access: "read" });
       }
       for (const a of made) {
@@ -297,7 +297,7 @@ export function readChatsundere(files: Files, blobs: ReadonlyMap<string, Blob>, 
     const own = [...(messages.get(c.id) ?? [])].sort(inOrder);
     const said = own.map((m) => saidFrom(m, pills, attached.get(text(m.id)) ?? [], shown, drawn, parcel)).filter((s) => s !== null);
     const marks = own.filter((m) => m.bookmarked === true).map((m) => ({ message: text(m.id), name: text(m.bookmarkLabel) }));
-    addTalk(parcel, { id: c.id, persona: text(c.personaId), title: text(c.title), vaults: grantsFrom(c.libraryIds), createdAt: time(c.createdAt) ?? 0 }, said, marks);
+    addTalk(parcel, { id: c.id, persona: text(c.personaId), title: text(c.title), learnedUntil: Math.max(0, ...own.filter((m) => text(m.id) <= text(c.lastExtractedMessageId)).map((m) => time(m.createdAt) ?? 0)), vaults: grantsFrom(c.libraryIds), createdAt: time(c.createdAt) ?? 0 }, said, marks);
   }
 
   const placed = new Set(parcel.talks.flatMap((k) => [...k.pictures.values()].flat().map((p) => p.id)));
