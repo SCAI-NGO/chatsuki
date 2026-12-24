@@ -105,6 +105,7 @@ export default {
       web: "Ametafuta “{{what}}” kwenye wavuti",
       page: "Amesoma ukurasa kwenye {{what}}",
       used: "Ametumia {{what}}",
+      expert: "Amemuuliza mtaalamu {{what}}",
     },
     more: "Zaidi",
     bookmark: "Weka alamisho",
@@ -523,7 +524,6 @@ export default {
     options: {
       helper: "Msaidizi wa nyuma",
       helperGreeting: "Ujumbe wa kwanza kutoka kwa msaidizi",
-      expert: "Uliza mtaalamu",
     },
     needs: {
       models: "Baadaye",
@@ -577,6 +577,22 @@ export default {
     always: "{{name}} anaweza kufanya hivi wakati wote.",
     notConnected: "Unganisha kwanza huduma ya kutafuta.",
     toSettings: "Nenda kwenye Zana",
+  },
+  expert: {
+    title: "Uliza mtaalamu",
+    text: "Mhusika asipojua vya kutosha, anaweza kuuliza modeli yenye uwezo zaidi na kutumia jibu lake katika jibu lake mwenyewe. Swali lake tu ndilo huenda huko: si mazungumzo yako, wala ulichoandika kuhusu mhusika na kukuhusu wewe.",
+    choose: "Chagua mtaalamu",
+    none: "Bila mtaalamu",
+    web: "Mtaalamu anaweza kutafuta kwenye wavuti",
+    webText: "Kwa maswali kuhusu mambo ya karibuni. Unaona alichotafuta.",
+    webNot: "Kwa hili modeli yake lazima iweze kutumia zana. Ikague kwanza, au chagua nyingine.",
+    who: "Nani anaweza kumuuliza mtaalamu",
+    allow: "Muulize mtaalamu",
+    allowText: "Kwa maswali magumu, {{model}} huulizwa. Unaona kila swali na kila jibu.",
+    notChosen: "Chagua mtaalamu kwanza.",
+    thinks: "{{model}} inafikiri",
+    answers: "{{model}} inajibu",
+    searches: "{{model}} inatafuta kwenye wavuti",
   },
   mcp: {
     title: "Seva za MCP",

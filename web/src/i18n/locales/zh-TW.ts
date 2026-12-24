@@ -105,6 +105,7 @@ export default {
       web: "在網路上搜尋「{{what}}」",
       page: "讀了{{what}}上的頁面",
       used: "使用了{{what}}",
+      expert: "請教了專家 {{what}}",
     },
     more: "更多",
     bookmark: "加入書籤",
@@ -523,7 +524,6 @@ export default {
     options: {
       helper: "背景助手",
       helperGreeting: "由助手寫開場訊息",
-      expert: "請教專家",
     },
     needs: {
       models: "之後",
@@ -577,6 +577,22 @@ export default {
     always: "{{name}}隨時都可以這麼做。",
     notConnected: "請先連接搜尋服務。",
     toSettings: "前往工具",
+  },
+  expert: {
+    title: "請教專家",
+    text: "角色所知不足時，可以請教更強的模型，並把答案融入自己的回答。送過去的只有問題：不包括你們的聊天，也不包括你為角色和自己寫下的內容。",
+    choose: "選擇專家",
+    none: "不使用專家",
+    web: "專家可以搜尋網路",
+    webText: "用於詢問近期的事。你看得到它查了什麼。",
+    webNot: "這需要模型能使用工具。請先檢查它，或改選其他模型。",
+    who: "誰可以請教專家",
+    allow: "請教專家",
+    allowText: "遇到困難的問題時會詢問{{model}}。每個問題和每個答案你都看得到。",
+    notChosen: "請先選擇專家。",
+    thinks: "{{model}}正在思考",
+    answers: "{{model}}正在回答",
+    searches: "{{model}}正在搜尋網路",
   },
   mcp: {
     title: "MCP 伺服器",

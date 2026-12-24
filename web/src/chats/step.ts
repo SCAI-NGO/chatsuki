@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/** Something an expert looked up for its answer. */
+export interface Looked {
+  tool: string;
+  what: string;
+  ok: boolean;
+}
+
 /** One thing a persona did with a tool while it answered. */
 export interface Step {
   /** Our own, not the model's: some servers want exactly nine letters and digits, and models repeat theirs. */
@@ -8,8 +15,10 @@ export interface Step {
   input: Record<string, string>;
   /** The whole input as JSON, where not all of it is text. */
   args?: string;
-  /** What it is called for people, where the tool isn't one of ours. */
+  /** What it is called for people, where the tool isn't one of ours; or whom it asked. */
   by?: string;
+  /** What the expert it asked looked up. */
+  looked?: Looked[];
   /** What the model was told. */
   result: string;
   ok: boolean;
@@ -33,6 +42,7 @@ export const isSteps = (v: unknown): v is Step[] =>
       Object.values(s.input).every((i) => typeof i === "string") &&
       (s.args === undefined || typeof s.args === "string") &&
       (s.by === undefined || typeof s.by === "string") &&
+      (s.looked === undefined || (Array.isArray(s.looked) && s.looked.every((l: Partial<Looked> | null) => typeof l?.tool === "string" && typeof l.what === "string" && typeof l.ok === "boolean"))) &&
       typeof s.result === "string" &&
       typeof s.ok === "boolean" &&
       (s.note === null || typeof s.note === "string") &&
