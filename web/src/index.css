@@ -111,10 +111,44 @@
   background: radial-gradient(currentColor 1.5px, transparent 1.7px) 0 0 / 7px 7px;
 }
 
+/* An emoji shower (shower/): each emoji has its own numbers. */
+.shower > * {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  font-size: var(--size);
+  line-height: 1;
+  opacity: 0;
+  animation: fall var(--time) var(--after) linear;
+}
+@keyframes fall {
+  from {
+    transform: translate(0, -3rem) rotate(0);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--drift), 100vh) rotate(var(--turn));
+    opacity: 0;
+  }
+}
+@keyframes appear {
+  50% {
+    opacity: 0.9;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
     transition: none !important;
+  }
+  /* Nothing moves: a few that come and go. */
+  .shower > * {
+    top: var(--y);
+    animation: appear var(--time) var(--after) ease-in-out !important;
   }
 }
 

@@ -18,6 +18,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **Files and notes in a chat.** Give a text file, code, a table as CSV or one of your notes along with a message: with the plus sign, by pasting or by dropping it. A tap shows what was in it.
 - **Code and formulas.** Code has colours and is copied or saved as a file with one tap, and formulas are drawn as in a book.
 - **Previews.** A web page a persona wrote runs in the chat after a tap, and Mermaid diagrams are drawn in your colours. A page like that is shut in: it can't see your data or load anything from the internet.
+- **Emoji showers.** When a moment calls for it, a persona lets emojis fall over the screen, as in Chatsundere. When the answer is read aloud they fall as their place is heard. A switch under Appearance turns them off, and who wants less motion sees a few that only come and go.
 - **Bookmarks.** Mark a message, give the mark a name, and find it again from the chat, from Chats or by the search. A list of what you wrote takes you to any place in a long chat.
 - **New chat from here.** Go on from any message in a chat of its own, and the first one stays as it is.
 - **Take it with you.** Save a message as a note in a vault, or a whole chat as a Markdown file.
@@ -46,6 +47,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **A device lost?** One button signs out all others and changes the key.
 - **App lock.** With a passphrase set, Chatsuki opens only with it or with your recovery key. It locks when you close it, after a time without use, and at a press. What you were typing is there again afterwards.
 - **Trash.** Deleted personas, vaults, notes and chats stay for 30 days and come back with one tap, on every connected device, with everything that belongs to them. Or delete them for good right away.
+- **Bring your chats along.** Settings, Import, reads your file from Chatsundere, Chatsune, ChatGPT or Grok, on your device only. From Chatsundere everything comes in one go: personas, chats, libraries, projects, and what each persona remembers, as notes you can read. Import a newer file later and only what is new is added. Pictures and films stay in the file for now, and the page says so.
 - **Backup.** One encrypted file with everything in it, to keep elsewhere and bring back on any device. Chatsuki reminds you when it is time for one.
 - **Delete everything** destroys the key and all data in a browser in one step.
 - **Encrypted from the start.** Everything is sealed before the browser stores it. The server gets nothing and logs nothing.

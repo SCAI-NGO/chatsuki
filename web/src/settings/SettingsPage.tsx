@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Archive, AudioLines, ChevronRight, Cpu, Info, Lock, LockKeyhole, MonitorSmartphone, Palette, Trash2, UserRound } from "lucide-react";
+import { Archive, AudioLines, ChevronRight, Cpu, Import as ImportIcon, Info, Lock, LockKeyhole, MonitorSmartphone, Palette, Trash2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, useParams } from "react-router-dom";
 import { needsAttention, useConnection } from "../state/connection";
@@ -10,6 +10,7 @@ import { About } from "./About";
 import { Appearance } from "./Appearance";
 import { Backup } from "./Backup";
 import { Devices } from "./Devices";
+import { Import } from "./Import";
 import { Models } from "./Models";
 import { Privacy } from "./Privacy";
 import { Trash } from "./Trash";
@@ -24,6 +25,7 @@ export const settingsSections = [
   { id: "privacy", Icon: Lock, Section: Privacy },
   { id: "devices", Icon: MonitorSmartphone, Section: Devices },
   { id: "backup", Icon: Archive, Section: Backup },
+  { id: "import", Icon: ImportIcon, Section: Import },
   { id: "trash", Icon: Trash2, Section: Trash },
   { id: "about", Icon: Info, Section: About },
 ] as const;
