@@ -105,6 +105,7 @@ export default {
       web: "ウェブで「{{what}}」を検索しました",
       page: "{{what}}のページを読みました",
       used: "{{what}}を使用",
+      expert: "専門家に質問しました {{what}}",
     },
     more: "その他",
     bookmark: "ブックマークする",
@@ -545,7 +546,6 @@ export default {
     options: {
       helper: "裏方の助手",
       helperGreeting: "助手による最初のメッセージ",
-      expert: "専門家に聞く",
     },
     needs: {
       models: "今後",
@@ -599,6 +599,22 @@ export default {
     always: "{{name}}はいつでもこれを使えます。",
     notConnected: "先に検索サービスを接続してください。",
     toSettings: "ツールへ",
+  },
+  expert: {
+    title: "専門家に聞く",
+    text: "ペルソナの知識では足りないとき、より高性能なモデルに質問し、その答えを自分の回答に取り入れられます。送られるのは質問だけです。チャットも、ペルソナや自分について書いた内容も送られません。",
+    choose: "専門家を選ぶ",
+    none: "専門家なし",
+    web: "専門家がウェブを検索してよい",
+    webText: "最近の事柄についての質問に使います。調べた内容は表示されます。",
+    webNot: "そのためには、モデルがツールを使える必要があります。先に確認するか、別のモデルを選んでください。",
+    who: "専門家に聞いてよい相手",
+    allow: "専門家に聞く",
+    allowText: "難しい質問は{{model}}に聞きます。質問と答えはすべて表示されます。",
+    notChosen: "先に専門家を選んでください。",
+    thinks: "{{model}}が考えています",
+    answers: "{{model}}が答えています",
+    searches: "{{model}}がウェブを検索しています",
   },
   mcp: {
     title: "MCPサーバー",

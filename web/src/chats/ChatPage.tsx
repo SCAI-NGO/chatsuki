@@ -23,6 +23,7 @@ import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
 import { dropUnsentPictures, takePicture } from "../state/pictures";
 import { useShownPersonas, useShownVaults } from "../state/privacy";
 import { useSearchers } from "../tools/web/services";
+import { useExpert } from "../tools/expert/services";
 import { AskingCard } from "../tools/mcp/AskingCard";
 import { useMcp } from "../tools/mcp/services";
 import { ToolSwitches } from "../tools/ToolSwitches";
@@ -150,8 +151,9 @@ function ToolsShut({ chat, persona }: { chat: Chat; persona: Persona }) {
   const check = useModels((m) => m.checks.get(model ? knownId(model) : ""));
   const offered = useModels((m) => m.offered.get(connection ?? ""));
   const web = useSearchers().now && mayUse(chat, persona, "web");
+  const expert = useExpert() && mayUse(chat, persona, "expert");
   const server = useMcp((m) => m.servers.some((s) => mayUse(chat, persona, s.id)));
-  if (!model || (!web && !server && openVaults(vaults, persona.vaults, chat.vaults).length === 0) || (profile && canUseTools(profile, effort))) return null;
+  if (!model || (!web && !expert && !server && openVaults(vaults, persona.vaults, chat.vaults).length === 0) || (profile && canUseTools(profile, effort))) return null;
   // On one's own hardware it is looked at with the next message, if it isn't just now; unless that failed.
   if (!profile && (!offered || offered === "asking" || (isFree(model) && !(check && "trouble" in check)))) return null;
   const name = persona.name || t("gallery.unnamed");
@@ -614,7 +616,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
             </Button>
           )}
           {shown.map(message)}
-          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} describes={coming.describes && eyes ? shortModel(eyes.model) : undefined} />}
+          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} expert={coming.expert} describes={coming.describes && eyes ? shortModel(eyes.model) : undefined} />}
           <AskingCard chat={chat.id} persona={persona.name || t("gallery.unnamed")} />
           {!busy && hasModel && (failed || last?.by === "user") && (
             <div className="grid justify-items-start gap-3 rounded-2xl bg-side px-4 py-3.5">

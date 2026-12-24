@@ -10,7 +10,7 @@ Somebody shows a persona a picture: takes a photo, chooses a file, pastes a scre
 
 ## 2. What is kept
 
-Each picture is a record of its own ([ADR 0031](../../adr/0031-a-picture-fits-into-one-sealed-record.md)), small enough to sync like any other.
+Each picture is a record of its own ([ADR 0032](../../adr/0032-a-picture-fits-into-one-sealed-record.md)), small enough to sync like any other.
 
 - **`pictures`**: the picture. Drawn anew in the browser: at most 1568 pixels on its longest side, JPEG on white, at most 700,000 bytes; quality goes down first, then the size. Camera data and place are gone with that. The original isn't kept.
 - **`sights`**: what another model saw in it, with the model's name. A record apart, so that a description doesn't send the picture anew.

@@ -1,4 +1,4 @@
-# 0031: A picture fits into one sealed record
+# 0032: A picture fits into one sealed record
 
 - **Date:** 2026-12-24
 - **Status:** Accepted

@@ -105,6 +105,7 @@ export default {
       web: "웹에서 “{{what}}” 검색함",
       page: "{{what}}의 페이지를 읽음",
       used: "{{what}} 사용",
+      expert: "전문가에게 물음 {{what}}",
     },
     more: "더 보기",
     bookmark: "북마크 추가",
@@ -545,7 +546,6 @@ export default {
     options: {
       helper: "백그라운드 도우미",
       helperGreeting: "도우미가 쓰는 첫 메시지",
-      expert: "전문가에게 묻기",
     },
     needs: {
       models: "나중에",
@@ -599,6 +599,22 @@ export default {
     always: "{{name}}에게는 항상 허용되어 있습니다.",
     notConnected: "먼저 검색 서비스를 연결하세요.",
     toSettings: "도구로 이동",
+  },
+  expert: {
+    title: "전문가에게 묻기",
+    text: "페르소나가 충분히 알지 못할 때 더 뛰어난 모델에게 묻고 그 답을 자신의 답변에 담을 수 있습니다. 그쪽으로는 질문만 갑니다. 채팅도, 페르소나와 자신에 대해 쓴 내용도 가지 않습니다.",
+    choose: "전문가 선택",
+    none: "전문가 없음",
+    web: "전문가가 웹을 검색해도 됨",
+    webText: "최근 일에 관한 질문에 씁니다. 무엇을 찾아봤는지 보입니다.",
+    webNot: "그러려면 모델이 도구를 쓸 수 있어야 합니다. 먼저 확인하거나 다른 모델을 고르세요.",
+    who: "전문가에게 물어도 되는 페르소나",
+    allow: "전문가에게 묻기",
+    allowText: "어려운 질문은 {{model}}에 묻습니다. 모든 질문과 답이 보입니다.",
+    notChosen: "먼저 전문가를 선택하세요.",
+    thinks: "{{model}} 생각 중",
+    answers: "{{model}} 답변 중",
+    searches: "{{model}} 웹 검색 중",
   },
   mcp: {
     title: "MCP 서버",

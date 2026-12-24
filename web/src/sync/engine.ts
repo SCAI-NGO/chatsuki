@@ -19,7 +19,7 @@ const cursorId = "cursor";
 /** The most items one write may have, and how many bytes: less than Hestia takes, as sealing adds some. */
 const batchItems = 100;
 const batchBytes = 4_000_000;
-/** The largest record, as JSON. What could be larger is made to fit (ADR 0031). */
+/** The largest record, as JSON. What could be larger is made to fit (ADR 0032). */
 export const largestRecord = 1_000_000;
 /** What a value takes once it is sealed: padded to the next power of two. */
 const sealedSize = (bytes: number) => 2 ** Math.ceil(Math.log2(Math.max(1024, bytes + 200)));

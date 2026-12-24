@@ -13,6 +13,8 @@ import { aboutWeb } from "../tools/web/toolbox";
 import { useSearchers } from "../tools/web/services";
 import { useMcp } from "../tools/mcp/services";
 import { aboutMcp } from "../tools/mcp/toolbox";
+import { useExpert } from "../tools/expert/services";
+import { aboutExpert } from "../tools/expert/toolbox";
 import { ToolSwitches } from "../tools/ToolSwitches";
 import { composeInstructions } from "../prompt/compose";
 import { EffortChoice, ModelList } from "../models/ModelList";
@@ -156,7 +158,6 @@ function ToolsSection({ persona, change }: EditorProps) {
 const later = [
   ["helper", "models"],
   ["helperGreeting", "models"],
-  ["expert", "models"],
 ] as const;
 
 /** Its own model, or the one of the settings. */
@@ -246,6 +247,7 @@ function ToldSection({ persona }: EditorProps) {
   const general = useData((d) => d.general);
   const vaults = useShownVaults();
   const web = useSearchers().now && persona.tools.includes("web");
+  const expert = useExpert() && persona.tools.includes("expert");
   const servers = useMcp((m) => m.servers).filter((s) => persona.tools.includes(s.id));
   const { shower } = useLook();
   const [shown, setShown] = useState(false);
@@ -257,7 +259,7 @@ function ToldSection({ persona }: EditorProps) {
       </Button>
       {shown && (
         <p lang="en" className="mt-3 rounded-xl bg-side px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb, ...servers.map(aboutMcp)].filter(Boolean).join("\n\n"), shower)}
+          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb, expert && aboutExpert, ...servers.map(aboutMcp)].filter(Boolean).join("\n\n"), shower)}
         </p>
       )}
     </div>

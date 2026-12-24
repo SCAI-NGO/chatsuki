@@ -9,7 +9,7 @@ import type { Pictured } from "../pictures/picture";
 import { Pictures } from "../pictures/Pictures";
 import type { Persona } from "../personas/persona";
 import { toggleBookmark, useBookmarks } from "../state/bookmarks";
-import { showVersion } from "../state/chats";
+import { type Coming, showVersion } from "../state/chats";
 import { Said } from "../teal/Said";
 import { Button, IconButton, TextArea } from "../ui/controls";
 import { type Attached, givenBy } from "./attached";
@@ -236,15 +236,15 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
 });
 
 /** An answer while it comes. */
-export function ComingAnswer({ persona, thinking, text, steps, checks, describes }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean; /** The model that is just describing a picture. */ describes?: string }) {
+export function ComingAnswer({ persona, thinking, text, steps, checks, expert, describes }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean; expert?: Coming["expert"]; /** The model that is just describing a picture. */ describes?: string }) {
   const { t } = useTranslation();
   return (
     <Article persona={persona} thinking={thinking} thinksNow={!text} text={text} steps={steps} whole>
-      {((!thinking && !text) || steps.at(-1)?.at === text.length) && (
+      {(expert || (!thinking && !text) || steps.at(-1)?.at === text.length) && (
         <p role="status" className="flex items-center gap-1.5 py-2">
-          <span className={checks || describes ? "pr-1.5 text-sm text-ink2" : "sr-only"}>{checks ? t("models.checking") : describes ? t("talk.describing", { model: describes }) : t("talk.waiting", { name: persona.name })}</span>
+          <span className={expert || checks || describes ? "min-w-0 pr-1.5 text-sm text-ink2 [overflow-wrap:anywhere]" : "sr-only"}>{expert ? t(`expert.${expert.doing}`, { model: expert.name }) : checks ? t("models.checking") : describes ? t("talk.describing", { model: describes }) : t("talk.waiting", { name: persona.name })}</span>
           {[0, 1, 2].map((n) => (
-            <span key={n} style={{ animationDelay: `${n * 0.2}s` }} className="size-2 animate-pulse rounded-full bg-spot" />
+            <span key={n} style={{ animationDelay: `${n * 0.2}s` }} className="size-2 flex-none animate-pulse rounded-full bg-spot" />
           ))}
         </p>
       )}

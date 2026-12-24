@@ -40,7 +40,7 @@ export async function drawPortrait(file: File): Promise<Drawn> {
 export const mostPictureBytes = 700_000;
 const largestFile = 50 * 1024 * 1024;
 
-/** A picture for a chat, likewise drawn anew: as large as models look at, as JPEG, which all of them read (ADR 0031). */
+/** A picture for a chat, likewise drawn anew: as large as models look at, as JPEG, which all of them read (ADR 0032). */
 export async function drawPicture(file: Blob): Promise<Drawn & { width: number; height: number }> {
   if (file.size > largestFile) throw new PictureTooLarge();
   const bitmap = await createImageBitmap(file);

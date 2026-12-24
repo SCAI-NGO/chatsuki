@@ -105,6 +105,7 @@ export default {
       web: "Ha cercato «{{what}}» sul web",
       page: "Ha letto una pagina su {{what}}",
       used: "Ha usato {{what}}",
+      expert: "Ha chiesto all’esperto {{what}}",
     },
     more: "Altro",
     bookmark: "Aggiungi segnalibro",
@@ -545,7 +546,6 @@ export default {
     options: {
       helper: "Aiutante in background",
       helperGreeting: "Primo messaggio dall'aiutante",
-      expert: "Chiedere a un esperto",
     },
     needs: {
       models: "Più avanti",
@@ -599,6 +599,22 @@ export default {
     always: "{{name}} può sempre farlo.",
     notConnected: "Collega prima un servizio di ricerca.",
     toSettings: "Vai a Strumenti",
+  },
+  expert: {
+    title: "Chiedere a un esperto",
+    text: "Quando una persona non ne sa abbastanza, può chiedere a un modello più potente e inserire la risposta nella propria. Lì va solo la sua domanda: non la tua chat, né ciò che hai scritto sulla persona e su di te.",
+    choose: "Scegli l’esperto",
+    none: "Nessun esperto",
+    web: "L’esperto può cercare sul web",
+    webText: "Per domande su cose recenti. Vedi che cosa ha consultato.",
+    webNot: "Per questo il suo modello deve saper usare gli strumenti. Verificalo prima, oppure scegline un altro.",
+    who: "Chi può chiedere all’esperto",
+    allow: "Chiedere all’esperto",
+    allowText: "Per le domande difficili viene interpellato {{model}}. Vedi ogni domanda e ogni risposta.",
+    notChosen: "Scegli prima un esperto.",
+    thinks: "{{model}} sta pensando",
+    answers: "{{model}} sta rispondendo",
+    searches: "{{model}} sta cercando sul web",
   },
   mcp: {
     title: "Server MCP",
