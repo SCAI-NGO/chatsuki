@@ -68,6 +68,8 @@ export interface Vaulted extends Storage {
   edit(places: readonly Place[], work: (rows: (Row | undefined)[]) => readonly (Place & { row: Row | null })[]): Promise<void>;
   /** Every record a type keeps, with fields this version doesn't know. */
   rows(collection: string): Promise<Row[]>;
+  /** The ids of all records of a collection. Only those that aren't among `known` are opened, a few at a time. */
+  ids(collection: string, known?: Iterable<string>): Promise<string[]>;
   /** Calls back after every write, of this tab as well. */
   follow(heard: (places: readonly Place[]) => void): () => void;
   /** Tells the other tabs. */
@@ -78,6 +80,8 @@ export interface Vaulted extends Storage {
 
 /** Enough that thousands go quickly, few enough that other writing gets its turn. */
 const addedAtOnce = 200;
+/** Records that may be large. */
+const openedAtOnce = 20;
 
 /** Whether it belongs into a backup: what is about this device's connection means nothing elsewhere. */
 const ofPerson = (r: SealedRecord) => !connectionCollections.includes(r.collection);
@@ -344,6 +348,21 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
       if (changed.length > 0) watchers.forEach((w) => w(changed));
     },
     rows: (collection) => steady(async (vault) => Promise.all((await db.list(collection)).map(async (r) => (await openRecord(vault, r)) as Row))),
+    ids: (collection, known = []) =>
+      steady(async (vault) => {
+        const names = new Map(await Promise.all([...known].map(async (id) => [await recordId(vault, collection, id), id] as const)));
+        const kept = await db.names(collection);
+        const strangers = kept.filter((name) => !names.has(name));
+        for (let from = 0; from < strangers.length; from += openedAtOnce) {
+          await Promise.all(
+            strangers.slice(from, from + openedAtOnce).map(async (name) => {
+              const record = await db.get(collection, name);
+              if (record) names.set(name, ((await openRecord(vault, record)) as Row).id);
+            }),
+          );
+        }
+        return kept.flatMap((name) => names.get(name) ?? []);
+      }),
     follow(heard) {
       followers.add(heard);
       return () => followers.delete(heard);

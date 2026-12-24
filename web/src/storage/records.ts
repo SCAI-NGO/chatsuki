@@ -31,6 +31,8 @@ export interface SyncRule<T extends Kept> {
   needs?(row: T): Place[];
   /** What this record is a part of: it goes with it, also if it was written elsewhere at the same time. */
   partOf?(row: T): Place;
+  /** The same, where the id says it: for records so large that nobody wants to open all of them to find out. */
+  partOfId?: { collection: string; from(id: string): string };
   /** Deleted stays deleted, also if somebody changed it elsewhere. Without it, what was changed comes back. */
   deletionWins?: boolean;
   /** Has the last word on fields (`both`) that two devices changed, where the last change isn't the right one. */

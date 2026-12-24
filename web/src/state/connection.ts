@@ -276,13 +276,16 @@ async function newKey(secret: string): Promise<string> {
 async function dropOwn(): Promise<void> {
   for (const type of syncedTypes) {
     if (type.collection === recoveryType.collection) continue;
-    const ids = (await storage.rows(type.collection)).map((r) => r.id).filter((id) => !type.sync?.only || type.sync.only.includes(id));
+    const ids = (await storage.ids(type.collection)).filter((id) => !type.sync?.only || type.sync.only.includes(id));
     await removeAll(type.collection, ids);
   }
 }
 const removeAll = async (collection: string, ids: readonly string[]) => {
-  const places = ids.map((id) => ({ collection, id }));
-  if (places.length > 0) await storage.edit(places, () => places.map((p) => ({ ...p, row: null })));
+  // Pictures are large, and all of one step is in memory at once.
+  for (let from = 0; from < ids.length; from += 50) {
+    const places = ids.slice(from, from + 50).map((id) => ({ collection, id }));
+    await storage.edit(places, () => places.map((p) => ({ ...p, row: null })));
+  }
 };
 
 function startSyncing(): void {
