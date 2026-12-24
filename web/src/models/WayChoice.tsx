@@ -12,11 +12,20 @@ export function WayChoice({ way, change, address }: { way: Way; change: (way: Wa
   const name = useId();
   const { offered, asked } = useWays();
   useEffect(() => void loadWays(), []);
+  // Its address is made up for this way, so it has no other.
+  if (way.by === "service")
+    return (
+      <div className="leading-snug">
+        <h4 className="pb-1.5 text-sm font-semibold text-ink3">{t("models.way")}</h4>
+        <p className="font-semibold [overflow-wrap:anywhere]">{way.at}</p>
+        <p className="text-sm text-ink3">{t("models.wayHome")}</p>
+      </div>
+    );
   if (offered.length === 0 && way.by === "direct") return null;
   const plain = address?.startsWith("http:");
   const rows = [
     { way: direct, label: t("models.wayDirect"), text: t("models.wayDirectText"), closed: false },
-    ...offered.map((o) => ({ way: o.way, label: o.name, text: plain ? t("models.wayPlain") : `${o.online ? "" : `${t("models.wayOffline")}. `}${o.reads ? t("models.wayReads") : t("models.wayHome")}`, closed: Boolean(plain) })),
+    ...offered.map((o) => ({ way: o.way, label: o.name, text: plain ? t(o.way.by === "home" ? "models.wayPlainHome" : "models.wayPlain") : `${o.online ? "" : `${t("models.wayOffline")}. `}${o.reads ? t("models.wayReads") : t("models.wayHome")}`, closed: Boolean(plain) })),
   ];
   // The chosen one is gone, and nobody must take the direct one for it.
   if (asked && !rows.some((r) => sameWay(r.way, way))) rows.push({ way, label: t("trouble.away"), text: t("trouble.awayWhy"), closed: false });

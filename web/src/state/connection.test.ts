@@ -5,7 +5,7 @@ import type { Kdf } from "@chatsuki/crypto";
 import { newRecoveryKey, readRecoveryKey, writeRecoveryKey } from "@chatsuki/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newPersona, personaType } from "../personas/persona";
-import { allow, loadWays, useWays, via } from "../net/ways";
+import { allow, type HomeService, loadServices, loadWays, useWays, via } from "../net/ways";
 import { openStorage, type PasskeyAnswer, type Vaulted } from "../storage/sealed";
 import { type Arrival, codeIn, takeArrival } from "../sync/arrival";
 import { FakeAccount, fakeHestia, recoveryKeys } from "../sync/fakeHestia";
@@ -411,6 +411,41 @@ describe("calls through the server", () => {
     await unlinkHome("k3");
     expect(useWays.getState().offered.map((o) => o.way)).toEqual([way]);
     await expect(via(home)(address)).rejects.toMatchObject({ trouble: "away" });
+  });
+
+  it("reach a service at home only by its own computer, and nobody else when that is off", async () => {
+    const device = new Device();
+    await device.load();
+    await device.signIn();
+    await proceed({ passphrase, saved: true });
+    await synced();
+    const ollama = { id: "s1", name: "Ollama", classes: ["llm::ollama"] };
+    const attic = { name: "Attic", online: true, linked: true, services: [ollama] };
+    world.signedIn.homes.set("k3", attic);
+    world.signedIn.homes.set("k4", { name: "Cellar", online: true, linked: true, services: [ollama] });
+    world.signedIn.homes.set("k5", { name: "Shed", online: true, linked: false, services: [ollama] });
+    await device.load();
+    await loadServices();
+    const { services } = useWays.getState();
+    expect(services).toEqual(["Attic", "Cellar"].map((at, n) => ({ way: { by: "service", home: `k${n + 3}`, id: "s1", name: "Ollama", at }, address: "https://s1.home.invalid", speaks: ["llm::ollama"] })));
+    const [, { way: cellar, address: there }] = services as [HomeService, HomeService];
+    // Allowed at home already: nobody is asked again, and the server hears no address.
+    await allow(cellar, there);
+    expect([...world.signedIn.wanted]).toEqual([]);
+
+    // Another visit, which has only what the record says.
+    await device.load();
+    expect(await (await via({ ...cellar })(`${there}/api/tags`)).text()).toBe("Cellar: Ollama /api/tags");
+    const { way } = services[0]!;
+    attic.online = false;
+    await expect(via(way)(`${there}/api/tags`)).rejects.toMatchObject({ trouble: "away" });
+    attic.online = true;
+    expect(await (await via(way)(`${there}/api/tags`)).text()).toBe("Attic: Ollama /api/tags");
+    attic.services = [];
+    await expect(via(way)(`${there}/api/tags`)).rejects.toMatchObject({ trouble: "away" });
+    await disconnect();
+    expect(useWays.getState().services).toEqual([]);
+    await expect(via(cellar)(there)).rejects.toMatchObject({ trouble: "away" });
   });
 
   it.each([

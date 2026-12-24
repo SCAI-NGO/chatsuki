@@ -37,7 +37,8 @@ it("says why an address without https goes only directly", async () => {
   render(<WayChoice way={direct} change={() => {}} address="http://localhost:11434" />);
   const attic = await screen.findByRole("radio", { name: /Attic/ });
   expect(attic).toBeDisabled();
-  expect(attic).toHaveAccessibleDescription(/https/);
+  expect(attic).toHaveAccessibleDescription(/https.*service in the program there/);
+  expect(screen.getByRole("radio", { name: /hestia\.example/ })).not.toHaveAccessibleDescription(/service/);
 });
 
 it("doesn't pass a way that has gone off as the direct one", async () => {
