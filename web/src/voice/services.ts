@@ -2,7 +2,7 @@
 import { type Access, listeners, pick, type ServiceId, serviceIds, services, type Speaker, speakers, SpeechError, streamWords, transcribe as ask, tryKey, type VoiceList, voicesOf, wav, type WordStream } from "@chatsuki/voice";
 import { create } from "zustand";
 import type { Connection } from "../models/records";
-import { direct, via } from "../net/ways";
+import { allow, direct, sameWay, via, type Way } from "../net/ways";
 import type { Persona } from "../personas/persona";
 import { useModels } from "../state/models";
 import type { Storage } from "../storage/records";
@@ -10,9 +10,13 @@ import type { Spoken } from "./cutter";
 import { type VoiceFailure, voiceFailure } from "./failure";
 import { isKnownKey, speechKeyType, type VoiceRef, type VoiceSettings, voiceSettingsId, voiceType } from "./records";
 
+interface Entry {
+  key: string;
+  way: Way;
+}
 interface Speech {
-  /** The keys given for speech alone. */
-  keys: ReadonlyMap<ServiceId, string>;
+  /** The keys given for speech alone, with the way each service is asked. */
+  keys: ReadonlyMap<ServiceId, Entry>;
   settings: VoiceSettings;
   /** The voices of each speaker, asked once a visit. */
   voices: ReadonlyMap<string, VoiceList | VoiceFailure | "asking">;
@@ -20,7 +24,7 @@ interface Speech {
 export const useSpeech = create<Speech>(() => ({ keys: new Map(), settings: voiceType.fresh(voiceSettingsId), voices: new Map() }));
 
 let storage: Storage;
-const loadKeys = async () => useSpeech.setState({ keys: new Map((await storage.list(speechKeyType)).filter(isKnownKey).map((k) => [k.id, k.key])) });
+const loadKeys = async () => useSpeech.setState({ keys: new Map((await storage.list(speechKeyType)).filter(isKnownKey).map(({ id, key, way }) => [id, { key, way }])) });
 const loadSettings = async () => useSpeech.setState({ settings: (await storage.get(voiceType, voiceSettingsId)) ?? voiceType.fresh(voiceSettingsId) });
 
 export async function startSpeech(from: Storage): Promise<void> {
@@ -32,16 +36,17 @@ export async function startSpeech(from: Storage): Promise<void> {
   storage.watch(voiceType.collection, () => void loadSettings());
 }
 
-/** The key of a model server at the service's own address: it is the same account. */
-const sharedKey = (service: ServiceId, connections: readonly Connection[]) => {
+/** The key of a model server at the service's own address, and its way: it is the same account. */
+const sharedKey = (service: ServiceId, connections: readonly Connection[]): Entry | undefined => {
   const origin = new URL(services[service].address).origin;
-  return connections.find((c) => c.key && new URL(c.address).origin === origin)?.key;
+  return connections.find((c) => c.key && new URL(c.address).origin === origin);
 };
 const keyIn = (service: ServiceId, { keys }: Pick<Speech, "keys">, connections: readonly Connection[]) => keys.get(service) ?? sharedKey(service, connections);
-const keyOf = (service: ServiceId) => keyIn(service, useSpeech.getState(), useModels.getState().connections);
+const entryOf = (service: ServiceId) => keyIn(service, useSpeech.getState(), useModels.getState().connections);
+const keyOf = (service: ServiceId) => entryOf(service)?.key;
 
-/** How a service is asked. Every speech service is asked directly for now; a choice of the way belongs here. */
-const accessTo = (service: ServiceId, key = keyOf(service) ?? ""): Access => ({ key, fetch: via(direct) });
+/** How a service is asked. */
+const accessTo = (service: ServiceId, { key, way }: Entry = entryOf(service) ?? { key: "", way: direct }): Access => ({ key, fetch: via(way) });
 
 /** Which services can be used, and whether by a key of their own or by a model server's. */
 export function useServices(): ReadonlyMap<ServiceId, "own" | "shared"> {
@@ -50,27 +55,43 @@ export function useServices(): ReadonlyMap<ServiceId, "own" | "shared"> {
   return new Map(serviceIds.filter((id) => keyIn(id, { keys }, connections)).map((id) => [id, keys.has(id) ? "own" : "shared"]));
 }
 
-/** Connects a speech service, if it takes the key. */
-export async function connectSpeech(service: ServiceId, typed: string): Promise<VoiceFailure | undefined> {
+/** Connects a speech service, if it can be asked that way and takes the key. */
+export async function connectSpeech(service: ServiceId, typed: string, way: Way = direct): Promise<VoiceFailure | undefined> {
   const key = typed.trim();
   try {
-    await tryKey(service, accessTo(service, key));
+    await allow(way, services[service].address);
+    await tryKey(service, accessTo(service, { key, way }));
   } catch (e) {
     return voiceFailure(e);
   }
   try {
-    await storage.put(speechKeyType, { id: service, key });
+    await storage.put(speechKeyType, { id: service, key, way });
   } catch {
     return { trouble: "unsaved", detail: "" };
   }
   forget(service);
-  useSpeech.setState(({ keys }) => ({ keys: new Map(keys).set(service, key) }));
+  useSpeech.setState(({ keys }) => ({ keys: new Map(keys).set(service, { key, way }) }));
   // So that something can be heard at once; it is easily changed.
   const speaker = speakers.find((s) => s.service === service);
   if (speaker && !usable(useSpeech.getState().settings.usual)) {
     const first = await listOf(speaker).then((l) => l.voices[0], () => undefined);
     if (first && !usable(useSpeech.getState().settings.usual)) await changeVoice({ usual: { speaker: speaker.id, voice: first.id, name: first.name } });
   }
+  return undefined;
+}
+
+/** Has a service with a key of its own asked another way from now on, if that way may ask it. */
+export async function chooseSpeechWay(service: ServiceId, way: Way): Promise<VoiceFailure | undefined> {
+  const before = useSpeech.getState().keys.get(service);
+  if (!before || sameWay(before.way, way)) return undefined;
+  try {
+    await allow(way, services[service].address);
+    await storage.change(speechKeyType, service, { way });
+  } catch (e) {
+    return voiceFailure(e);
+  }
+  forget(service);
+  useSpeech.setState(({ keys }) => ({ keys: new Map(keys).set(service, { ...before, way }) }));
   return undefined;
 }
 
@@ -112,7 +133,7 @@ export function listOf(speaker: Speaker): Promise<VoiceList> {
 
 const speakerOf = (ref: VoiceRef) => speakers.find((s) => s.id === ref.speaker);
 /** A voice whose service is no longer connected counts as none. */
-const usable = (ref: VoiceRef | null, key: (service: ServiceId) => string | undefined = keyOf): VoiceRef | null => {
+const usable = (ref: VoiceRef | null, key: (service: ServiceId) => unknown = keyOf): VoiceRef | null => {
   const speaker = ref && speakerOf(ref);
   return speaker && key(speaker.service) ? ref : null;
 };

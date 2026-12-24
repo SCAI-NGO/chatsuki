@@ -11,7 +11,7 @@ import { bookmarkType } from "../chats/bookmark";
 import { nameBookmark, toggleBookmark, useBookmarks } from "./bookmarks";
 import { addPersona, deletePersona, keepAll, startData } from "./data";
 import { connect, disconnect, loadOffers, useModels } from "./models";
-import { addNote, addVault, changeVault, useNotes } from "./notes";
+import { addNote, addVault, changeNote, changeVault, useNotes } from "./notes";
 import { setHidePrivate } from "./privacy";
 
 let storage: Storage;
@@ -296,6 +296,42 @@ describe("open vaults", () => {
     await vi.waitFor(() => expect(useChats.getState().coming.get(id)?.checks).toBe(true));
     await keepAll();
     expect(words()).toEqual(["Hi"]);
+  });
+});
+
+describe("a note with a trigger phrase", () => {
+  const isCheck = (a: Asked) => !a.messages.some((m) => m.role === "system");
+  const told = () => asked.filter((a) => !isTitle(a) && !isCheck(a)).at(-1)!.messages;
+  const mine = () => pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).filter((m) => m.by === "user");
+  beforeEach(async () => {
+    const world = (await addVault("World")).id;
+    const { id } = await addNote(world, "Red dragon.md", "It guards the northern pass.");
+    changeNote(id, { triggers: ["red dragon"] });
+    persona = { ...persona, vaults: [{ vault: world, access: "read" }] };
+  });
+
+  it("comes along when it comes up, also to a model without tools, and only once", async () => {
+    const id = begin();
+    await send(id, persona, "Tell me of the Red Dragon");
+    expect(told().at(-1)!.content).toBe('From the user\'s notes, added by the app because "red dragon" came up: World/Red dragon.md\n```\nIt guards the northern pass.\n```\n\nTell me of the Red Dragon');
+    await send(id, persona, "Is the red dragon old?");
+    expect(told().at(-1)!.content).toBe("Is the red dragon old?");
+    expect(told()[1]!.content).toContain("northern pass");
+    expect(mine().map((m) => m.files.length)).toEqual([1, 0]);
+    await startData(storage);
+    await openChat(id);
+    expect(mine()[0]!.files[0]!.trigger).toMatchObject({ phrase: "red dragon" });
+  });
+
+  it("goes and comes with what is written anew, and stays out where it isn't open", async () => {
+    const id = begin();
+    await send(id, persona, "The red dragon", [{ name: "a.txt", text: "Mine" }]);
+    await rewrite(mine()[0]!.id, persona, "The blue one");
+    expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt"]);
+    await rewrite(mine()[0]!.id, { ...persona, vaults: [] }, "The red dragon");
+    expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt"]);
+    await rewrite(mine()[0]!.id, persona, "The red dragon");
+    expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt", "World/Red dragon.md"]);
   });
 });
 

@@ -1,4 +1,4 @@
-# 0020. Deleting is a change like any other until 30 days are over
+# 0021. Deleting is a change like any other until 30 days are over
 
 - **Date:** 2026-12-23
 - **Status:** Accepted

@@ -255,6 +255,29 @@ test("a persona looks up and writes notes, and what it wrote can be undone", asy
   await expect(page.getByText("Rebuilt in autumn.")).toHaveCount(0);
 });
 
+test("a note comes into a chat by itself when its phrase comes up", async ({ page, models }) => {
+  await make(page, "Marisol");
+  await connect(page, models);
+  await writeNote(page, "Lamplighter", "He counts the lamps twice.");
+  await page.getByRole("button", { name: "About this note" }).click();
+  await page.getByLabel("Trigger phrases").fill("lamplighter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove lamplighter" })).toBeVisible();
+  await saved(page);
+  await page.goto("/chats/new");
+  await page.getByRole("button", { name: /New chat/ }).last().click();
+  await page.getByRole("group", { name: /^Access: / }).getByText("Read", { exact: true }).click();
+  await page.getByRole("button", { name: /New chat/ }).last().click();
+  await field(page).fill("Who is the Lamplighter?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Fogmoor/Lamplighter.md" }).click();
+  await expect(page.getByText("Came along by itself because of “lamplighter”.")).toBeVisible();
+  await expect(page.getByText("He counts the lamps twice.")).toBeVisible();
+  await expect.poll(() => models.asked.some((a) => a.messages.at(-1)!.content.includes("He counts the lamps twice."))).toBe(true);
+  await page.getByRole("link", { name: "Open the note" }).click();
+  await expect(page.getByRole("heading", { name: "Lamplighter" })).toBeVisible();
+});
+
 test("a server that lets no web page in is told how to", async ({ page }) => {
   const shut = await modelServer({ lets: false });
   await begin(page, "/settings/models");

@@ -1000,12 +1000,13 @@ packages:
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
+  hestia-client@file:web/vendor/hestia-client.tgz:
+    resolution: {integrity: sha512-iB+hGOFt14HDxq670ARytd0xIU+/M1AGiKpIEeih9X6knHNVaMYjVWq2B6Xl0Rt9RAiBcQtBRGBM/rnZD8CzRg==, tarball: file:web/vendor/hestia-client.tgz}
+    version: 0.1.0-source
+
   highlight.js@11.11.2:
     resolution: {integrity: sha512-oaXMACAU0kzOMXBjWpNcX+vlwSBCIAiZ9BHa7gA15NOTtT2L/l8OSZDuqS2XppOhZBPJ7hm4o8ep2kyuip2uEQ==}
     engines: {node: '>=12.0.0'}
-  hestia-client@file:web/vendor/hestia-client.tgz:
-    resolution: {integrity: sha512-3vrntZMeC2xVmF1ZM3VekLLgmksheDoMdPyJXk5wlbfdRXjkT/s1ghtHHSJOW9qeaI3EpISSMERW6iqlmu/SLw==, tarball: file:web/vendor/hestia-client.tgz}
-    version: 0.1.0-source
 
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
@@ -2376,7 +2377,6 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  highlight.js@11.11.2: {}
   hestia-client@file:web/vendor/hestia-client.tgz(typescript@7.1.2):
     dependencies:
       hash-wasm: 4.13.0
@@ -2384,6 +2384,8 @@ snapshots:
       valibot: 1.6.0(typescript@7.1.2)
     transitivePeerDependencies:
       - typescript
+
+  highlight.js@11.11.2: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@2.5.1):
     dependencies:

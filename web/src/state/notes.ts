@@ -129,7 +129,7 @@ function change(id: string, change: Partial<Note>): void {
   showNotes(allNotes().map((n) => (n.id === id ? { ...n, ...change } : n)));
   saveSoon();
 }
-export const changeNote = (id: string, changed: Partial<Pick<Note, "path" | "text">>): void => change(id, { ...changed, writtenAt: Date.now() });
+export const changeNote = (id: string, changed: Partial<Pick<Note, "path" | "text" | "triggers" | "triggeredByPersona">>): void => change(id, { ...changed, writtenAt: Date.now() });
 
 export async function trashNote(id: string): Promise<void> {
   change(id, { deletedAt: Date.now() });

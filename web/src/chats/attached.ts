@@ -4,9 +4,15 @@
 export interface Attached {
   name: string;
   text: string;
+  /** Nobody gave it: the app did, because this phrase of the note came up. `cut`: there was no room for all of it. */
+  trigger?: { note: string; phrase: string; cut?: boolean };
 }
 
-export const isAttached = (v: unknown): v is Attached[] => Array.isArray(v) && v.every((f: Partial<Attached> | null) => typeof f?.name === "string" && typeof f.text === "string");
+export const isAttached = (v: unknown): v is Attached[] => Array.isArray(v) &&
+  v.every((f: Partial<Attached> | null) => typeof f?.name === "string" && typeof f.text === "string" && (f.trigger === undefined || (typeof f.trigger?.note === "string" && typeof f.trigger.phrase === "string")));
+
+/** What the user gave along, without the notes that came by themselves. */
+export const givenBy = (files: readonly Attached[]): Attached[] => files.filter((f) => !f.trigger);
 
 /** What all files of a message may take, as they are kept: a message with its text has to fit into one record that can be synced. */
 export const mostBytes = 600_000;
@@ -15,10 +21,11 @@ export const bytesOf = (files: readonly Attached[]): number => new TextEncoder()
 /** A message as the model reads it: what was given along, each in a block no line of it can end, then the words. */
 export function withFiles(words: string, files: readonly Attached[]): string {
   if (files.length === 0) return words;
-  const blocks = files.map(({ name, text }) => {
+  const blocks = files.map(({ name, text, trigger }) => {
     const longest = Math.max(2, ...[...text.matchAll(/`{3,}/g)].map((m) => m[0].length));
     const fence = "`".repeat(longest + 1);
-    return `Attachment: ${name}\n${fence}\n${text}\n${fence}`;
+    const what = trigger ? `From the user's notes, added by the app because "${trigger.phrase}" came up${trigger.cut ? "; only its beginning" : ""}: ${name}` : `Attachment: ${name}`;
+    return `${what}\n${fence}\n${text}\n${fence}`;
   });
   return [...blocks, words].filter(Boolean).join("\n\n");
 }

@@ -141,6 +141,26 @@ describe("a note", () => {
     expect((await storage.list(noteType)).map((n) => n.path).sort()).toEqual(["Sweets/Pie with nuts.md", "Sweets/Pie.md"]);
   });
 
+  it("gets phrases that bring it into a chat, and gives them up again", async () => {
+    await vault("k", { name: "Kitchen" });
+    await note("n", { vault: "k", path: "Cake.md", text: "Butter" });
+    await open("/vaults/k/n");
+    await user.click(button("About this note"));
+    const field = screen.getByLabelText("Trigger phrases");
+    const persona = () => screen.getByRole("switch", { name: "Also when the persona says it" });
+    expect(persona()).toBeDisabled();
+    await user.type(field, "birthday  cake{Enter}Birthday Cake,marzipan");
+    await user.click(persona());
+    await saveNow();
+    expect(await storage.get(noteType, "n")).toMatchObject({ triggers: ["birthday cake", "marzipan"], triggeredByPersona: true });
+    await user.click(button("Remove marzipan"));
+    await saveNow();
+    expect(await storage.get(noteType, "n")).toMatchObject({ triggers: ["birthday cake"], triggeredByPersona: true });
+    await user.click(button("Remove birthday cake"));
+    await saveNow();
+    expect(await storage.get(noteType, "n")).toMatchObject({ triggers: [], triggeredByPersona: false });
+  });
+
   it("is read as Markdown, without fetching anything or running what is in it", () => {
     const { container } = render(<NoteText text={"---\ntags: [x]\n---\n# Piers\n\n- [x] built\n\n![map](https://example.org/m.png) [bad](javascript:alert(1)) [[Ada]] <script>x</script>"} />);
     expect(screen.getByRole("heading", { name: "Piers" })).toBeVisible();

@@ -13,7 +13,7 @@ Three things Chatsundere has and Chatsuki lacked, and one switch that promised t
 - **A name that is taken** by the time a vault or note comes back gets a number.
 - **While private things are hidden**, the trash doesn't list them.
 
-**After 30 days** a device deletes for good, which every other device then follows. "Deleted for good" wins over any change, so a device mustn't do it on old knowledge: one that was off for two months could still see in its trash what was brought back elsewhere long ago. A connected device therefore empties the trash only right after a successful sync, one without a connection when the app opens, both again every six hours ([ADR 0020](../../adr/0020-deleting-is-a-change-until-30-days-are-over.md)).
+**After 30 days** a device deletes for good, which every other device then follows. "Deleted for good" wins over any change, so a device mustn't do it on old knowledge: one that was off for two months could still see in its trash what was brought back elsewhere long ago. A connected device therefore empties the trash only right after a successful sync, one without a connection when the app opens, both again every six hours ([ADR 0021](../../adr/0021-deleting-is-a-change-until-30-days-are-over.md)).
 
 **Known limits.** What is brought back on a device without a network, and synced only after the 30 days are over, is gone. A backup older than 30 days brings its trash back only until the app has opened.
 
@@ -29,7 +29,7 @@ Three things Chatsundere has and Chatsuki lacked, and one switch that promised t
 
 **The danger.** A model wrote it, perhaps led by a web page or a note it read. It mustn't read anything of Chatsuki's, send anything anywhere, or take the page elsewhere.
 
-**How.** The app's own policy stays as strict as it is; it only learns `frame-src 'self'`. One file, `preview.html`, comes from the same server with a policy of its own: sandboxed without an origin, inline scripts and styles allowed, no request to anywhere. The app hands it the text by `postMessage` ([ADR 0021](../../adr/0021-previews-run-in-a-sandboxed-page-of-their-own.md)).
+**How.** The app's own policy stays as strict as it is; it only learns `frame-src 'self'`. One file, `preview.html`, comes from the same server with a policy of its own: sandboxed without an origin, inline scripts and styles allowed, no request to anywhere. The app hands it the text by `postMessage` ([ADR 0022](../../adr/0022-previews-run-in-a-sandboxed-page-of-their-own.md)).
 
 - **Mermaid** needs inline styles, which the app forbids. It runs in the same sandboxed page, off screen, and the app gets a picture back that it shows with `<img>`, where no script runs.
 - **Leaving:** the frame may only show pages of Chatsuki's own server, so a link or a script in it can't carry data out in an address.
