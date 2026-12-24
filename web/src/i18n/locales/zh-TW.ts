@@ -98,6 +98,8 @@ export default {
       create: "寫了{{what}}",
       append: "在{{what}}中補充",
       change: "修改了{{what}}",
+      calculate: "已計算",
+      result: "結果",
       other: "嘗試了{{what}}",
       failed: "沒有成功",
       undo: "復原",

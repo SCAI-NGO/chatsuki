@@ -26,4 +26,5 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0020](0020-triggered-notes-stand-in-the-message.md) | Notes that a phrase brings in stand in the message |
 | [0021](0021-deleting-is-a-change-until-30-days-are-over.md) | Deleting is a change like any other until 30 days are over |
 | [0022](0022-previews-run-in-a-sandboxed-page-of-their-own.md) | Previews run in a sandboxed page of their own |
+| [0023](0023-scripts-a-model-writes-run-shut-in.md) | Scripts a model writes run shut in, or not at all |
 | [0026](0026-an-import-only-adds.md) | An import only adds, and gives the same thing the same id each time |
