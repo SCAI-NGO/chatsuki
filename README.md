@@ -66,6 +66,8 @@ Settings, Models, or simply start a chat. The browser asks the model server itse
 
 A service that never allows web pages can be asked through the [Hestia](#several-devices-several-people) instead, chosen for each server where it is connected. The Hestia then reads what passes, keys included; `HESTIA_PROXY=off` there takes the choice away. Or a computer at home asks it, and the Hestia can't read any of it: add a home link in your Hestia account, start [its program](https://github.com/SCAI-NGO/hestia/blob/master/docs/home-link.md) there, and link it under Settings, Devices. Both ways take only https addresses.
 
+**A model server at home without https,** such as an Ollama, works from anywhere through that same program, and needs neither a certificate nor `OLLAMA_ORIGINS`: enter it there as a service (class `llm::ollama`, or `llm::openai` for llama.cpp and vLLM, with the address without `/v1`), let Chatsuki use it, and choose it by its name under Settings, Models. An MCP server (`mcp::http`) appears under Settings, Tools in the same way.
+
 A page that came over https can reach a server without a certificate only on the same device, or, in Chrome and once you allow it, in the home network. A model server with https works everywhere.
 
 ### Services

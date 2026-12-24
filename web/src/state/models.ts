@@ -71,7 +71,8 @@ export async function connect(typed: string, key: string, way: Way = direct, { k
   if (!address) return { trouble: "address", detail: "" };
   try {
     await allow(way, address);
-    const before = useModels.getState().connections.find((c) => c.address === address);
+    // What two computers at home offer may have the same address, as it is made up.
+    const before = useModels.getState().connections.find((c) => c.address === address && (way.by !== "service" || sameWay(c.way, way)));
     const silent = keepsNothing ?? before?.keepsNothing ?? true;
     const server = await recognise({ address, key: key.trim(), keepsNothing: silent, fetch: via(way) });
     const { kind } = server;

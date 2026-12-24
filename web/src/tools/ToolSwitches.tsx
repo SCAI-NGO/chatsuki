@@ -2,6 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Switch } from "../ui/controls";
+import { hostOf } from "./mcp/records";
 import { useMcp } from "./mcp/services";
 import { withTool } from "./toolbox";
 import { useSearchers } from "./web/services";
@@ -18,7 +19,7 @@ export function ToolSwitches({ tools, change, always }: { tools: readonly string
   return (
     <div className="grid">
       {one("web", t("tools.allow"), t(now ? "tools.allowText" : "tools.notConnected"), Boolean(now))}
-      {servers.map((s) => one(s.id, t("mcp.allow", { name: s.name }), new URL(s.address).host))}
+      {servers.map((s) => one(s.id, t("mcp.allow", { name: s.name }), hostOf(s)))}
       {(!now || servers.length === 0) && (
         <Link to="/settings/tools" className="inline-flex min-h-11 items-center justify-self-start text-sm text-ink2 underline underline-offset-4 hover:text-ink">
           {t("tools.toSettings")}

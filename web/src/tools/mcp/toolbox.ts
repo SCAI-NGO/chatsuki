@@ -3,7 +3,7 @@ import { ServerError } from "@chatsuki/models";
 import { type McpTool, Moved, toolName } from "@chatsuki/tools";
 import { type Done, no, type Toolbox } from "../toolbox";
 import { mayRun, type Question } from "./asking";
-import { asksFor, type McpServer, toolsOf } from "./records";
+import { asksFor, hostOf, type McpServer, toolsOf } from "./records";
 
 /** So much of what a server says about itself goes to the model. */
 const mostAbout = 2_000;
@@ -54,7 +54,7 @@ export function mcpTools(servers: readonly McpServer[], chat: string, taken: Ite
         const by = `${server.name}: ${tool.title}`;
         try {
           if (asksFor(server, tool)) {
-            const question: Question = { server: server.id, name: server.name, host: new URL(server.address).host, tool: tool.name, title: tool.title, input: args };
+            const question: Question = { server: server.id, name: server.name, host: hostOf(server), tool: tool.name, title: tool.title, input: args };
             const may = await mayRun(chat, question, signal);
             if (may === "no") return { ...no("The user doesn't want this tool to be used now. Go on without it, and don't try it again unless they ask."), by };
             if (may === "unseen") return { ...no("The user has to allow this tool on the screen first, and can't do so while you talk with each other. Tell them so; it works in the written chat."), by };

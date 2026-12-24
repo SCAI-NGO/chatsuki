@@ -59,5 +59,7 @@ export const mcpServerType = recordType<McpServer>(
   },
 );
 
+/** Where it is, for people. */
+export const hostOf = ({ address, way }: Pick<McpServer, "address" | "way">): string => (way.by === "service" ? way.at : new URL(address).host);
 export const toolsOf = ({ tools, off }: Pick<McpServer, "tools" | "off">): McpTool[] => tools.filter((t) => !off.includes(t.name));
 export const asksFor = ({ asking }: Pick<McpServer, "asking">, tool: Pick<McpTool, "reads">): boolean => asking === "always" || (asking === "changes" && !tool.reads);

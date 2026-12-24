@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allow, isWay, loadWays, type Proxy, setProxy, useWays, via, type Way } from "./ways";
+import { allow, isWay, loadWays, type Proxy, sameWay, setProxy, useWays, via, type Way } from "./ways";
 
 const hestia: Way = { by: "hestia" };
 const home: Way = { by: "home", id: "h1" };
@@ -70,7 +70,15 @@ it("lists the ways there are, and forgets those that go", async () => {
   expect(useWays.getState().offered.map((o) => o.name)).toEqual(["hestia.example"]);
 });
 
+it("tells services at home apart by their computer, not by what they are called", () => {
+  const ollama = { by: "service", home: "h1", id: "s", name: "Ollama", at: "Attic" } as const;
+  expect(isWay(ollama)).toBe(true);
+  expect(sameWay(ollama, { ...ollama, name: "Models", at: "Loft" })).toBe(true);
+  expect(sameWay(ollama, { ...ollama, home: "h2" })).toBe(false);
+  expect(sameWay(ollama, { by: "home", id: "s" })).toBe(false);
+});
+
 it("keeps a way it doesn't know", () => {
   expect([{ by: "direct" }, home, { by: "later" }].every(isWay)).toBe(true);
-  expect([null, "direct", {}, { by: "home" }].some(isWay)).toBe(false);
+  expect([null, "direct", {}, { by: "home" }, { by: "service", id: "s", home: "h" }].some(isWay)).toBe(false);
 });

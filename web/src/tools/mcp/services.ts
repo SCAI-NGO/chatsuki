@@ -112,7 +112,8 @@ export async function connectMcp(before: McpServer | undefined, { name, address,
     else await storage.change<McpServer>(mcpServerType, before.id, { ...what, ...(!same && { signIn }) });
     await load();
   } catch (e) {
-    return e instanceof SignInNeeded && !key ? { trouble: "signIn", detail: "", challenge: e.challenge } : mcpFailureOf(e);
+    // Where people sign in to a server at home only that home knows. Its key is entered here or in the program there.
+    return e instanceof SignInNeeded && !key && way.by !== "service" ? { trouble: "signIn", detail: "", challenge: e.challenge } : mcpFailureOf(e);
   }
   return undefined;
 }
