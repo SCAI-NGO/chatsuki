@@ -286,6 +286,7 @@ export default {
     where: "你的模型在哪裡",
     otherServer: "其他伺服器",
     aboutOpenrouter: "用一把金鑰就能使用許多供應商的數百個模型。你的聊天會經過位於美國的 OpenRouter，再送到模型的供應商。",
+    aboutNanogpt: "用一把金鑰就能使用許多供應商的數百個模型。你的聊天會經過位於美國的 nano-gpt，再送到模型的供應商。",
     aboutTensorx: "在歐盟境內電腦上執行的開放模型。TensorX 表示不會保留你傳送的任何內容。",
     aboutOllamacloud: "在 Ollama 的電腦上執行的開放模型。Ollama 表示不會保留你傳送的任何內容。",
     closed: "{{name}} 不接受網頁連線，所以直接連線多半會失敗。你可以透過 Chatsuki 所連接的 Hestia，或透過自己電腦上的 Ollama：在那裡用「ollama signin」登入，再以它的位址連接。",

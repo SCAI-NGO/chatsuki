@@ -2,7 +2,7 @@
   "name": "@chatsuki/models",
   "private": true,
   "version": "0.1.0",
-  "description": "Talks to language models on Ollama, llama.cpp, vLLM, OpenRouter, TensorX, Ollama Cloud and servers like OpenAI's, and finds out by itself what each can do.",
+  "description": "Talks to language models on Ollama, llama.cpp, vLLM, OpenRouter, nano-gpt, TensorX, Ollama Cloud and servers like OpenAI's, and finds out by itself what each can do.",
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "exports": {

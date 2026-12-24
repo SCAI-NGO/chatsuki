@@ -8,27 +8,28 @@ const hello = [{ role: "user", content: "Hi" }];
 export const nonsense = "banana" as Level;
 
 const template = (thinks: boolean): Send => ({ chat_template_kwargs: { enable_thinking: thinks } });
+const openAiWords = (kind: Server["kind"]) => kind === "openai" || kind === "tensorx" || kind === "nano-gpt";
 /** The fields for an effort, as this kind of server takes them. */
 export const sendFor = {
   on(kind: Server["kind"]): Send {
     if (isOllama(kind)) return { think: true };
     if (kind === "openrouter") return { reasoning: { enabled: true } };
     // These know no plain "on". TensorX ignores a template's word for it that isn't the model's own.
-    if (kind === "tensorx" || kind === "openai") return { reasoning_effort: "medium" };
+    if (openAiWords(kind)) return { reasoning_effort: "medium" };
     return template(true);
   },
   /** In the order to try them. */
   off(kind: Server["kind"]): Send[] {
     if (isOllama(kind)) return [{ think: false }];
     if (kind === "openrouter") return [{ reasoning: { enabled: false } }];
-    if (kind === "tensorx" || kind === "openai") return [{ reasoning_effort: "none" }];
+    if (openAiWords(kind)) return [{ reasoning_effort: "none" }];
     // Templates listen to one or the other.
     return [template(false), { reasoning_effort: "none" }];
   },
   level(kind: Server["kind"], level: Level): Send {
     if (isOllama(kind)) return { think: level };
     if (kind === "openrouter") return { reasoning: { effort: level } };
-    if (kind === "tensorx" || kind === "openai") return { reasoning_effort: level };
+    if (openAiWords(kind)) return { reasoning_effort: level };
     return { ...template(true), reasoning_effort: level };
   },
 };
@@ -38,7 +39,10 @@ export function effortsByWord({ kind }: Server, { thinks, thinking }: About): Se
   // Whether these tell the truth about "off" is tried later.
   if (thinks === false) return {};
   if (!thinks || !thinking) return undefined;
-  const sends: Sends = { default: thinking.usual ? sendFor.level(kind, thinking.usual) : sendFor.on(kind) };
+  const sends: Sends = {};
+  if (thinking.usual) sends.default = sendFor.level(kind, thinking.usual);
+  // nano-gpt names levels also for models that don't think until they are told to. Which these are is tried.
+  else if (kind !== "nano-gpt") sends.default = sendFor.on(kind);
   if (thinking.off) sends.off = sendFor.off(kind).at(-1)!;
   // A single level is what it does anyway.
   if (thinking.levels.length > 1) for (const level of thinking.levels) sends[level] = sendFor.level(kind, level);

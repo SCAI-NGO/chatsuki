@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Answer, answer, type Request, type Tool, type Trace, type Turn } from "./chat.ts";
-import { type Effort, effortsOf, type Send, type Sends } from "./effort.ts";
+import { type Effort, effortsOf, levels, type Send, type Sends } from "./effort.ts";
 import { plainPicture } from "./picture.ts";
 import type { Fact, Profile } from "./profile.ts";
 import { effortsByRender, effortsByWord, sendFor } from "./render.ts";
@@ -40,6 +40,21 @@ const thought = (a: Answer) => a.thinking.length > 0 || tagged.test(a.text);
 /** The words in which a server says that a model can't, whatever status it gives them. */
 const cannot = { tools: /does not support tools|no endpoints found that support tool use|tools? (is|are) not supported|tool-call-parser|enable-auto-tool-choice/i, pictures: /not a multimodal|no endpoints found that support image input|image input is not supported|does not support (image|vision|multimodal)|(images?|vision) (is|are) not supported|missing data required for image/i };
 
+/** How often a busy server is asked the same again, and how long it may want to be left alone before it isn't, in seconds. */
+const patience = { times: 5, wait: 60 };
+const rest = (seconds: number, signal?: AbortSignal) =>
+  new Promise<void>((done, fail) => {
+    const over = () => {
+      clearTimeout(timer);
+      fail(signal!.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", over);
+      done();
+    }, seconds * 1000);
+    signal?.addEventListener("abort", over, { once: true });
+  });
+
 /** The most questions a check can take; it is mostly fewer. */
 export const questions = 31;
 /** About what a check reads and writes, in tokens, for those who pay for them. */
@@ -76,9 +91,18 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
   }
 
   const put = async (turns: Turn[], send: Send | undefined, more: Partial<Request> = {}): Promise<Answer> => {
-    await wait();
     try {
-      return await answer(server, model, { turns, send, most, room, signal, trace: "none", ...more });
+      for (let n = 1; ; n++) {
+        await wait();
+        try {
+          return await answer(server, model, { turns, send, most, room, signal, trace: "none", ...more });
+        } catch (e) {
+          // Some services let only a few questions through in a short time. That says nothing about the model.
+          const pause = e instanceof ServerError && e.trouble === "busy" ? (e.wait ?? 2 ** n) : Number.POSITIVE_INFINITY;
+          if (n >= patience.times || pause > patience.wait) throw e;
+          await rest(pause, signal);
+        }
+      }
     } finally {
       step();
     }
@@ -88,7 +112,7 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
     try {
       return await put(...how);
     } catch (e) {
-      if (e instanceof ServerError && e.trouble !== "unreachable" && e.trouble !== "key") return e;
+      if (e instanceof ServerError && !["unreachable", "key", "busy"].includes(e.trouble)) return e;
       throw e;
     }
   };
@@ -107,6 +131,8 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
     }
   }
   if (trace !== "none" && !sends.default) sends.default = {};
+  // It keeps its thoughts to itself: then only the service knows of its levels.
+  if (worded && !sends.default && effortsOf(sends).length > 0) sends.default = sends.off ? sendFor.on(server.kind) : {};
   // Without shown prompts, whether it can be told not to think is tried.
   if (trace !== "none" && !shown && !worded) sends.off ??= sendFor.off(server.kind).at(-1)!;
 
@@ -117,6 +143,16 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
       // Told not to think, some think aloud in their answer.
       const real = !(a instanceof ServerError) && !thought(a) && (a.text.length < 500 || a.text.length < 2 * usual);
       if (!real) delete sends.off;
+    }
+  }
+
+  // nano-gpt says which level it made of the one it was asked for: some that it lists are another one in truth.
+  if (server.kind === "nano-gpt" && worded) {
+    for (const level of levels) {
+      if (!sends[level]) continue;
+      const a = await tried(riddle(), sends[level]);
+      const other = a instanceof ServerError ? undefined : a.effort;
+      if (a instanceof ServerError ? a.trouble === "refused" && a.status === 400 : other && other !== level && other !== "none" && sends[other]) delete sends[level];
     }
   }
 

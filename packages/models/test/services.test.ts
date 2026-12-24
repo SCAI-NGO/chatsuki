@@ -13,6 +13,8 @@ describe("an address of a service", () => {
   it.each([
     ["openrouter.ai", "https://openrouter.ai/api"],
     ["https://openrouter.ai/api/v1/chat/completions", "https://openrouter.ai/api"],
+    ["https://api.nano-gpt.com/api/v1", "https://nano-gpt.com/api"],
+    ["nano-gpt.com", "https://nano-gpt.com/api"],
     ["http://api.tensorx.ai/v1", "https://api.tensorx.ai"],
     ["https://ollama.com/api", "https://ollama.com"],
   ])("%s", (typed, whole) => expect(tidyAddress(typed)).toBe(whole));
@@ -30,6 +32,16 @@ describe("connecting a service", () => {
     await expect(recognise(service("ollamacloud"))).rejects.toMatchObject({ trouble: "key" });
     serve({ "/api/balance": () => ({ included: {} }) });
     expect((await recognise(service("ollamacloud"))).kind).toBe("ollamacloud");
+  });
+  it("finds out whether the key of nano-gpt is right", async () => {
+    serve({ "/api/v1/usage": () => error(401, "Invalid API key") });
+    await expect(recognise(service("nano-gpt"))).rejects.toMatchObject({ trouble: "key" });
+    serve({ "/api/v1/usage": () => ({ object: "usage" }) });
+    expect((await recognise(service("nano-gpt"))).kind).toBe("nano-gpt");
+  });
+  it("doesn't take a page that checks for robots for a wrong key", async () => {
+    serve({ "/api/v1/chat/completions": () => new Response("<!DOCTYPE html><title>Security Checkpoint</title>", { status: 403 }) });
+    await expect(answer(service("nano-gpt"), "m", { turns: [] })).rejects.toMatchObject({ trouble: "busy", detail: "" });
   });
   it("doesn't take a plan or a rule that forbids something for a wrong key", async () => {
     serve({ "/api/chat": () => error(403, "this model requires a subscription") });
@@ -94,6 +106,49 @@ describe("OpenRouter", () => {
     expect(await probe(service("openrouter"), "a/one")).toMatchObject({ sends: { default: { reasoning: { effort: "high" } }, low: { reasoning: { effort: "low" } }, high: { reasoning: { effort: "high" } } }, trace: "field", tools: { thinking: "no" }, pictures: "no" });
     expect((await probe(service("openrouter"), "a/one")).sends.off).toBeUndefined();
     expect(asked.every((a) => a.path.startsWith("/api/v1/"))).toBe(true);
+  });
+});
+
+describe("nano-gpt", () => {
+  type Told = string | undefined;
+  /** A model that makes `did` of the effort it is told, and thinks where that isn't "none". */
+  const does = (reasoning: object | undefined, did: (told: Told) => string | Response, more = {}) => ({
+    "/api/v1/models": (_: unknown, url: URL) => ({
+      data: [{ id: "a/one", ...(url.searchParams.get("detailed") === "true" && { name: "One", created: 7, context_length: 1000, capabilities: { reasoning: true, tool_calling: false, vision: false }, pricing: { prompt: 0.08, completion: 0.45, unit: "per_million_tokens" }, ...(reasoning && { reasoning }), ...more }) }],
+    }),
+    "/api/v1/chat/completions": ({ reasoning_effort }: any) => {
+      const effort = did(reasoning_effort);
+      if (effort instanceof Response) return effort;
+      const said = events(say({ ...(!["none", "low, silently"].includes(effort) && { reasoning: "Hm" }), content: "It is 42." }, "stop"));
+      said.headers.set("X-NanoGPT-Effective-Reasoning-Effort", effort.split(",")[0]!);
+      return said;
+    },
+  });
+  const effort = (e: string) => ({ reasoning_effort: e });
+
+  it("offers its models with names and prices", async () => {
+    serve(does(undefined, () => "none"));
+    expect(await offers(service("nano-gpt"))).toEqual([{ id: "a/one", elsewhere: false, name: "One", context: 1000, price: { input: 0.08, output: 0.45 }, pictures: false }]);
+  });
+  it("finds a model that thinks only when it is told to, as DeepSeek V4.1 Flash", async () => {
+    serve(does({ supported_efforts: ["none", "low", "high", "max"], toggleable: true }, (told = "none") => (told === "medium" ? "high" : told)));
+    expect(await probe(service("nano-gpt"), "a/one")).toMatchObject({ sends: { off: effort("none"), default: effort("medium"), low: effort("low"), high: effort("high"), max: effort("max") }, trace: "field", context: { model: 1000, served: 1000 } });
+  });
+  it("offers no off where the model has none, though it thinks little by itself, as GLM 5.4", async () => {
+    serve(does({ supported_efforts: ["low", "high", "max"] }, (told = "low") => (told === "medium" ? "high" : ["none", "low"].includes(told) ? "low, silently" : told)));
+    expect((await probe(service("nano-gpt"), "a/one")).sends).toEqual({ default: effort("medium"), low: effort("low"), high: effort("high"), max: effort("max") });
+  });
+  it("offers on and off where there are no levels, as with Gemma 4", async () => {
+    serve(does({ toggleable: true }, (told = "none") => told));
+    expect((await probe(service("nano-gpt"), "a/one")).sends).toEqual({ off: effort("none"), default: effort("medium") });
+  });
+  it("offers no level that is another one in truth, as Ergo's max", async () => {
+    serve(does({ supported_efforts: ["low", "medium", "high", "xhigh", "max"], toggleable: false }, (told = "high") => (told === "none" ? error(400, "Invalid value") : told === "max" ? "xhigh" : told)));
+    expect(Object.keys((await probe(service("nano-gpt"), "a/one")).sends)).toEqual(["default", "low", "medium", "high", "xhigh"]);
+  });
+  it("believes the levels of a model that keeps its thoughts to itself", async () => {
+    serve(does({ supported_efforts: ["low", "high"], toggleable: false }, (told = "low") => (told === "low" ? "low, silently" : "none")));
+    expect(await probe(service("nano-gpt"), "a/one")).toMatchObject({ sends: { default: {}, low: effort("low"), high: effort("high") }, trace: "none" });
   });
 });
 

@@ -286,6 +286,7 @@ export default {
     where: "Modeli zako ziko wapi",
     otherServer: "Seva nyingine",
     aboutOpenrouter: "Mamia ya modeli kutoka kwa watoa huduma wengi kwa ufunguo mmoja. Magumzo yako hupitia OpenRouter nchini Marekani na kwenda kwa mtoa huduma wa modeli.",
+    aboutNanogpt: "Mamia ya modeli kutoka kwa watoa huduma wengi kwa ufunguo mmoja. Magumzo yako hupitia nano-gpt nchini Marekani na kwenda kwa mtoa huduma wa modeli.",
     aboutTensorx: "Modeli huria kwenye kompyuta zilizo katika EU. TensorX inasema haihifadhi chochote unachotuma.",
     aboutOllamacloud: "Modeli huria kwenye kompyuta za Ollama. Ollama inasema haihifadhi chochote unachotuma.",
     closed: "{{name}} hairuhusu kurasa za wavuti, kwa hiyo njia ya moja kwa moja huenda ikashindwa. Hufanya kazi kupitia Hestia ambayo Chatsuki yako imeunganishwa nayo, au kupitia Ollama kwenye kompyuta yako mwenyewe: ingia huko kwa “ollama signin” kisha uiunganishe kwa anwani yake.",

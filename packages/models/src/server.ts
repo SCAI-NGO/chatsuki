@@ -52,12 +52,15 @@ export class ServerError extends Error {
   readonly trouble: Trouble;
   readonly status: number;
   readonly detail: string;
+  /** In how many seconds to ask again, if it said so. */
+  readonly wait: number | undefined;
 
-  constructor(trouble: Trouble, status = 0, detail = "") {
+  constructor(trouble: Trouble, status = 0, detail = "", wait?: number) {
     super(`${trouble} ${status || ""} ${detail}`.trim());
     this.trouble = trouble;
     this.status = status;
     this.detail = detail;
+    this.wait = wait;
   }
 }
 
@@ -134,10 +137,16 @@ export async function ask(server: Asked, path: string, body?: unknown, signal?: 
     throw new ServerError("unreachable");
   }
   if (response.ok) return response;
-  const detail = says(await response.text().catch(() => "")).slice(0, 500);
+  const page = await response.text().catch(() => "");
+  const detail = says(page).slice(0, 500);
   const { status } = response;
+  const after = Number(response.headers.get("retry-after") ?? Number.NaN);
   // The services say 403 where the key is right, but the plan or a rule of theirs forbids it.
-  throw new ServerError(status === 401 || (status === 403 && !serviceAt(server.address)) ? "key" : status === 429 || status === 503 ? "busy" : "refused", status, detail);
+  const service = serviceAt(server.address);
+  // And they put a web page in the way of whoever asks a lot in a short time.
+  const held = service && status === 403 && /^\s*</.test(page);
+  const trouble = status === 401 || (status === 403 && !service) ? "key" : status === 429 || status === 503 || held ? "busy" : "refused";
+  throw new ServerError(trouble, status, detail, after >= 0 ? after : undefined);
 }
 
 /** What a server answers, if it is JSON. Some answer every path they don't know with a web page and "200 OK". */
@@ -166,6 +175,7 @@ export async function recognise(at: Asked, signal?: AbortSignal): Promise<Server
     if (!at.key) throw new ServerError("key");
     // This one says whether the key is right. The others are asked for what belongs to the key.
     if (service === "ollamacloud") await askJson(at, "/api/balance", undefined, signal);
+    if (service === "nano-gpt") await askJson(at, "/v1/usage", undefined, signal);
     return { ...at, kind: service };
   }
   // All of them know this list, and two sign it.
@@ -225,6 +235,19 @@ async function openRouterOffers(server: Server, signal?: AbortSignal): Promise<O
     });
 }
 
+/** nano-gpt's list with all it knows; without the question it has only names. */
+const nanoGptList = async (server: Server, signal?: AbortSignal) => list((await askJson(server, "/v1/models?detailed=true", undefined, signal)).data).filter((m) => text(m.id));
+
+async function nanoGptOffers(server: Server, signal?: AbortSignal): Promise<Offer[]> {
+  return (await nanoGptList(server, signal)).map((m) => {
+    const { prompt: input, completion: output, unit } = object(m.pricing);
+    const context = count(m.context_length);
+    const { vision } = object(m.capabilities);
+    const priced = typeof input === "number" && typeof output === "number" && unit === "per_million_tokens";
+    return { id: text(m.id), elsewhere: false, ...(text(m.name) && { name: text(m.name) }), ...(context && { context }), ...(priced && { price: { input, output } }), ...(typeof vision === "boolean" && { pictures: vision }) };
+  });
+}
+
 /** What TensorX says about its models, by their name. It is more than the list has. */
 async function tensorxInfo(server: Server, signal?: AbortSignal): Promise<Map<string, Record<string, unknown>>> {
   const { data } = await askJson(server, "/v1/model/info", undefined, signal);
@@ -254,6 +277,7 @@ async function tensorxOffers(server: Server, signal?: AbortSignal): Promise<Offe
 /** The models to chat with. */
 export async function offers(server: Server, signal?: AbortSignal): Promise<Offer[]> {
   if (server.kind === "openrouter") return openRouterOffers(server, signal);
+  if (server.kind === "nano-gpt") return nanoGptOffers(server, signal);
   if (server.kind === "tensorx") return tensorxOffers(server, signal);
   if (!isOllama(server.kind)) {
     const { data } = await askJson(server, "/v1/models", undefined, signal);
@@ -340,6 +364,24 @@ export async function about(server: Server, model: string, signal?: AbortSignal)
       pictures: Array.isArray(sees) ? sees.includes("image") : true,
       context: { model: largest, served: count(object(mine.top_provider).context_length) ?? largest },
       mark: `${text(mine.canonical_slug)} ${JSON.stringify(mine.reasoning ?? null)}`,
+    };
+  }
+  if (server.kind === "nano-gpt") {
+    const mine = (await nanoGptList(server, signal)).find((m) => m.id === model);
+    if (!mine) return nothing;
+    const can = object(mine.capabilities);
+    const how = mine.reasoning ? object(mine.reasoning) : undefined;
+    const named = strings(how?.supported_efforts);
+    const known = named.filter(isLevel);
+    const largest = count(mine.context_length);
+    return {
+      chats: true,
+      ...(typeof can.reasoning === "boolean" && { thinks: can.reasoning }),
+      ...(how && { thinking: { levels: known, off: how.toggleable === true || named.includes("none"), ...(known.includes(how.default_effort as Level) && { usual: how.default_effort as Level }) } }),
+      tools: can.tool_calling !== false,
+      pictures: can.vision !== false,
+      context: { model: largest, served: largest },
+      mark: `${count(mine.created) ?? ""} ${JSON.stringify(mine.reasoning ?? null)}`,
     };
   }
   if (server.kind === "tensorx") {

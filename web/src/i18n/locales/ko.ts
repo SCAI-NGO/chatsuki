@@ -286,6 +286,7 @@ export default {
     where: "모델이 있는 곳",
     otherServer: "다른 서버",
     aboutOpenrouter: "키 하나로 여러 제공업체의 모델 수백 개를 쓸 수 있습니다. 채팅은 미국의 OpenRouter를 거쳐 모델 제공업체로 전달됩니다.",
+    aboutNanogpt: "키 하나로 여러 제공업체의 모델 수백 개를 쓸 수 있습니다. 채팅은 미국의 nano-gpt를 거쳐 모델 제공업체로 전달됩니다.",
     aboutTensorx: "EU에 있는 컴퓨터에서 돌아가는 공개 모델입니다. TensorX는 보낸 내용을 아무것도 보관하지 않는다고 말합니다.",
     aboutOllamacloud: "Ollama의 컴퓨터에서 돌아가는 공개 모델입니다. Ollama는 보낸 내용을 아무것도 보관하지 않는다고 말합니다.",
     closed: "{{name}}은(는) 웹 페이지의 접속을 받지 않아 직접 연결은 아마 실패할 것입니다. Chatsuki가 연결된 Hestia를 거치거나 내 컴퓨터의 Ollama를 거치면 됩니다. 그곳에서 “ollama signin”으로 로그인한 뒤 그 주소로 연결하세요.",

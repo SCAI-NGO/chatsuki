@@ -78,6 +78,23 @@ describe("the check of a model", () => {
     const stop = new AbortController();
     await expect(probe(at("ollama"), "m", { signal: stop.signal, step: () => stop.abort() })).rejects.toMatchObject({ name: "AbortError" });
   });
+  it("asks a busy server again, and takes that for no fault of the model", async () => {
+    let n = 0;
+    serve(good(() => (++n % 3 === 0 ? new Response("{}", { status: 429, headers: { "Retry-After": "0" } }) : undefined)));
+    const steps: number[] = [];
+    expect(await probe(at("ollama"), "m", { step: (done) => steps.push(done) })).toMatchObject({ tools: { thinking: "yes", plain: "yes" }, results: "yes", replays: "yes", pictures: "yes" });
+    expect(Math.max(...steps)).toBe(questions);
+  });
+  it("ends when a server stays busy, instead of calling everything unknown", async () => {
+    const busy = (wait: string) => new Response("{}", { status: 429, headers: { "Retry-After": wait } });
+    let asked = serve(good(({ tools }) => (tools ? busy("0") : undefined)));
+    await expect(probe(at("ollama"), "m")).rejects.toMatchObject({ trouble: "busy" });
+    expect(asked.filter((a) => a.body.tools)).toHaveLength(5);
+    // A limit for the whole day.
+    asked = serve(good(({ tools }) => (tools ? busy("40000") : undefined)));
+    await expect(probe(at("ollama"), "m")).rejects.toMatchObject({ trouble: "busy", wait: 40000 });
+    expect(asked.filter((a) => a.body.tools)).toHaveLength(1);
+  });
   it("lets a chat go first", async () => {
     const asked = serve(good());
     let go = () => {};
