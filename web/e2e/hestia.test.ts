@@ -145,9 +145,10 @@ async function connectFirst(page: Page): Promise<string> {
 async function ask(page: Page, question: string): Promise<void> {
   await unlock(page, "/personas");
   await page.getByRole("main").getByText("Quillwort").first().click();
-  await page.getByRole("link", { name: /chat/i }).first().click();
-  await page.getByRole("textbox").last().fill(question);
-  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  // By its name: the persona's own page has fields too, and may still be there.
+  await page.getByRole("textbox", { name: /^Message Quillwort/ }).fill(question);
+  await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(`keeper says: ${question}`)).toBeVisible();
 }
 
