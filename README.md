@@ -21,6 +21,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
 - **Several devices**, if the server is connected to a [Hestia](https://github.com/SCAI-NGO/hestia): a QR code lets the next one in, and what is changed on one appears on the others, encrypted all the way. Several people can share one server; each has an account and data of their own.
+- **Import** from Chatsundere, Chatsune, ChatGPT and Grok.
 - **App lock** with a passphrase and a recovery key, and **encrypted backups** as one file.
 - **Encrypted from the first record.** The server hands out files and gets nothing back. No telemetry, no access log, and no other address than the model servers you connect and the Hestia for your devices.
 

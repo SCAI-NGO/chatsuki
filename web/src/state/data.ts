@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { create } from "zustand";
+import type { Parcel } from "../import/parcel";
+import type { Report } from "../import/write";
 import { vaultType, withAccess } from "../notes/note";
 import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
@@ -8,10 +10,10 @@ import { startWeb } from "../tools/web/services";
 import { startSpeech } from "../voice/services";
 import { startBookmarks } from "./bookmarks";
 import { Changes } from "./changes";
-import { deleteChatsWith, emptyDueChats, keepUnsent, quietForCheck, startChats, stopAllAnswers, stopAnswersWith } from "./chats";
+import { deleteChatsWith, emptyDueChats, keepUnsent, lookAtChats, quietForCheck, startChats, stopAllAnswers, stopAnswersWith } from "./chats";
 import { setDraft, useDraft } from "./draft";
 import { startModels } from "./models";
-import { dropMemory, dropVault, emptyDueNotes, notesWait, startNotes, writeNotes } from "./notes";
+import { dropMemory, dropVault, emptyDueNotes, lookAtNotes, notesWait, startNotes, writeNotes } from "./notes";
 import { apart, isDue, useTrash } from "./trash";
 
 /** What holds for every persona (Settings › You); one record, always under the same id. */
@@ -120,6 +122,19 @@ export function changeGeneral(change: Partial<General>): void {
   generalChanges.add(useData.getState().general, change);
   useData.setState(({ general }) => ({ general: { ...general, ...change } }));
   saveSoon();
+}
+
+/** Keeps what a file holds, beside what is here (import/write.ts). The open pages see it as if another tab had written it. */
+export async function keepImport(parcel: Parcel, progress: (share: number) => void): Promise<Report> {
+  await saveNow();
+  const { keepParcel } = await import("../import/write");
+  const report = await keepParcel(parcel, storage, useData.getState().general, changeGeneral, progress);
+  await saveNow();
+  // Changes to what was here already come from this tab, which isn't told of its own.
+  await Promise.all([loadPersonas(), lookAtNotes(), lookAtChats()]);
+  // As for a persona: perhaps this browser has the only copy.
+  void navigator.storage?.persist?.().catch(() => false);
+  return report;
 }
 
 export async function addPersona(persona: Persona): Promise<void> {

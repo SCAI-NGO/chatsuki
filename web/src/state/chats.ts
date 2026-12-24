@@ -77,7 +77,7 @@ function showChats(all: readonly Chat[]): void {
 const allChats = () => [...useChats.getState().chats, ...useTrash.getState().chats];
 
 /** Another tab or device wrote: what is new in a chat that is loaded is loaded as well. */
-async function loadChanged(): Promise<void> {
+export async function lookAtChats(): Promise<void> {
   const before = new Map(useChats.getState().chats.map((c) => [c.id, c.tip]));
   await loadChats();
   const { chats, messages } = useChats.getState();
@@ -101,7 +101,7 @@ export async function startChats(from: Storage, currentGeneral: () => General): 
     unsentFiles: new Map(typed.filter((u) => u.files.length > 0).map((u) => [u.id, u.files])),
   });
   await loadChats();
-  storage.watch(chatType.collection, () => void loadChanged());
+  storage.watch(chatType.collection, () => void lookAtChats());
 }
 
 /** Settled as soon as no chat waits for an answer. */

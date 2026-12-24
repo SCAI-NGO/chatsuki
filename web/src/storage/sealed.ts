@@ -76,6 +76,9 @@ export interface Vaulted extends Storage {
   close(): void;
 }
 
+/** Enough that thousands go quickly, few enough that other writing gets its turn. */
+const addedAtOnce = 200;
+
 /** Whether it belongs into a backup: what is about this device's connection means nothing elsewhere. */
 const ofPerson = (r: SealedRecord) => !connectionCollections.includes(r.collection);
 
@@ -298,6 +301,26 @@ export async function openStorage(name = "chatsuki", typed?: string, kdf: Kdf = 
       }),
     async put(type, record) {
       await write({ collection: type.collection, id: record.id }, () => ({ row: { ...record } as unknown as Row }));
+    },
+    async add(type, records, done) {
+      let added = 0;
+      for (let from = 0; from < records.length; from += addedAtOnce) {
+        const some = records.slice(from, from + addedAtOnce);
+        const places = some.map(({ id }) => ({ collection: type.collection, id }));
+        const written = await edit([...places, ...places.map((p) => ({ collection: entryType.collection, id: entryId(p) }))], (kept) =>
+          some.flatMap((record, i) => {
+            if (kept[i]) return [];
+            const row = { ...record } as unknown as Row;
+            const entry = kept[some.length + i];
+            return [{ ...places[i]!, row }, ...(entry ? [{ collection: entryType.collection, id: entry.id, row: { ...noted(entryType.read(entry), undefined, row) } }] : [])];
+          }),
+        );
+        added += written.filter((p) => p.collection === type.collection).length;
+        wrote(written);
+        if (written.length > 0) watchers.forEach((w) => w(written));
+        done?.(from + some.length);
+      }
+      return added;
     },
     change: async <T extends Kept>(type: RecordType<T>, id: string, change: Partial<T>, from?: Partial<T>) => {
       const row = await write({ collection: type.collection, id }, (raw) => {
