@@ -42,6 +42,6 @@ it("falls back to the next lower level, then to the default", () => {
 });
 
 it("lets nothing but fields about thinking into a request", () => {
-  expect(isSends({ off: { think: false }, low: { think: "low" }, high: { reasoning_effort: "high", chat_template_kwargs: { enable_thinking: true } } })).toBe(true);
-  for (const bad of [{ off: { model: "other" } }, { huge: {} }, { off: { think: "lots" } }, { off: { chat_template_kwargs: { enable_thinking: true, x: 1 } } }, []]) expect(isSends(bad)).toBe(false);
+  expect(isSends({ off: { think: false }, low: { think: "low" }, high: { reasoning_effort: "high", chat_template_kwargs: { enable_thinking: true } }, max: { reasoning: { effort: "max" } }, default: { reasoning: { enabled: true } } })).toBe(true);
+  for (const bad of [{ off: { model: "other" } }, { huge: {} }, { off: { think: "lots" } }, { off: { chat_template_kwargs: { enable_thinking: true, x: 1 } } }, { off: { reasoning: { enabled: true, max_tokens: 9 } } }, []]) expect(isSends(bad)).toBe(false);
 });

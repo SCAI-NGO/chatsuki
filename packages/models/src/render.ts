@@ -1,19 +1,49 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Level, levels, type Send, type Sends } from "./effort.ts";
 import { effortsFrom, type Renders } from "./levels.ts";
-import { type About, askJson, type Server, ServerError } from "./server.ts";
+import { type About, askJson, isOllama, type Server, ServerError } from "./server.ts";
 
 const hello = [{ role: "user", content: "Hi" }];
 /** No level anywhere. */
 export const nonsense = "banana" as Level;
 
+const template = (thinks: boolean): Send => ({ chat_template_kwargs: { enable_thinking: thinks } });
 /** The fields for an effort, as this kind of server takes them. */
 export const sendFor = {
-  on: (kind: Server["kind"]): Send => (kind === "ollama" ? { think: true } : { chat_template_kwargs: { enable_thinking: true } }),
-  // Templates listen to one or the other.
-  off: (kind: Server["kind"]): Send[] => (kind === "ollama" ? [{ think: false }] : [{ chat_template_kwargs: { enable_thinking: false } }, { reasoning_effort: "none" }]),
-  level: (kind: Server["kind"], level: Level): Send => (kind === "ollama" ? { think: level } : { chat_template_kwargs: { enable_thinking: true }, reasoning_effort: level }),
+  on(kind: Server["kind"]): Send {
+    if (isOllama(kind)) return { think: true };
+    if (kind === "openrouter") return { reasoning: { enabled: true } };
+    // These know no plain "on". TensorX ignores a template's word for it that isn't the model's own.
+    if (kind === "tensorx" || kind === "openai") return { reasoning_effort: "medium" };
+    return template(true);
+  },
+  /** In the order to try them. */
+  off(kind: Server["kind"]): Send[] {
+    if (isOllama(kind)) return [{ think: false }];
+    if (kind === "openrouter") return [{ reasoning: { enabled: false } }];
+    if (kind === "tensorx" || kind === "openai") return [{ reasoning_effort: "none" }];
+    // Templates listen to one or the other.
+    return [template(false), { reasoning_effort: "none" }];
+  },
+  level(kind: Server["kind"], level: Level): Send {
+    if (isOllama(kind)) return { think: level };
+    if (kind === "openrouter") return { reasoning: { effort: level } };
+    if (kind === "tensorx" || kind === "openai") return { reasoning_effort: level };
+    return { ...template(true), reasoning_effort: level };
+  },
 };
+
+/** The efforts of a model by what its service says, where no prompts can be compared. Undefined: it says too little. */
+export function effortsByWord({ kind }: Server, { thinks, thinking }: About): Sends | undefined {
+  // Whether these tell the truth about "off" is tried later.
+  if (thinks === false) return {};
+  if (!thinks || !thinking) return undefined;
+  const sends: Sends = { default: thinking.usual ? sendFor.level(kind, thinking.usual) : sendFor.on(kind) };
+  if (thinking.off) sends.off = sendFor.off(kind).at(-1)!;
+  // A single level is what it does anyway.
+  if (thinking.levels.length > 1) for (const level of thinking.levels) sends[level] = sendFor.level(kind, level);
+  return sends;
+}
 
 /**
  * The prompt a server would give the model, without asking the model: a few milliseconds once it is loaded. Null: the

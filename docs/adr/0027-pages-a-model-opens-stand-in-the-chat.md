@@ -1,4 +1,4 @@
-# 0024. A model opens only pages whose address stands in the chat
+# 0027. A model opens only pages whose address stands in the chat
 
 - **Date:** 2026-12-24
 - **Status:** Accepted

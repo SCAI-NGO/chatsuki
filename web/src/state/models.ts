@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { about, type Kind, type Offer, offers, probe, recognise, type Server, ServerError, tidyAddress, type Trouble } from "@chatsuki/models";
+import { about, isService, type Kind, type Offer, offers, probe, recognise, type Server, ServerError, tidyAddress, type Trouble } from "@chatsuki/models";
 import { create } from "zustand";
 import { type Connection, connectionType, type KnownModel, knownId, knownType, type ModelRef, usualId, usualType } from "../models/records";
 import { allow, direct, sameWay, via, type Way } from "../net/ways";
@@ -63,20 +63,21 @@ export const connectionOf = (ref: ModelRef | null) => useModels.getState().conne
 export const profileOf = (ref: ModelRef | null) => (ref ? (useModels.getState().known.get(knownId(ref))?.profile ?? null) : null);
 
 /** A connection as something to ask, by the way it goes. */
-export const serverOf = ({ address, key, kind, way }: Connection): Server => ({ address, key, kind, fetch: via(way) });
+export const serverOf = ({ address, key, kind, keepsNothing, way }: Connection): Server => ({ address, key, kind, keepsNothing, fetch: via(way) });
 
 /** Finds out what is at an address and keeps it. */
-export async function connect(typed: string, key: string, way: Way = direct): Promise<Connection | Failure> {
+export async function connect(typed: string, key: string, way: Way = direct, { keepsNothing }: Partial<Pick<Connection, "keepsNothing">> = {}): Promise<Connection | Failure> {
   const address = tidyAddress(typed);
   if (!address) return { trouble: "address", detail: "" };
   try {
     await allow(way, address);
-    const server = await recognise({ address, key: key.trim(), fetch: via(way) });
+    const before = useModels.getState().connections.find((c) => c.address === address);
+    const silent = keepsNothing ?? before?.keepsNothing ?? true;
+    const server = await recognise({ address, key: key.trim(), keepsNothing: silent, fetch: via(way) });
     const { kind } = server;
     const offered = await offers(server);
-    const before = useModels.getState().connections.find((c) => c.address === address);
-    const own: Record<Kind, boolean> = { ollama: true, llamacpp: true, vllm: true, openai: false };
-    const connection: Connection = { id: crypto.randomUUID(), own: own[kind], createdAt: Date.now(), ...before, address, key: key.trim(), kind, way };
+    const own: readonly Kind[] = ["ollama", "llamacpp", "vllm"];
+    const connection: Connection = { id: crypto.randomUUID(), own: own.includes(kind), createdAt: Date.now(), ...before, address, key: key.trim(), kind, keepsNothing: silent, way };
     await storage.put(connectionType, connection);
     useModels.setState((m) => ({ connections: [...m.connections.filter((c) => c.id !== connection.id), connection].sort((a, b) => a.createdAt - b.createdAt), offered: withValue(m.offered, connection.id, offered) }));
     // A single model needs no choice.
@@ -87,9 +88,11 @@ export async function connect(typed: string, key: string, way: Way = direct): Pr
   }
 }
 
-export async function changeConnection(id: string, change: Partial<Pick<Connection, "own">>): Promise<void> {
+export async function changeConnection(id: string, change: Partial<Pick<Connection, "own" | "keepsNothing">>): Promise<void> {
   const row = await storage.change<Connection>(connectionType, id, change);
   if (row) useModels.setState((m) => ({ connections: m.connections.map((c) => (c.id === id ? row : c)) }));
+  // Another list belongs to it.
+  if (change.keepsNothing !== undefined) await loadOffers(id, true);
 }
 
 /** Has a connection go another way from now on, if that way may ask its address. */
@@ -149,7 +152,8 @@ export async function chooseUsual(model: ModelRef | null): Promise<void> {
 export function isFree({ connection, model }: ModelRef): boolean {
   const { connections, offered } = useModels.getState();
   const list = offered.get(connection);
-  return Boolean(connections.find((c) => c.id === connection)?.own) && Array.isArray(list) && list.some((o) => o.id === model && !o.elsewhere);
+  const at = connections.find((c) => c.id === connection);
+  return Boolean(at?.own && !isService(at.kind)) && Array.isArray(list) && list.some((o) => o.id === model && !o.elsewhere);
 }
 
 const running = new Map<string, AbortController>();
