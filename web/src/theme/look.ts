@@ -86,5 +86,5 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-export const useLook = (): Look => useSyncExternalStore(subscribe, () => current().look);
-export const useScheme = (): Scheme => useSyncExternalStore(subscribe, () => current().scheme);
+export const useLook = (): Look => useSyncExternalStore(subscribe, () => current().look, () => current().look);
+export const useScheme = (): Scheme => useSyncExternalStore(subscribe, () => current().scheme, () => current().scheme);

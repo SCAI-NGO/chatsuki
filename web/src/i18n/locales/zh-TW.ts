@@ -244,6 +244,13 @@ export default {
   prose: {
     saveCode: "存成檔案",
     allLines: "顯示全部 {{n}} 行",
+    preview: "預覽",
+    code: "程式碼",
+    previewOf: "這段程式碼的預覽",
+    diagram: "圖表",
+    diagramLarge: "以完整大小顯示圖表",
+    diagramFit: "讓圖表符合頁面",
+    diagramWrong: "這張圖表有錯誤，因此只能顯示文字。",
   },
   models: {
     text: "Chatsuki 會和你自己硬體上的模型（Ollama、llama.cpp、vLLM）或採用 OpenAI 式位址的服務對話。除非你選擇其他路徑，你寫的內容會從這個瀏覽器直接送到那裡。",

@@ -244,6 +244,13 @@ export default {
   prose: {
     saveCode: "ファイルとして保存",
     allLines: "全 {{n}} 行を表示",
+    preview: "プレビュー",
+    code: "コード",
+    previewOf: "このコードのプレビュー",
+    diagram: "図",
+    diagramLarge: "図を実際の大きさで表示",
+    diagramFit: "図をページに合わせる",
+    diagramWrong: "この図には誤りがあるため、テキストだけを表示しています。",
   },
   models: {
     text: "Chatsuki は、手元の機器のモデル（Ollama、llama.cpp、vLLM）や、OpenAI 形式のアドレスを持つサービスと話します。書いたものは、別の経路を選ばないかぎり、このブラウザーから直接そこへ送られます。",

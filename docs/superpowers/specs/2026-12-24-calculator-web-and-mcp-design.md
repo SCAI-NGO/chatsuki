@@ -16,7 +16,7 @@ A box that somebody chose for a persona or a chat is **wanted**: a model nobody 
 
 As in Chatsundere it has no switch: in every chat whose model uses tools the model may write a script, and gets what it writes with `console` and the value of its last expression. Ten seconds, 4,096 letters of output.
 
-How it is shut in: [ADR 0022](../../adr/0022-scripts-a-model-writes-run-shut-in.md). Chatsundere sets `indexedDB` to `undefined` and carries on if that fails; Chatsuki refuses to run instead.
+How it is shut in: [ADR 0023](../../adr/0023-scripts-a-model-writes-run-shut-in.md). Chatsundere sets `indexedDB` to `undefined` and carries on if that fails; Chatsuki refuses to run instead.
 
 A script has the language and a few conversions (`atob`, `TextEncoder`, `structuredClone`), no timers, no network, no storage.
 

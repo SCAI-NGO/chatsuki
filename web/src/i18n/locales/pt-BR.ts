@@ -244,6 +244,13 @@ export default {
   prose: {
     saveCode: "Salvar como arquivo",
     allLines: "Mostrar todas as {{n}} linhas",
+    preview: "Prévia",
+    code: "Código",
+    previewOf: "Prévia deste código",
+    diagram: "Diagrama",
+    diagramLarge: "Mostrar o diagrama em tamanho real",
+    diagramFit: "Ajustar o diagrama à página",
+    diagramWrong: "Há um erro neste diagrama, por isso só o texto pode ser mostrado.",
   },
   models: {
     text: "O Chatsuki fala com modelos no seu próprio hardware (Ollama, llama.cpp, vLLM) ou em um serviço com endereço no estilo da OpenAI. O que você escreve vai deste navegador direto para lá, a menos que você escolha outro caminho.",

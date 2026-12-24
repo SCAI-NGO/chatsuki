@@ -244,6 +244,13 @@ export default {
   prose: {
     saveCode: "파일로 저장",
     allLines: "{{n}}줄 모두 보기",
+    preview: "미리 보기",
+    code: "코드",
+    previewOf: "이 코드의 미리 보기",
+    diagram: "다이어그램",
+    diagramLarge: "다이어그램을 실제 크기로 보기",
+    diagramFit: "다이어그램을 페이지에 맞추기",
+    diagramWrong: "이 다이어그램에 오류가 있어 텍스트만 볼 수 있습니다.",
   },
   models: {
     text: "Chatsuki는 내 장비의 모델(Ollama, llama.cpp, vLLM)이나 OpenAI 방식의 주소를 쓰는 서비스와 대화합니다. 쓴 글은 다른 경로를 고르지 않는 한 이 브라우저에서 곧바로 그곳으로 갑니다.",
