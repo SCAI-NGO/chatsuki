@@ -13,9 +13,11 @@ import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
 import { calculator } from "../tools/calculator/toolbox";
+import { expertNow } from "../tools/expert/services";
+import { type Doing, expertTool } from "../tools/expert/toolbox";
 import { callMcp, useMcp } from "../tools/mcp/services";
 import { mcpTools } from "../tools/mcp/toolbox";
-import { type Toolbox, useFrom } from "../tools/toolbox";
+import { ours, type Toolbox, useFrom } from "../tools/toolbox";
 import { searcherNow } from "../tools/web/services";
 import { webTools } from "../tools/web/toolbox";
 import { dropBookmarks } from "./bookmarks";
@@ -35,6 +37,8 @@ export interface Coming {
   steps: readonly Step[];
   /** It waits until its model has been looked at, because its tools were chosen and nobody knows whether it can use them. */
   checks: boolean;
+  /** Somebody else is asked at the moment. */
+  expert?: { name: string; doing: Doing };
 }
 
 interface Chats {
@@ -278,14 +282,26 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     await openChat(chatId);
     const path = pathTo(useChats.getState().messages, before);
     const { instructions, aboutMe } = general();
-    const web = mayUse(chat, persona, "web") && searcherNow();
+    const searcher = searcherNow();
+    const looksUp = () => (searcher ? webTools(searcher, path, [persona.instructions, instructions, persona.aboutMe, aboutMe].join("\n")) : undefined);
+    const web = mayUse(chat, persona, "web") && looksUp();
+    const expert = mayUse(chat, persona, "expert") && expertNow();
+    const askedExpert = expert && { name: shortModel(expert.model.model), server: serverOf(expert.connection), model: expert.model.model, profile: profileOf(expert.model), web: expert.web ? looksUp() : undefined };
     const own: Toolbox[] = [
       ...vaultTools(vaultsIn(chat, persona), hands),
-      ...(web ? [webTools(web, path, [persona.instructions, instructions, persona.aboutMe, aboutMe].join("\n"))] : []),
+      ...(web ? [web] : []),
+      ...(askedExpert
+        ? [
+            expertTool(askedExpert, (doing) => {
+              now.expert = doing && { name: askedExpert.name, doing };
+              show();
+            }),
+          ]
+        : []),
       calculator,
     ];
     const servers = useMcp.getState().servers.filter((s) => mayUse(chat, persona, s.id));
-    const all = [...own, ...mcpTools(servers, chatId, own.flatMap((b) => b.tools.map((t) => t.name)), callMcp)];
+    const all = [...own, ...mcpTools(servers, chatId, ours, callMcp)];
     const wanted = all.some((b) => b.wanted);
     if (wanted && !profileOf(model)) {
       const mine = answers.get(chatId);
@@ -352,13 +368,15 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     }
   }
   if (why) fail(chatId, why);
-  else if (message.end === "done") void after(chatId, persona, model);
+  else if (message.end === "done") void after(chatId, persona, model, now.steps);
 }
 
 /** What can wait until the answer is there: a title, and a look at a model nobody has checked. */
-async function after(chatId: string, persona: Persona, model: ModelRef): Promise<void> {
+async function after(chatId: string, persona: Persona, model: ModelRef, steps: readonly Step[]): Promise<void> {
   await nameChat(chatId, persona, model).catch(() => {});
   await freshen(model).catch(() => {});
+  const expert = steps.some((s) => s.tool === "ask_expert") && expertNow();
+  if (expert) await freshen(expert.model).catch(() => {});
 }
 
 async function nameChat(chatId: string, persona: Persona, model: ModelRef): Promise<void> {

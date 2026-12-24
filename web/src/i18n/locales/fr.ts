@@ -105,6 +105,7 @@ export default {
       web: "A cherché « {{what}} » sur le web",
       page: "A lu une page sur {{what}}",
       used: "{{what}} utilisé",
+      expert: "A consulté l’expert {{what}}",
     },
     more: "Plus",
     bookmark: "Ajouter un signet",
@@ -522,7 +523,6 @@ export default {
     options: {
       helper: "Assistant en arrière-plan",
       helperGreeting: "Premier message par l’assistant",
-      expert: "Consulter un expert",
     },
     needs: {
       models: "Plus tard",
@@ -576,6 +576,22 @@ export default {
     always: "{{name}} peut toujours le faire.",
     notConnected: "Connectez d’abord un service de recherche.",
     toSettings: "Aller aux outils",
+  },
+  expert: {
+    title: "Consulter un expert",
+    text: "Quand une persona n’en sait pas assez, elle peut interroger un modèle plus puissant et intégrer sa réponse à la sienne. Seule sa question y est envoyée : ni votre discussion, ni ce que vous avez écrit sur la persona et sur vous.",
+    choose: "Choisir l’expert",
+    none: "Aucun expert",
+    web: "L’expert peut chercher sur le web",
+    webText: "Pour les questions d’actualité. Vous voyez ce qu’il a consulté.",
+    webNot: "Pour cela, son modèle doit savoir utiliser des outils. Vérifiez-le d’abord ou choisissez-en un autre.",
+    who: "Qui peut consulter l’expert",
+    allow: "Consulter l’expert",
+    allowText: "Pour les questions difficiles, {{model}} est interrogé. Vous voyez chaque question et chaque réponse.",
+    notChosen: "Choisissez d’abord un expert.",
+    thinks: "{{model}} réfléchit",
+    answers: "{{model}} répond",
+    searches: "{{model}} cherche sur le web",
   },
   mcp: {
     title: "Serveurs MCP",

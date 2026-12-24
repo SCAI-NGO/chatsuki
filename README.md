@@ -17,6 +17,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Trigger phrases** on notes: where one comes up in a chat, the note comes along by itself, with any model.
 - **A calculator** for models that use tools: a small script, shut in on the device, instead of sums in the head.
 - **The web**: personas you choose search it and read pages, through Ollama Cloud or nano-gpt.
+- **An expert**: a persona on a small model passes a hard question on to a stronger one you chose. Only the question goes there, not the chat.
 - **MCP servers**: connect one, and personas use its tools once you allow it.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **Search by meaning**, if you turn it on: a question finds the notes that answer it, in other words or another language, for you and for your personas. The model for it runs in the browser.

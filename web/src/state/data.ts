@@ -8,6 +8,7 @@ import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
 import { dropMcp, startMcp } from "../tools/mcp/services";
 import { withTool } from "../tools/toolbox";
+import { startExpert } from "../tools/expert/services";
 import { startWeb } from "../tools/web/services";
 import { startSpeech } from "../voice/services";
 import { startBookmarks } from "./bookmarks";
@@ -81,7 +82,7 @@ export async function startData(from: Storage): Promise<void> {
     void loadGeneral();
     void loadAdult();
   });
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startMcp(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startExpert(from), startMcp(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
   await takeDraft();
 }
 

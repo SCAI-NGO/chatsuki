@@ -7,7 +7,7 @@ import { Face } from "../personas/Face";
 import { fontClass } from "../personas/looks";
 import type { Persona } from "../personas/persona";
 import { toggleBookmark, useBookmarks } from "../state/bookmarks";
-import { showVersion } from "../state/chats";
+import { type Coming, showVersion } from "../state/chats";
 import { Said } from "../teal/Said";
 import { Button, IconButton, TextArea } from "../ui/controls";
 import { type Attached, givenBy } from "./attached";
@@ -227,15 +227,15 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
 });
 
 /** An answer while it comes. */
-export function ComingAnswer({ persona, thinking, text, steps, checks }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean }) {
+export function ComingAnswer({ persona, thinking, text, steps, checks, expert }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean; expert?: Coming["expert"] }) {
   const { t } = useTranslation();
   return (
     <Article persona={persona} thinking={thinking} thinksNow={!text} text={text} steps={steps} whole>
-      {((!thinking && !text) || steps.at(-1)?.at === text.length) && (
+      {(expert || (!thinking && !text) || steps.at(-1)?.at === text.length) && (
         <p role="status" className="flex items-center gap-1.5 py-2">
-          <span className={checks ? "pr-1.5 text-sm text-ink2" : "sr-only"}>{checks ? t("models.checking") : t("talk.waiting", { name: persona.name })}</span>
+          <span className={expert || checks ? "min-w-0 pr-1.5 text-sm text-ink2 [overflow-wrap:anywhere]" : "sr-only"}>{expert ? t(`expert.${expert.doing}`, { model: expert.name }) : checks ? t("models.checking") : t("talk.waiting", { name: persona.name })}</span>
           {[0, 1, 2].map((n) => (
-            <span key={n} style={{ animationDelay: `${n * 0.2}s` }} className="size-2 animate-pulse rounded-full bg-spot" />
+            <span key={n} style={{ animationDelay: `${n * 0.2}s` }} className="size-2 flex-none animate-pulse rounded-full bg-spot" />
           ))}
         </p>
       )}
