@@ -18,7 +18,7 @@ import { openExport } from "./open";
 import { addTalk, emptyParcel, type Parcel } from "./parcel";
 import { keepParcel } from "./write";
 
-vi.mock("../personas/picture", () => ({ readPicture: async () => ({ type: "image/webp", bytes: new Uint8Array([1]) }) }));
+vi.mock("../pictures/draw", () => ({ drawPortrait: async () => ({ type: "image/webp", bytes: new Uint8Array([1]) }) }));
 
 let storage: Storage;
 beforeEach(async () => {

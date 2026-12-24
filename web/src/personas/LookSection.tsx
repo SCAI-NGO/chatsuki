@@ -9,7 +9,7 @@ import { Button, fieldLook, Labelled, Segmented } from "../ui/controls";
 import { Face } from "./Face";
 import { fontClass } from "./looks";
 import { isAge, minimumAge, type Persona, personaFonts } from "./persona";
-import { PictureTooLarge, readPicture } from "./picture";
+import { drawPortrait, PictureTooLarge } from "../pictures/draw";
 import type { EditorProps } from "./Editor";
 
 function PortraitField({ persona, change }: EditorProps) {
@@ -19,7 +19,7 @@ function PortraitField({ persona, change }: EditorProps) {
   const take = async (chosen: File) => {
     setError(undefined);
     try {
-      change({ portrait: choosePortrait(await readPicture(chosen)) });
+      change({ portrait: choosePortrait(await drawPortrait(chosen)) });
     } catch (e) {
       setError(e instanceof PictureTooLarge ? t("look.pictureTooLarge") : t("look.pictureFailed"));
     }

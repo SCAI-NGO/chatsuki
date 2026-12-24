@@ -57,8 +57,8 @@ it("names the file by the title", () => {
 });
 
 it("calls a message by its first words, without Markdown's signs", () => {
-  expect(firstWords({ by: "persona", text: "\n---\n## **Rice**\nMore", files: [] })).toBe("Rice");
-  expect(firstWords({ by: "persona", text: "The **red** lamp, see [the `list`](https://x.y) and snake_case", files: [] })).toBe("The red lamp, see the list and snake_case");
-  expect(firstWords({ by: "persona", text: "", files: [{ name: "a.md", text: "" }] })).toBe("a.md");
-  expect(firstWords({ by: "persona", text: "", files: [] })).toBe("…");
+  expect(firstWords({ by: "persona", text: "\n---\n## **Rice**\nMore", files: [], pictures: [] })).toBe("Rice");
+  expect(firstWords({ by: "persona", text: "The **red** lamp, see [the `list`](https://x.y) and snake_case", files: [], pictures: [] })).toBe("The red lamp, see the list and snake_case");
+  expect(firstWords({ by: "persona", text: "", files: [{ name: "a.md", text: "" }], pictures: [] })).toBe("a.md");
+  expect(firstWords({ by: "persona", text: "", files: [], pictures: [] })).toBe("…");
 });
