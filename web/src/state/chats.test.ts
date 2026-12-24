@@ -249,6 +249,27 @@ describe("open vaults", () => {
     await settle();
   });
 
+  it("are used at a service whose sealed thinking goes back with the calls it belongs to", async () => {
+    const bodies: any[] = [];
+    vi.stubGlobal("fetch", async (to: string, init: RequestInit) => {
+      if (!to.endsWith("/chat/completions")) return Response.json({ data: [{ id: "maker/one" }] });
+      const body = JSON.parse(init.body as string);
+      bodies.push(body);
+      const first = body.messages.at(-1).role === "user";
+      const delta = first && body.tools ? { reasoning_details: [{ type: "reasoning.encrypted", index: 0, id: "theirs", data: "sealed" }], tool_calls: [{ index: 0, id: "theirs", function: { name: "read_note", arguments: '{"vault":"World","path":"Harbour.md"}' } }] } : { content: "It burnt down." };
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: "stop" }] })}\n\n`);
+    });
+    const { id } = (await connect("openrouter.ai", "k")) as { id: string };
+    const model = { connection: id, model: "maker/one" };
+    const profile = { format: 1, sends: {}, trace: "none", tools: { thinking: "no", plain: "yes" }, results: "yes", replays: "yes", pictures: "no", context: { model: null, served: null, room: null }, lacks: [], mark: "", checkedAt: 1 } as const;
+    await storage.put(knownType, { id: `${id}/maker/one`, ...model, profile: { ...profile, lacks: [] } });
+    await startData(storage);
+    await send(begin(), { ...persona, model }, "What of the pier?");
+    expect(words().at(-1)).toBe("It burnt down.");
+    expect(bodies[1].provider).toEqual({ zdr: true });
+    expect(bodies[1].messages.slice(2)).toMatchObject([{ tool_calls: [{ id: "theirs" }], reasoning_details: [{ data: "sealed" }] }, { role: "tool", tool_call_id: "theirs" }]);
+  });
+
   it("are used at once though somebody else is just asking for the models", async () => {
     useModels.setState({ offered: new Map() });
     void loadOffers(useModels.getState().connections[0]!.id);

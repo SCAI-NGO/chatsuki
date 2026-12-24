@@ -14,19 +14,23 @@ export interface Send {
   think?: boolean | Level;
   reasoning_effort?: "none" | Level;
   chat_template_kwargs?: { enable_thinking: boolean };
+  /** OpenRouter's own. */
+  reasoning?: { enabled: boolean } | { effort: Level };
 }
 
 /** Which fields each effort takes. An effort that isn't here can't be asked for. */
 export type Sends = Partial<Record<Effort, Send>>;
 
-const known = new Set(["think", "reasoning_effort", "chat_template_kwargs"]);
+const known = new Set(["think", "reasoning_effort", "chat_template_kwargs", "reasoning"]);
+const hasOnly = (v: unknown, key: string, good: (x: unknown) => boolean) => typeof v === "object" && v !== null && Object.keys(v).join() === key && good((v as Record<string, unknown>)[key]);
 const isSend = (v: unknown): v is Send => {
   if (typeof v !== "object" || v === null || Array.isArray(v) || Object.keys(v).some((k) => !known.has(k))) return false;
-  const { think, reasoning_effort: effort, chat_template_kwargs: kwargs } = v as Record<string, unknown>;
+  const { think, reasoning_effort: effort, chat_template_kwargs: kwargs, reasoning } = v as Record<string, unknown>;
   return (
     (think === undefined || typeof think === "boolean" || isLevel(think)) &&
     (effort === undefined || effort === "none" || isLevel(effort)) &&
-    (kwargs === undefined || (typeof kwargs === "object" && kwargs !== null && Object.keys(kwargs).join() === "enable_thinking" && typeof (kwargs as { enable_thinking: unknown }).enable_thinking === "boolean"))
+    (kwargs === undefined || hasOnly(kwargs, "enable_thinking", (x) => typeof x === "boolean")) &&
+    (reasoning === undefined || hasOnly(reasoning, "enabled", (x) => typeof x === "boolean") || hasOnly(reasoning, "effort", isLevel))
   );
 };
 export const isSends = (v: unknown): v is Sends => typeof v === "object" && v !== null && !Array.isArray(v) && Object.entries(v).every(([k, s]) => isEffort(k) && isSend(s));

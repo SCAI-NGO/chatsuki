@@ -86,7 +86,7 @@ it("reads what each kind says about a model", async () => {
     "/v1/models": () => ({ data: [{ id: "m", max_model_len: 8192, root: "org/m" }] }),
     "/version": () => ({ version: "0.35" }),
   });
-  expect(await about(at("ollama"), "m")).toEqual({ chats: true, thinking: { levels: ["low", "high"], off: true, usual: "high" }, tools: true, pictures: false, context: { model: 1000, served: 500 }, mark: "today 1" });
+  expect(await about(at("ollama"), "m")).toEqual({ chats: true, thinks: true, thinking: { levels: ["low", "high"], off: true, usual: "high" }, tools: true, pictures: false, context: { model: 1000, served: 500 }, mark: "today 1" });
   expect(await about(at("llamacpp"), "m")).toMatchObject({ pictures: true, context: { model: null, served: 4096 }, mark: "b1 3" });
   expect(await about(at("vllm"), "m")).toMatchObject({ context: { served: 8192 }, mark: "org/m 0.35" });
 });

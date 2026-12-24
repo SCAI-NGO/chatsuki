@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { serviceAt, services } from "@chatsuki/models";
 import { useTranslation } from "react-i18next";
 import { useWays, type Way } from "../net/ways";
 import type { Failure } from "../state/models";
@@ -13,13 +14,14 @@ export function Trouble({ failure: { trouble, detail }, address, way }: { failur
   // A page that came over https may ask only https, or this device and the home network.
   const blocked = trouble === "unreachable" && window.location.protocol === "https:" && address?.startsWith("http:");
   const isDirect = !way || way.by === "direct";
+  const service = serviceAt(address ?? "");
   return (
     <div role="alert" className="grid gap-2 text-[0.9375rem] leading-snug text-ink2">
       <p>
-        <b className="text-danger">{t(`trouble.${trouble}`)}</b> {trouble === "unreachable" && !isDirect ? t("trouble.running") : (trouble !== "refused" || detail) && t(`trouble.${trouble}Why`)}
+        <b className="text-danger">{t(`trouble.${trouble}`)}</b> {trouble === "unreachable" && service ? (services[service].closed && isDirect ? t("models.closed", { name: services[service].name }) : t("voice.trouble.unreachableWhy")) : trouble === "unreachable" && !isDirect ? t("trouble.running") : (trouble !== "refused" || detail) && t(`trouble.${trouble}Why`)}
       </p>
       {detail && <p className="rounded-lg bg-soft px-3 py-2 text-sm [overflow-wrap:anywhere]">{detail}</p>}
-      {trouble === "unreachable" && isDirect && (
+      {trouble === "unreachable" && isDirect && !service && (
         <>
           <ul className="grid list-disc gap-1.5 pl-5">
             <li>{t("trouble.running")}</li>
