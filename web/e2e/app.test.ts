@@ -130,10 +130,10 @@ test("files and notes go along with a message", async ({ page, models }) => {
   await connect(page, models);
   await writeNote(page, "Harbour", "The pier is green.");
   await page.goto("/chats/new");
-  await page.getByRole("button", { name: "Add a file or a note" }).click();
-  await page.getByTestId("attach").setInputFiles([{ name: "lamps.csv", mimeType: "text/csv", buffer: Buffer.from("lamp,oil\nred,3") }, { name: "portrait.png", mimeType: "image/png", buffer: readFileSync(join(import.meta.dirname, "portrait.png")) }]);
-  await expect(page.getByRole("alert")).toHaveText("portrait.png isn't text. Only text can be added so far.");
-  await page.getByRole("button", { name: "Add a file or a note" }).click();
+  await page.getByRole("button", { name: "Add a picture, a file or a note" }).click();
+  await page.getByTestId("attach").setInputFiles([{ name: "lamps.csv", mimeType: "text/csv", buffer: Buffer.from("lamp,oil\nred,3") }, { name: "foghorn.mp3", mimeType: "audio/mpeg", buffer: Buffer.from([0, 1, 2]) }]);
+  await expect(page.getByRole("alert")).toHaveText("foghorn.mp3 is neither a picture nor text, so it can't be added.");
+  await page.getByRole("button", { name: "Add a picture, a file or a note" }).click();
   await page.getByRole("button", { name: /^Harbour/ }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   // Not sent yet, and still there.

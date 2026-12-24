@@ -14,7 +14,7 @@ interface Words {
 /** Quoted, as names may hold any sign; JSON is YAML. */
 const quoted = (text: string) => JSON.stringify(text.replace(/\s+/g, " ").trim());
 
-/** The chat as it is shown, to read elsewhere: without thoughts and steps, files by name only. */
+/** The chat as it is shown, to read elsewhere: without thoughts and steps, files and pictures by name only. */
 export function asMarkdown(path: readonly Message[], { title, persona, you, ends }: Words, now = Date.now()): string {
   const began = path[0]?.createdAt ?? now;
   const parts = [["---", `title: ${quoted(title)}`, `persona: ${quoted(persona)}`, `started: ${isoDay(began)} ${isoTime(began)}`, `exported: ${isoDay(now)} ${isoTime(now)}`, "---"].join("\n"), `# ${title}`];
@@ -24,7 +24,7 @@ export function asMarkdown(path: readonly Message[], { title, persona, you, ends
       day = isoDay(m.createdAt);
       parts.push(`## ${longDayAndYear(m.createdAt)}`);
     }
-    parts.push(`**${m.by === "user" ? you : persona}** · ${isoTime(m.createdAt)}`, ...m.files.map((f) => `*[${f.name}]*`), ...(plainText(m) ? [plainText(m)] : []), ...(m.end === "done" ? [] : [`*[${ends[m.end]}]*`]));
+    parts.push(`**${m.by === "user" ? you : persona}** · ${isoTime(m.createdAt)}`, ...[...m.pictures, ...m.files].map((f) => `*[${f.name}]*`), ...(plainText(m) ? [plainText(m)] : []), ...(m.end === "done" ? [] : [`*[${ends[m.end]}]*`]));
   }
   return `${parts.join("\n\n")}\n`;
 }

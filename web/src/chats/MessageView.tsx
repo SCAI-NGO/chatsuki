@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ReadButton } from "../voice/InChat";
 import { Face } from "../personas/Face";
 import { fontClass } from "../personas/looks";
+import type { Pictured } from "../pictures/picture";
+import { Pictures } from "../pictures/Pictures";
 import type { Persona } from "../personas/persona";
 import { toggleBookmark, useBookmarks } from "../state/bookmarks";
 import { type Coming, showVersion } from "../state/chats";
@@ -104,7 +106,7 @@ export interface MessageProps {
   versions?: readonly string[];
   /** An answer is coming: nothing can be changed. */
   busy: boolean;
-  rewrite: (id: string, text: string, files: readonly Attached[]) => void;
+  rewrite: (id: string, text: string, files: readonly Attached[], pictures: readonly Pictured[]) => void;
   /** Goes on in a chat of its own from here. */
   branch: (id: string) => void;
 }
@@ -114,20 +116,22 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite, branc
   const { t } = useTranslation();
   const [text, setText] = useState<string>();
   const [files, setFiles] = useState<readonly Attached[]>([]);
+  const [pictures, setPictures] = useState<readonly Pictured[]>([]);
   const [more, setMore] = useState(false);
   if (text !== undefined)
     return (
       <div className="grid w-full grid-cols-1 gap-2 self-end">
+        <Pictures pictures={pictures} remove={(id) => setPictures(pictures.filter((p) => p.id !== id))} />
         <Files files={files} remove={(at) => setFiles(files.filter((_, n) => n !== at))} />
         <TextArea autoFocus aria-label={t("talk.edit")} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex justify-end gap-2">
           <Button onClick={() => setText(undefined)}>{t("common.cancel")}</Button>
           <Button
             look="main"
-            disabled={busy || !(text.trim() || files.length > 0)}
+            disabled={busy || !(text.trim() || files.length > 0 || pictures.length > 0)}
             onClick={() => {
               setText(undefined);
-              rewrite(message.id, text, files);
+              rewrite(message.id, text, files, pictures);
             }}
           >
             {t("talk.send")}
@@ -137,6 +141,11 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite, branc
     );
   return (
     <div id={`m-${message.id}`} className="grid max-w-[84%] min-w-0 grid-cols-1 justify-items-end self-end">
+      {message.pictures.length > 0 && (
+        <div className="w-full pb-2">
+          <Pictures pictures={message.pictures} />
+        </div>
+      )}
       {message.files.length > 0 && (
         <div className="w-full pb-2">
           <Files files={message.files} />
@@ -148,7 +157,7 @@ export const Mine = memo(function Mine({ message, versions, busy, rewrite, branc
       </p>
       <div className="-mr-2.5 flex items-center">
         {versions && <Versions message={message} all={versions} disabled={busy} />}
-        <IconButton label={t("talk.edit")} className={small} disabled={busy} onClick={() => (setText(message.text), setFiles(givenBy(message.files)))}>
+        <IconButton label={t("talk.edit")} className={small} disabled={busy} onClick={() => (setText(message.text), setFiles(givenBy(message.files)), setPictures(message.pictures))}>
           <Pencil {...icon} />
         </IconButton>
         {message.text && <CopyButton text={plainText(message)} />}
@@ -227,13 +236,13 @@ export const Theirs = memo(function Theirs({ message, versions, busy, persona, a
 });
 
 /** An answer while it comes. */
-export function ComingAnswer({ persona, thinking, text, steps, checks, expert }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean; expert?: Coming["expert"] }) {
+export function ComingAnswer({ persona, thinking, text, steps, checks, expert, describes }: { persona: Persona; thinking: string; text: string; steps: readonly Step[]; checks: boolean; expert?: Coming["expert"]; /** The model that is just describing a picture. */ describes?: string }) {
   const { t } = useTranslation();
   return (
     <Article persona={persona} thinking={thinking} thinksNow={!text} text={text} steps={steps} whole>
       {(expert || (!thinking && !text) || steps.at(-1)?.at === text.length) && (
         <p role="status" className="flex items-center gap-1.5 py-2">
-          <span className={expert || checks ? "min-w-0 pr-1.5 text-sm text-ink2 [overflow-wrap:anywhere]" : "sr-only"}>{expert ? t(`expert.${expert.doing}`, { model: expert.name }) : checks ? t("models.checking") : t("talk.waiting", { name: persona.name })}</span>
+          <span className={expert || checks || describes ? "min-w-0 pr-1.5 text-sm text-ink2 [overflow-wrap:anywhere]" : "sr-only"}>{expert ? t(`expert.${expert.doing}`, { model: expert.name }) : checks ? t("models.checking") : describes ? t("talk.describing", { model: describes }) : t("talk.waiting", { name: persona.name })}</span>
           {[0, 1, 2].map((n) => (
             <span key={n} style={{ animationDelay: `${n * 0.2}s` }} className="size-2 flex-none animate-pulse rounded-full bg-spot" />
           ))}

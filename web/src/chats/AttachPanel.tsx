@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { FileText, FileUp } from "lucide-react";
+import { FileText, FileUp, ImagePlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { titleOf } from "../notes/note";
@@ -15,6 +15,7 @@ export function AttachPanel({ add }: { add: (files: File[]) => void }) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const picture = useRef<HTMLInputElement>(null);
   const vaults = new Map(useShownVaults().map((v) => [v.id, v.name]));
   const notes = useNotes((d) => d.notes).filter((n) => vaults.has(n.vault) && n.text.trim());
   const found = notes
@@ -23,6 +24,26 @@ export function AttachPanel({ add }: { add: (files: File[]) => void }) {
     .slice(0, most);
   return (
     <div className="grid grid-cols-1 gap-4 rounded-2xl bg-side p-4">
+      <div className="grid justify-items-start gap-1.5">
+        {/* A phone offers its camera here. */}
+        <input
+          ref={picture}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          data-testid="attach-picture"
+          onChange={(e) => {
+            add([...(e.target.files ?? [])]);
+            e.target.value = "";
+          }}
+        />
+        <Button onClick={() => picture.current!.click()}>
+          <ImagePlus size={18} />
+          {t("talk.attachPicture")}
+        </Button>
+        <p className="text-sm text-ink3">{t("talk.attachPictureText")}</p>
+      </div>
       <div className="grid justify-items-start gap-1.5">
         <input
           ref={input}
