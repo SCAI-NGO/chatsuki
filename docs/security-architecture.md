@@ -5,7 +5,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 ## 1. Principles
 
 - **Whoever runs a server for Chatsuki learns nothing from it.** Encryption happens in the browser, before anything is stored, and later before anything is sent.
-- **No other address but the model servers, speech services and search services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). For a server or service that somebody sends another way, the Hestia makes the call instead ([ADR 0017](adr/0017-every-call-names-its-way.md)). An end-to-end test fails on any other request.
+- **No other address but the model servers, speech services and search services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and the model for search by meaning ([ADR 0025](adr/0025-the-search-model-comes-with-the-image.md)) come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). For a server or service that somebody sends another way, the Hestia makes the call instead ([ADR 0017](adr/0017-every-call-names-its-way.md)). An end-to-end test fails on any other request.
 - **A promise is made when it is kept.** What is missing stands in §5 and in the app itself (Settings, Privacy).
 
 ## 2. Threats
@@ -28,7 +28,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
 | A web page or diagram a model wrote, shown as a preview | It runs in a frame without an origin and under a policy of its own ([ADR 0022](adr/0022-previews-run-in-a-sandboxed-page-of-their-own.md)): it can't read the app, its storage or its addresses, and can't load or send anything or lead the frame elsewhere. A page runs only after a tap. **What is left:** browsers have no policy yet that forbids WebRTC. Chatsuki takes it away from the page, but a page built to get around that could still send out what the model wrote into it. |
-| A script brought in through a text (cross-site scripting) | React writes text as text. Notes and answers are read as Markdown without HTML: a tag in one is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the addresses of three workers: the passphrase's, the one that listens for speech, and the calculator's. A script that got in all the same could send data away, since the policy can't know the model servers' addresses. |
+| A script brought in through a text (cross-site scripting) | React writes text as text. Notes and answers are read as Markdown without HTML: a tag in one is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the addresses of four workers: the passphrase's, the one that listens for speech, the calculator's and the one that finds notes by meaning. A script that got in all the same could send data away, since the policy can't know the model servers' addresses. |
 | A script a model writes to calculate, perhaps because a text it read talked it into attacking | No. It runs in a worker of its own, which reaches no address and from which everything but the language itself is taken away first: no storage, no network, no page. Where something can't be taken away it doesn't run ([ADR 0023](adr/0023-scripts-a-model-writes-run-shut-in.md)). |
 
 ## 3. Encryption
@@ -64,14 +64,16 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 
 The keys of model servers, speech services and web searches are fields of such records: sealed on the disk, part of a backup, and on all of a person's connected devices.
 
+**What notes mean**, for the search by meaning, is kept as vectors, and a vector tells a good deal about its text. So they are sealed like the notes, one record per note, sync like them and are deleted with them. The model runs in a worker that reaches only the server the app came from.
+
 Portraits are drawn anew in the browser before they are kept, which drops the camera's data and the place.
 
 ## 4. What stays readable
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `speechServices`, `webServices`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
-| The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `meanings`, `connections`, `models`, `speechServices`, `webServices`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
+| The browser's local storage | Colours, language, text size, reading font, whether private things are hidden, and whether notes are found by meaning. Its cache holds the model for that, the same for everybody |
 | The browser's history and session files | The app's addresses, with the random ids of personas, chats, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
 | A file you save from a chat: the chat as Markdown, or code | Everything in it. The app says so beside the button that saves a chat |
 | A model server you connected | What is sent to it, files and notes given along included, your network address, and the address Chatsuki runs at. What it keeps is up to it |

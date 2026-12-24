@@ -23,12 +23,29 @@ let model: FeatureExtractionPipeline | undefined;
 
 async function start({ id, modelPath }: Request & { type: "start" }): Promise<void> {
   env.localModelPath = modelPath;
+  // Counted here and not by the library: asked how far it is, it first requests every file a second time for its size
+  // and leaves that answer unread, which for a local model are another 310 MB on their way.
+  env.fetch = async (...[url, options]: Parameters<typeof fetch>) => {
+    const response = await fetch(url, options);
+    const size = Number(response.headers.get("content-length"));
+    // Packed, the header has another size than what is read here.
+    if (!response.ok || !response.body || !size || response.headers.has("content-encoding")) return response;
+    const file = String(url).split("/").pop()!;
+    let read = 0;
+    const counted = response.body.pipeThrough(
+      new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        transform(piece, out) {
+          read += piece.length;
+          say({ id, type: "loading", file, share: Math.min(1, read / size) });
+          out.enqueue(piece);
+        },
+      }),
+    );
+    return new Response(counted, response);
+  };
   model = await pipeline("feature-extraction", modelId, {
     device: "wasm",
     dtype: "int8",
-    progress_callback: (p) => {
-      if (p.status === "progress") say({ id, type: "loading", file: p.file, share: p.progress / 100 });
-    },
   });
   say({ id, type: "started", threads: wasm.numThreads! });
 }
