@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { inflateSync } from "node:zlib";
+
+/** The colour the check's picture has all over. */
+function colourOf(picture: string): string {
+  const png = Buffer.from(picture, "base64");
+  const at = png.indexOf("IDAT");
+  const [, r, g, b] = inflateSync(png.subarray(at + 4, at + 4 + png.readUInt32BE(at - 4)));
+  const names: Record<string, string> = { "220,20,20": "red", "20,160,40": "green", "20,40,220": "blue", "250,220,20": "yellow", "0,0,0": "black", "250,130,10": "orange" };
+  return names[`${r},${g},${b}`]!;
+}
 
 /** An Ollama with one model, at a real address of its own: only so do a browser's rules about other addresses apply. */
 export async function modelServer({ lets = true }: { /** Whether it lets web pages in. */ lets?: boolean } = {}) {
-  const asked: { messages: { role: string; content: string }[]; tools?: { function: { name: string } }[] }[] = [];
+  const asked: { model: string; messages: { role: string; content: string; images?: string[] }[]; tools?: { function: { name: string } }[] }[] = [];
+  const models = ["tiny-moon"];
+  const seeing = new Set<string>();
   let visits = 0;
   let pause = 0;
   let next: string | undefined;
@@ -22,11 +34,11 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     }
     const body = text ? JSON.parse(text) : {};
     const answers: Record<string, unknown> = {
-      "/v1/models": { data: [{ id: "tiny-moon" }] },
+      "/v1/models": { data: models.map((id) => ({ id })) },
       "/api/version": { version: "1" },
       "/api/ps": { models: [] },
-      "/api/tags": { models: [{ name: "tiny-moon" }] },
-      "/api/show": { capabilities: ["completion", "tools"], thinking: { values: [false, true], default: true }, model_info: { "a.context_length": 32768 }, serving_context_length: 32768 },
+      "/api/tags": { models: models.map((name) => ({ name })) },
+      "/api/show": { capabilities: ["completion", "tools", ...(seeing.has(body.model) ? ["vision"] : [])], thinking: { values: [false, true], default: true }, model_info: { "a.context_length": 32768 }, serving_context_length: 32768 },
       ...(body._debug_render_only && { "/api/chat": { _debug_info: { rendered_template: String(body.think) } } }),
     };
     const answer = answers[request.url!];
@@ -41,7 +53,9 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     // What a memory asks.
     if (last.content.startsWith("Extract now")) return void response.end(JSON.stringify({ message: { content: '[{"content": "Keeps hens", "category": "fact", "is_correction": false}]' }, done: true, done_reason: "stop" }));
     if (last.content.startsWith("Output only the new memory")) return void response.end(JSON.stringify({ message: { content: "Keeps hens by the sea." }, done: true, done_reason: "stop" }));
+    if (last.content.startsWith("What colour is this image?")) return void response.end(JSON.stringify({ message: { content: colourOf(last.images[0]) }, done: true, done_reason: "stop" }));
     asked.push(body);
+    if (body.messages[0].content.startsWith("Please describe this image")) return void response.end(JSON.stringify({ message: { content: "A lighthouse at dusk." }, done: true, done_reason: "stop" }));
     if (use && last.role === "user" && body.tools?.some((t: { function: { name: string } }) => t.function.name === use!.name)) {
       const { name, input } = use;
       use = undefined;
@@ -64,6 +78,11 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     address: `localhost:${(server.address() as AddressInfo).port}`,
     asked,
     visits: () => visits,
+    /** This one sees pictures, and is there from now on if it wasn't. */
+    sees: (model: string) => {
+      if (!models.includes(model)) models.push(model);
+      seeing.add(model);
+    },
     /** Waits so long after each word. */
     slow: (ms: number) => void (pause = ms),
     /** Answers with this once, line by line. */

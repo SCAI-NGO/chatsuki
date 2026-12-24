@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConnectForm } from "../models/ConnectForm";
 import { CheckState, Offers } from "../models/ModelList";
-import { type Connection, nameOf } from "../models/records";
+import { type Connection, nameOf, shortModel } from "../models/records";
 import { Trouble } from "../models/Trouble";
 import { WayChoice } from "../models/WayChoice";
+import { EyesChoice, useEyes } from "../pictures/EyesChoice";
 import type { Way } from "../net/ways";
 import { changeConnection, chooseUsual, chooseWay, disconnect, type Failure, useModels } from "../state/models";
 import { Block } from "../ui/Block";
@@ -58,6 +59,7 @@ function Connected({ connection }: { connection: Connection }) {
 export function Models() {
   const { t } = useTranslation();
   const connections = useModels((m) => m.connections);
+  const eyes = useEyes();
   const [adding, setAdding] = useState(false);
   return (
     <>
@@ -68,6 +70,13 @@ export function Models() {
           {connections.map((c) => (
             <Connected key={c.id} connection={c} />
           ))}
+        </Block>
+      )}
+      {connections.length > 0 && (
+        <Block title={t("models.eyes")}>
+          <p>{t("models.eyesText")}</p>
+          <p className="text-ink">{eyes ? shortModel(eyes.model) : t("models.eyesNone")}</p>
+          <EyesChoice />
         </Block>
       )}
       {connections.length === 0 || adding ? (

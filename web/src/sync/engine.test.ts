@@ -7,6 +7,7 @@ import { type Chat, chatType, type Message, messageType, pathTo } from "../chats
 import { connectionType, knownId, knownType, usualId, usualType } from "../models/records";
 import { type Note, noteType, type NoteVault, vaultType } from "../notes/note";
 import { newPersona, personaType, portraitType } from "../personas/persona";
+import { pictureType, sightType } from "../pictures/picture";
 import { generalType } from "../state/data";
 import { openStorage, type Vaulted } from "../storage/sealed";
 import { SyncEngine } from "./engine";
@@ -517,6 +518,53 @@ describe("chats", () => {
       expect(await messages(d)).toEqual(["new"]);
       expect(await d.storage.list(personaType)).toHaveLength(1);
     }
+  });
+
+  const picture = (id: string) => ({ id, type: "image/jpeg", bytes: new Uint8Array([0, 255, 7]) });
+  const pictures = async (d: Device) => (await d.storage.list(pictureType)).map((p) => p.id).sort();
+
+  it("brings pictures with their descriptions, and sends no picture anew for a description", async () => {
+    const { server, a, b } = await talking();
+    await a.storage.put(pictureType, picture("eggs/pan"));
+    await settle(a, b);
+    expect(await b.storage.list(pictureType)).toEqual([picture("eggs/pan")]);
+    const before = server.stored.get("pictures/eggs/pan")!.seq;
+    await b.storage.put(sightType, { id: "eggs/pan", text: "A pan.", model: "eyes" });
+    await settle(a, b);
+    expect(await a.storage.list(sightType)).toEqual([{ id: "eggs/pan", text: "A pan.", model: "eyes" }]);
+    expect(server.stored.get("pictures/eggs/pan")!.seq).toBe(before);
+  });
+
+  it("pictures go with their chat, also one that came in late or was never sent, and others stay", async () => {
+    const { server, a, b } = await talking();
+    await a.storage.put(pictureType, picture("eggs/pan"));
+    await a.storage.put(pictureType, picture("rice/bowl"));
+    await settle(a, b);
+    await remove(a);
+    await a.storage.delete(pictureType, "eggs/pan");
+    await b.storage.put(pictureType, picture("eggs/unsent"));
+    await a.sync();
+    await b.sync();
+    expect(await pictures(b)).toEqual(["rice/bowl"]);
+    await b.storage.put(pictureType, picture("eggs/late"));
+    const again = new SyncEngine(b.storage, server.connect(), syncedTypes);
+    await again.run();
+    again.stop();
+    await settle(a, b);
+    for (const d of [a, b]) expect(await pictures(d)).toEqual(["rice/bowl"]);
+    expect([...server.stored].filter(([, s]) => s.collection === "pictures" && s.value !== undefined).map(([key]) => key)).toEqual(["pictures/rice/bowl"]);
+  });
+
+  it("sends pictures that were there before this page, without a connection until now", async () => {
+    const server = new FakeServer();
+    const [a, b] = [await device(server), await device(server)];
+    a.engine.stop();
+    await a.storage.put(pictureType, picture("eggs/pan"));
+    const first = new SyncEngine(a.storage, server.connect(), syncedTypes);
+    await first.run();
+    first.stop();
+    await b.sync();
+    expect(await pictures(b)).toEqual(["eggs/pan"]);
   });
 
   it("a chat isn't given up because its messages came first", async () => {

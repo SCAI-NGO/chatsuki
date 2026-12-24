@@ -9,12 +9,18 @@ import { CheckState, count, EffortChoice, ModelList } from "../models/ModelList"
 import { knownId, shortModel } from "../models/records";
 import { Trouble } from "../models/Trouble";
 import { Face, Picture } from "../personas/Face";
+import { PictureTooLarge } from "../pictures/draw";
+import { Unseen, useEyes } from "../pictures/EyesChoice";
+import { mostPictures, type Pictured } from "../pictures/picture";
+import { Pictures } from "../pictures/Pictures";
+import { tokensOfPicture } from "../pictures/view";
 import { useSpot } from "../personas/looks";
 import type { Persona } from "../personas/persona";
 import { useBookmarks } from "../state/bookmarks";
-import { beginChat, branch, canUseTools, choiceOf, chooseForChat, loadAllMessages, mayUse, openByPersona, openChat, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, trashChat, tryAgain, unsentKey, useChats } from "../state/chats";
+import { beginChat, branch, canUseTools, choiceOf, chooseForChat, loadAllMessages, mayUse, openByPersona, openChat, renameChat, rewrite, send, setUnsent, setUnsentFiles, setUnsentPictures, showVersion, stopAnswer, trashChat, tryAgain, unsentKey, useChats } from "../state/chats";
 import { changePersona } from "../state/data";
 import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
+import { dropUnsentPictures, takePicture } from "../state/pictures";
 import { useShownPersonas, useShownVaults } from "../state/privacy";
 import { useSearchers } from "../tools/web/services";
 import { useExpert } from "../tools/expert/services";
@@ -29,7 +35,7 @@ import { useTitle } from "../ui/hooks";
 import { Moon } from "../ui/Moon";
 import { BackLink } from "../ui/Page";
 import { AttachPanel } from "./AttachPanel";
-import { type Attached, readFiles, type Refused } from "./attached";
+import { type Attached, isPicture, readFiles, type Refused } from "./attached";
 import { firstWords } from "./bookmark";
 import { BookmarkRow } from "./Bookmarks";
 import { type Chat, type Message, opens, pathTo, tokensOf, versions } from "./chat";
@@ -253,47 +259,83 @@ function DetailsPanel({ chat, persona, path, go }: { chat: Chat; persona: Person
 }
 
 const noFiles: readonly Attached[] = [];
+const noPictures: readonly Pictured[] = [];
 /** Takes in what is given along with the next message, and says what couldn't be. */
 function useFiles(key: string) {
   const files = useChats((d) => d.unsentFiles.get(key) ?? noFiles);
+  const pictures = useChats((d) => d.unsentPictures.get(key) ?? noPictures);
   const [refused, setRefused] = useState<Refused[]>([]);
+  const [drawing, setDrawing] = useState(0);
+  const picturesNow = () => useChats.getState().unsentPictures.get(key) ?? noPictures;
+  const addPicture = async (file: File): Promise<Refused | undefined> => {
+    const { name } = file;
+    if (picturesNow().length >= mostPictures) return { name, why: "many" };
+    try {
+      const made = await takePicture(file);
+      setUnsentPictures(key, [...picturesNow(), made]);
+      return undefined;
+    } catch (e) {
+      return { name, why: e instanceof PictureTooLarge ? "large" : "unread" };
+    }
+  };
   const add = async (chosen: File[]) => {
     if (chosen.length === 0) return;
-    const now = await readFiles(chosen, useChats.getState().unsentFiles.get(key) ?? noFiles);
+    const now = await readFiles(chosen.filter((f) => !isPicture(f)), useChats.getState().unsentFiles.get(key) ?? noFiles);
     setUnsentFiles(key, now.files);
     setRefused(now.refused);
+    setDrawing((n) => n + 1);
+    // One after the other: a photo takes much memory while it is drawn.
+    for (const f of chosen.filter(isPicture)) {
+      const why = await addPicture(f);
+      if (why) setRefused((all) => [...all, why]);
+    }
+    setDrawing((n) => n - 1);
+  };
+  const removePicture = (id: string) => {
+    const all = picturesNow();
+    setUnsentPictures(key, all.filter((p) => p.id !== id));
+    void dropUnsentPictures(all.filter((p) => p.id === id)).catch(() => {});
+    setRefused([]);
   };
   const change = (left: readonly Attached[]) => {
     setUnsentFiles(key, left);
     setRefused([]);
   };
-  return { files, refused, add, change };
+  /** They go along with the message now. */
+  const taken = () => {
+    change([]);
+    setUnsentPictures(key, []);
+  };
+  return { files, pictures, refused, drawing: drawing > 0, add, change, removePicture, taken };
 }
+
+const whyRefused = { kind: "talk.notText", size: "talk.tooLarge", unread: "talk.pictureUnread", large: "talk.pictureTooLarge", many: "talk.picturesMany" } as const;
 
 function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Chat; persona: Persona; busy: boolean; ready: boolean; /** What the model can read at once, if that is known. */ room: number | null; sent: () => void; given: ReturnType<typeof useFiles> }) {
   const { t } = useTranslation();
   const key = unsentKey(chat);
   const text = useChats((d) => d.unsent.get(key) ?? "");
-  const { files, refused, add, change } = given;
+  const { files, pictures, refused, drawing, add, change, removePicture, taken } = given;
+  const { model } = useChoice(chat, persona);
   const [adding, setAdding] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const size = useMemo(() => files.reduce((n, f) => n + tokensOf(f.text), 0), [files]);
-  const empty = !text.trim() && files.length === 0;
+  const size = useMemo(() => files.reduce((n, f) => n + tokensOf(f.text), 0) + pictures.reduce((n, p) => n + tokensOfPicture(p), 0), [files, pictures]);
+  const empty = !text.trim() && files.length === 0 && pictures.length === 0;
   const dictating = useDictation((d) => d.chat === chat.id && d.phase !== "off");
   const live = useLive((l) => l.chat === chat.id);
   const submit = async () => {
-    if (busy || !ready || (empty && !dictating)) return;
+    if (busy || !ready || drawing || (empty && !dictating)) return;
     // The answer may be read aloud, and only a tap gives a page its voice.
     wakeOutput();
     // What was just said belongs to the message.
     if (dictating && !(await finishDictation())) return;
     const text = useChats.getState().unsent.get(key) ?? "";
-    if (!text.trim() && files.length === 0) return;
+    if (!text.trim() && files.length === 0 && pictures.length === 0) return;
     setUnsent(key, "");
-    change([]);
+    taken();
     setAdding(false);
     sent();
-    void send(chat.id, persona, text, files);
+    void send(chat.id, persona, text, files, pictures);
   };
   const press = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -321,12 +363,19 @@ function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Cha
           }}
         />
       )}
+      <Pictures pictures={pictures} remove={removePicture} />
+      {drawing && (
+        <p role="status" className="text-sm text-ink2">
+          {t("talk.readying")}
+        </p>
+      )}
       <Files files={files} remove={(at) => change(files.filter((_, n) => n !== at))} />
       {refused.map((r, n) => (
         <p key={n} role="alert" className="text-sm text-danger">
-          {t(r.why === "kind" ? "talk.notText" : "talk.tooLarge", { name: r.name })}
+          {t(whyRefused[r.why], { name: r.name, n: mostPictures })}
         </p>
       ))}
+      {pictures.length > 0 && model && <Unseen model={model} />}
       {room !== null && size > room && <p className="text-sm text-ink2">{t("talk.tooLong", { n: count(size), room: count(room) })}</p>}
       <div className="flex min-w-0 items-end gap-2">
         <IconButton label={t("talk.attach")} aria-expanded={adding} disabled={!ready} className="rounded-full! disabled:text-ink3!" onClick={() => setAdding(!adding)}>
@@ -338,10 +387,10 @@ function Composer({ chat, persona, busy, ready, room, sent, given }: { chat: Cha
           <IconButton label={t("talk.stop")} className="rounded-full! bg-ink text-bg!" onClick={() => stopAnswer(chat.id)}>
             <Square size={16} fill="currentColor" />
           </IconButton>
-        ) : ready && empty && !dictating && !live ? (
+        ) : ready && empty && !drawing && !dictating && !live ? (
           <LiveButton chat={chat.id} persona={persona} />
         ) : (
-          <IconButton label={t("talk.send")} disabled={!ready || (empty && !dictating)} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={() => void submit()}>
+          <IconButton label={t("talk.send")} disabled={!ready || drawing || (empty && !dictating)} className="rounded-full! bg-ink text-bg! disabled:bg-soft disabled:text-ink3!" onClick={() => void submit()}>
             <ArrowUp size={20} />
           </IconButton>
         )}
@@ -374,6 +423,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
   const coming = useChats((d) => d.coming.get(chat.id));
   const failed = useChats((d) => d.failed.get(chat.id));
   const { model, profile, connected } = useChoice(chat, persona);
+  const eyes = useEyes();
   const [panel, setPanel] = useState<"model" | "details">();
   const [loaded, setLoaded] = useState(chat.tip === null);
   const [all, setAll] = useState(false);
@@ -420,9 +470,12 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
     grows.observe(scroller.current!);
     return () => grows.disconnect();
   }, []);
+  const top = useRef(0);
   const scrolled = () => {
     const s = scroller.current!;
-    atEnd.current = s.scrollHeight - s.scrollTop - s.clientHeight < 40;
+    // Something tall may have come in since it was last at the end; only who goes up leaves it.
+    atEnd.current = s.scrollHeight - s.scrollTop - s.clientHeight < 40 || (atEnd.current && s.scrollTop >= top.current);
+    top.current = s.scrollTop;
     setAway(!atEnd.current);
   };
   // Somebody came here from the search.
@@ -441,7 +494,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
   // The same function each time, or every message would be drawn anew with every piece of an answer.
   const personaNow = useRef(persona);
   personaNow.current = persona;
-  const change = useCallback((id: string, text: string, files: readonly Attached[]) => void rewrite(id, personaNow.current, text, files), []);
+  const change = useCallback((id: string, text: string, files: readonly Attached[], pictures: readonly Pictured[]) => void rewrite(id, personaNow.current, text, files, pictures), []);
   const goOn = useCallback(
     (from: string) => {
       const now = useChats.getState().chats.find((c) => c.id === chat.id)!;
@@ -563,7 +616,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
             </Button>
           )}
           {shown.map(message)}
-          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} expert={coming.expert} />}
+          {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} expert={coming.expert} describes={coming.describes && eyes ? shortModel(eyes.model) : undefined} />}
           <AskingCard chat={chat.id} persona={persona.name || t("gallery.unnamed")} />
           {!busy && hasModel && (failed || last?.by === "user") && (
             <div className="grid justify-items-start gap-3 rounded-2xl bg-side px-4 py-3.5">

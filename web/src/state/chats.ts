@@ -10,6 +10,7 @@ import { type ModelRef, shortModel } from "../models/records";
 import { type Hands, type OpenVault, openVaults, vaultTools } from "../notes/tools";
 import { memoryTool } from "../memory/tool";
 import { broughtIn } from "../notes/triggers";
+import type { Pictured } from "../pictures/picture";
 import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
@@ -25,6 +26,7 @@ import { dropBookmarks } from "./bookmarks";
 import { findByMeaning } from "./meaning";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
+import { deletePictures, dropUnsentPictures, pictureFor, startPictures, sweepUnsentPictures, viewsOf } from "./pictures";
 import { keepFact, rememberedOf, toldTo } from "./remembered";
 import { useHidePrivate } from "./privacy";
 import { numbered } from "./numbered";
@@ -39,6 +41,8 @@ export interface Coming {
   steps: readonly Step[];
   /** It waits until its model has been looked at, because its tools were chosen and nobody knows whether it can use them. */
   checks: boolean;
+  /** It waits until another model has said what is in a picture. */
+  describes?: boolean;
   /** Somebody else is asked at the moment. */
   expert?: { name: string; doing: Doing };
 }
@@ -56,8 +60,9 @@ interface Chats {
   unsent: ReadonlyMap<string, string>;
   /** What is to go along with it. */
   unsentFiles: ReadonlyMap<string, readonly Attached[]>;
+  unsentPictures: ReadonlyMap<string, readonly Pictured[]>;
 }
-export const useChats = create<Chats>(() => ({ chats: [], begun: new Map(), messages: new Map(), coming: new Map(), failed: new Map(), unsent: new Map(), unsentFiles: new Map() }));
+export const useChats = create<Chats>(() => ({ chats: [], begun: new Map(), messages: new Map(), coming: new Map(), failed: new Map(), unsent: new Map(), unsentFiles: new Map(), unsentPictures: new Map() }));
 
 const changed = <V>(map: ReadonlyMap<string, V>, id: string, value: V | undefined): ReadonlyMap<string, V> => {
   const next = new Map(map);
@@ -103,7 +108,9 @@ export async function startChats(from: Storage, currentGeneral: () => General, w
   answers.clear();
   loadingAll = undefined;
   waitingUnsent = new Set();
+  startPictures(storage);
   const typed = await storage.list(unsentType);
+  const pictures = await sweepUnsentPictures(new Set(typed.flatMap((u) => u.pictures.map((p) => p.id))));
   useChats.setState({
     begun: new Map(),
     messages: new Map(),
@@ -111,6 +118,7 @@ export async function startChats(from: Storage, currentGeneral: () => General, w
     failed: new Map(),
     unsent: new Map(typed.filter((u) => u.text).map((u) => [u.id, u.text])),
     unsentFiles: new Map(typed.filter((u) => u.files.length > 0).map((u) => [u.id, u.files])),
+    unsentPictures: new Map(typed.map((u) => [u.id, u.pictures.filter((p) => pictures.has(p.id))] as const).filter(([, all]) => all.length > 0)),
   });
   await loadChats();
   storage.watch(chatType.collection, () => void lookAtChats());
@@ -309,7 +317,8 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const servers = useMcp.getState().servers.filter((s) => mayUse(chat, persona, s.id));
     const all = [...own, ...mcpTools(servers, chatId, ours, callMcp)];
     const wanted = all.some((b) => b.wanted);
-    if (wanted && !profileOf(model)) {
+    const looks = path.some((m) => m.pictures.length > 0);
+    if ((wanted || looks) && !profileOf(model)) {
       const mine = answers.get(chatId);
       if (mine) mine.checks = true;
       now.checks = true;
@@ -326,7 +335,19 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const boxes = usable ? all : [];
     const tools = boxes.flatMap((b) => b.tools);
     const room = profile && contextOf(profile);
-    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n"), lookNow().shower, toldTo(persona, room)), path, room, tools);
+    const { views, trouble } = await viewsOf(path, model, {
+      signal,
+      describing: () => {
+        now.describes = true;
+        show();
+      },
+    });
+    if (now.describes) {
+      now.describes = false;
+      show();
+    }
+    why = trouble;
+    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n"), lookNow().shower, toldTo(persona, room)), path, room, tools, views);
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
       let sealed: unknown[] | undefined;
@@ -374,7 +395,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     }
   }
   if (why) fail(chatId, why);
-  else if (message.end === "done") void after(chatId, persona, model, now.steps);
+  if ((!why || why.trouble === "undescribed") && message.end === "done") void after(chatId, persona, model, now.steps);
 }
 
 /** What can wait until the answer is there: a title, a look at a model nobody has checked, and the persona's memory. */
@@ -392,7 +413,7 @@ async function nameChat(chatId: string, persona: Persona, model: ModelRef): Prom
   if (!chat?.title || chat.named !== "start" || persona.chatMode !== "topic" || !connection) return;
   const path = pathTo(useChats.getState().messages, chat.tip).slice(0, 4);
   const profile = profileOf(model);
-  const turns: Turn[] = turnsFor(persona, composeInstructions(persona, general(), "", lookNow().shower), path, null);
+  const turns: Turn[] = turnsFor(persona, composeInstructions(persona, general(), "", lookNow().shower), path, null, [], (await viewsOf(path, model)).views);
   if (turns.at(-1)?.role !== "assistant") return;
   const said = await answer(serverOf(connection), model.model, { turns: [...turns, { role: "user", text: titleRequest }], ...requestFor(profile, "off"), temperature: 0.3, most: 2_000 });
   const title = tidyTitle(stripTeal(said.text));
@@ -400,18 +421,32 @@ async function nameChat(chatId: string, persona: Persona, model: ModelRef): Prom
   if (title && chatOf(chatId)?.named === "start") await changeChat(chatId, { title, named: "model" });
 }
 
-/** Sends what somebody wrote, or only files. */
-export async function send(chatId: string, persona: Persona, text: string, files: readonly Attached[] = []): Promise<void> {
+/** Sends what somebody wrote, or only files or pictures. */
+export async function send(chatId: string, persona: Persona, text: string, files: readonly Attached[] = [], pictures: readonly Pictured[] = []): Promise<void> {
   const chat = chatOf(chatId);
-  if (!chat || !(text.trim() || files.length > 0) || answers.has(chatId)) return;
-  await say(chat, persona, chat.tip, text, files);
+  if (!chat || !(text.trim() || files.length > 0 || pictures.length > 0) || answers.has(chatId)) return;
+  await say(chat, persona, chat.tip, text, files, pictures);
 }
 
-async function say(chat: Chat, persona: Persona, before: string | null, text: string, files: readonly Attached[]): Promise<void> {
+async function say(chat: Chat, persona: Persona, before: string | null, text: string, files: readonly Attached[], pictures: readonly Pictured[]): Promise<void> {
   const message = { ...newMessage(chat.id, before, "user"), text: text.trim(), files: [...files] };
   try {
+    message.pictures = await pictureFor(chat.id, pictures);
+  } catch {
+    // Most likely there is no room for them. They wait where they were, with the words.
+    const key = unsentKey(chat);
+    setUnsentPictures(key, pictures.filter((p) => !p.id.includes("/")));
+    if (before === chat.tip) {
+      setUnsent(key, text);
+      setUnsentFiles(key, files);
+    }
+    fail(chat.id, { trouble: "unsaved", detail: "" });
+    return;
+  }
+  try {
     message.files.push(...(await notesFor(chat, persona, before, message)));
-    await add(message, chat.title ? {} : { title: titleFrom(text.trim() || files[0]!.name) });
+    await add(message, chat.title ? {} : { title: titleFrom(text.trim() || (files[0] ?? pictures[0])!.name) });
+    await dropUnsentPictures(pictures);
   } catch {
     fail(chat.id, { trouble: "unsaved", detail: "" });
     return;
@@ -440,12 +475,13 @@ async function notesFor(chat: Chat, persona: Persona, before: string | null, { t
 }
 
 /** Another version of something the user wrote, and an answer to it. The first one stays. */
-export async function rewrite(id: string, persona: Persona, text: string, files?: readonly Attached[]): Promise<void> {
+export async function rewrite(id: string, persona: Persona, text: string, files?: readonly Attached[], pictures?: readonly Pictured[]): Promise<void> {
   const old = useChats.getState().messages.get(id);
   const chat = old && chatOf(old.chat);
   const along = givenBy(files ?? old?.files ?? []);
-  if (!old || !chat || !(text.trim() || along.length > 0) || answers.has(chat.id)) return;
-  await say(chat, persona, old.before, text, along);
+  const shown = pictures ?? old?.pictures ?? [];
+  if (!old || !chat || !(text.trim() || along.length > 0 || shown.length > 0) || answers.has(chat.id)) return;
+  await say(chat, persona, old.before, text, along, shown);
 }
 
 /** Another answer in the place of this one, which stays; or the answer that never came. */
@@ -483,9 +519,13 @@ export async function branch(from: string, title: string): Promise<string | unde
   });
   chat.tip = before;
   try {
-    for (const m of copies) await storage.put(messageType, m);
+    for (const m of copies) {
+      m.pictures = await pictureFor(chat.id, m.pictures);
+      await storage.put(messageType, m);
+    }
     await storage.put(chatType, chat);
   } catch {
+    await deletePictures(copies.flatMap((m) => m.pictures.map((p) => p.id)).filter((id) => id.startsWith(`${chat.id}/`))).catch(() => {});
     for (const m of copies) await storage.delete(messageType, m.id).catch(() => {});
     fail(old.id, { trouble: "unsaved", detail: "" });
     return undefined;
@@ -531,11 +571,13 @@ export async function deleteChat(id: string): Promise<void> {
   await running?.done;
   // Not from memory: other devices may have written some since.
   const own = (await storage.list(messageType)).filter((m) => m.chat === id);
+  await deletePictures(own.flatMap((m) => m.pictures.map((p) => p.id)));
   for (const m of own) await storage.delete(messageType, m.id);
   await dropBookmarks(id);
   await storage.delete(chatType, id);
   setUnsent(id, "");
   setUnsentFiles(id, []);
+  await dropUnsent(id);
   showChats(allChats().filter((c) => c.id !== id));
   useChats.setState(({ messages }) => ({ messages: new Map([...messages].filter(([, m]) => m.chat !== id)) }));
 }
@@ -545,6 +587,7 @@ export async function deleteChatsWith(persona: string): Promise<void> {
   setBegun(persona, undefined);
   setUnsent(`new:${persona}`, "");
   setUnsentFiles(`new:${persona}`, []);
+  await dropUnsent(`new:${persona}`);
   for (const c of (await storage.list(chatType)).filter((c) => c.persona === persona)) await deleteChat(c.id);
 }
 
@@ -567,6 +610,18 @@ export function setUnsentFiles(key: string, files: readonly Attached[]): void {
   keepUnsentSoon(key);
 }
 
+export function setUnsentPictures(key: string, pictures: readonly Pictured[]): void {
+  if (pictures.length === 0 && !useChats.getState().unsentPictures.has(key)) return;
+  useChats.setState(({ unsentPictures }) => ({ unsentPictures: changed(unsentPictures, key, pictures.length > 0 ? pictures : undefined) }));
+  keepUnsentSoon(key);
+}
+/** The pictures that wait there, for good. */
+async function dropUnsent(key: string): Promise<void> {
+  const pictures = useChats.getState().unsentPictures.get(key) ?? [];
+  setUnsentPictures(key, []);
+  await dropUnsentPictures(pictures);
+}
+
 function keepUnsentSoon(key: string): void {
   waitingUnsent.add(key);
   clearTimeout(unsentTimer);
@@ -579,7 +634,8 @@ export async function keepUnsent(): Promise<void> {
     waitingUnsent.delete(id);
     const text = useChats.getState().unsent.get(id) ?? "";
     const files = useChats.getState().unsentFiles.get(id) ?? [];
-    if (text || files.length > 0) await storage.put(unsentType, { id, text, files: [...files] });
+    const pictures = useChats.getState().unsentPictures.get(id) ?? [];
+    if (text || files.length > 0 || pictures.length > 0) await storage.put(unsentType, { id, text, files: [...files], pictures: [...pictures] });
     else await storage.delete(unsentType, id);
   }
 }

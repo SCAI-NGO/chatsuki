@@ -7,6 +7,8 @@ import { knowsTime, type Persona } from "../personas/persona";
 import { type Fields, notDeleted, recordType } from "../storage/records";
 import { argsOf, isSteps, piecesOf, type Step } from "./step";
 import { type Attached, isAttached, withFiles } from "./attached";
+import { isPictured, type Pictured } from "../pictures/picture";
+import { type Views, picturesFor, tokensOfPicture } from "../pictures/view";
 import { displayPlainText } from "../teal/plainText";
 
 /** A chat with one persona. Its messages are records of their own, chained from `tip` backwards. */
@@ -47,6 +49,8 @@ export interface Message {
   text: string;
   /** What the user gave along, as it was then. */
   files: Attached[];
+  /** The pictures the user gave along. */
+  pictures: Pictured[];
   thinking: string;
   /** What the persona did with its tools on the way. */
   steps: Step[];
@@ -98,6 +102,7 @@ export const messageType = recordType<Message>("messages", {
   by: ["user", oneOf("user", "persona")],
   text: ["", text],
   files: [[], isAttached],
+  pictures: [[], isPictured],
   thinking: ["", text],
   steps: [[], isSteps],
   createdAt: [0, number],
@@ -108,7 +113,7 @@ export const messageType = recordType<Message>("messages", {
 }, { partOf: ({ chat }) => ({ collection: "chats", id: chat }), deletionWins: true });
 
 /** What was typed and not sent, by chat; it stays on the device. */
-export const unsentType = recordType<{ id: string; text: string; files: Attached[] }>("unsent", { text: ["", text], files: [[], isAttached] });
+export const unsentType = recordType<{ id: string; text: string; files: Attached[]; pictures: Pictured[] }>("unsent", { text: ["", text], files: [[], isAttached], pictures: [[], isPictured] });
 
 export type Messages = ReadonlyMap<string, Message>;
 
@@ -178,10 +183,12 @@ export function tokensOf(said: string): number {
 /**
  * The chat as the model gets it. Where it doesn't fit any more the oldest messages are left out, many at once, so that
  * the beginning stays the same for a while and the server needn't read everything anew each time. What a persona looked
- * up comes along only with `tools`: servers refuse a chat with tools in it that offers none.
+ * up comes along only with `tools`: servers refuse a chat with tools in it that offers none. `views` are the pictures as
+ * this model gets them.
  */
-export function turnsFor(persona: Persona, instructions: string, path: readonly Message[], room: number | null, tools: readonly Tool[] = []): Turn[] {
+export function turnsFor(persona: Persona, instructions: string, path: readonly Message[], room: number | null, tools: readonly Tool[] = [], views: Views = new Map()): Turn[] {
   const said: Turn[] = [];
+  const looks = new Map<Turn, number>();
   const add = (role: "user" | "assistant", words: string) => {
     if (!words.trim()) return;
     const last = said.at(-1);
@@ -194,8 +201,14 @@ export function turnsFor(persona: Persona, instructions: string, path: readonly 
   if (path[0]?.by !== "user") add("user", openingRules(persona));
   for (const m of path) {
     if (m.by === "user") {
-      const words = withFiles(m.text, m.files);
+      const { words: about, sent, tokens } = picturesFor(m.pictures, views);
+      const words = withFiles([about, m.text].filter(Boolean).join("\n\n"), m.files);
       add("user", clock ? `${sentStamp(m)}\n${words}` : words);
+      const turn = said.at(-1);
+      if (sent.length > 0 && turn?.role === "user") {
+        turn.pictures = [...(turn.pictures ?? []), ...sent];
+        looks.set(turn, (looks.get(turn) ?? 0) + tokens);
+      }
     }
     else if (tools.length === 0 || m.steps.length === 0) add("assistant", m.text);
     else
@@ -209,7 +222,7 @@ export function turnsFor(persona: Persona, instructions: string, path: readonly 
   let from = 0;
   if (room !== null) {
     const left = room - Math.min(8_192, room / 4) - tokensOf(instructions) - (tools.length > 0 ? tokensOf(JSON.stringify(tools)) : 0);
-    const sizes = said.map((t) => tokensOf(t.text) + (t.role === "assistant" && t.calls ? tokensOf(JSON.stringify(t.calls)) : 0));
+    const sizes = said.map((t) => tokensOf(t.text) + (looks.get(t) ?? 0) + (t.role === "assistant" && t.calls ? tokensOf(JSON.stringify(t.calls)) : 0));
     const over = sizes.reduce((a, b) => a + b, 0) - left;
     if (over > 0) {
       const step = Math.max(1, left / 4);
@@ -227,8 +240,8 @@ export function stillRead(path: readonly Message[], room: number | null): Messag
   let left = room / 2;
   let from = path.length;
   while (from > 0) {
-    const { text, files, steps } = path[from - 1]!;
-    left -= tokensOf(withFiles(text, files)) + (steps.length > 0 ? tokensOf(JSON.stringify(steps)) : 0);
+    const { text, files, pictures, steps } = path[from - 1]!;
+    left -= tokensOf(withFiles(text, files)) + pictures.reduce((n, p) => n + tokensOfPicture(p), 0) + (steps.length > 0 ? tokensOf(JSON.stringify(steps)) : 0);
     if (left < 0) break;
     from--;
   }
