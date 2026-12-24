@@ -25,9 +25,10 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Whoever writes a web page a persona reads, or anything else that comes from a tool | They can try to give the model orders. It can open only pages whose address stands in the chat already, so it can't pack what it knows into one ([ADR 0027](adr/0027-pages-a-model-opens-stand-in-the-chat.md)). It could still be talked into a wrong change in a vault it may write to; each step is shown and can be taken back. An MCP tool runs unasked only where you said so. |
 | Somebody on the way to a model server | Over https, no. Over plain http, which servers at home use, whoever is in the same network can. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. That the browser keeps its files ([ADR 0037](adr/0037-the-app-keeps-its-files-and-a-new-version-waits.md)) doesn't change that: it asks the server for a newer version each time. See §5, client integrity. |
-| Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase. |
+| Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase, or can use one of the passkeys that open that device. A backup opens with no passkey. |
 | Somebody at the device, with an app lock set | While it is locked, no. While it is open, yes. |
 | Somebody at the device, or with a copy of its disk, without an app lock | **Yes.** The device's key lies in the same browser and opens the vault without a question. |
+| Whoever can use a passkey that somebody set up: their fingerprint is on the phone, they know its PIN, or they got into the account that keeps the passkeys | **Yes, on that device.** The passkey is a way in like the passphrase, though it opens only that device and is of no use without its data. |
 | Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Somebody who can change the browser's cache, but not the server | No. A kept file is handed out only if it is the build's, by its SHA-256, and with the server's own headers. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
@@ -44,10 +45,11 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
   - `device`, without an app lock: an AES-256-GCM key that the browser keeps, likewise as an object without readable bytes.
   - `passphrase`, with a lock: a key derived with Argon2id (64 MiB, 3 passes, a random salt), in a worker that ends with it.
   - `recovery`, with a lock: 32 random bytes, written as groups with a check. Without a connection to other devices it is shown once and never stored; with one, see below.
-- **Setting, changing or removing the lock makes a new vault key** and seals everything anew, in one step. No device slot remains beside a lock ([ADR 0006](adr/0006-a-new-vault-key-with-every-change-of-the-lock.md)).
+  - `passkey`, beside a lock and only if somebody wants it: a key derived (HKDF-SHA-256) from the 32 bytes the passkey gives for a random salt, by WebAuthn's PRF extension. It gives them only after it has checked its owner. Neither the bytes nor anything that leads to them is kept ([ADR 0036](adr/0036-a-passkey-is-one-more-slot.md)).
+- **Setting, changing or removing the lock makes a new vault key** and seals everything anew, in one step. No device slot remains beside a lock, and a passkey opens nothing until it is confirmed ([ADR 0006](adr/0006-a-new-vault-key-with-every-change-of-the-lock.md)).
 - **Locking** loads the page anew, so that keys and readable content leave memory. It happens by hand, after a time without use, and whenever the app is closed.
 - **An import** reads a file from another app on the device. Nothing in it is trusted: each value is checked for its kind, and unknown ones are dropped ([ADR 0026](adr/0026-an-import-only-adds.md)). A file encrypted by Chatsundere is opened with its own format and never written that way.
-- **A backup** is the sealed records with the passphrase's and recovery key's slots and a sealed manifest, which shows a record that is missing, added or exchanged ([ADR 0008](adr/0008-a-backup-is-the-sealed-records-as-they-are.md)). Without a lock it gets a passphrase of its own.
+- **A backup** is the sealed records with the passphrase's and recovery key's slots (never a passkey's) and a sealed manifest, which shows a record that is missing, added or exchanged ([ADR 0008](adr/0008-a-backup-is-the-sealed-records-as-they-are.md)). Without a lock it gets a passphrase of its own.
 - **"Delete everything"** deletes the key and the records. What the disk still holds of them is unreadable without the passphrase or recovery key; without a lock, the deleted device key may itself linger until the browser tidies up.
 - **Records** are sealed with AES-256-GCM under a key derived (HKDF-SHA-256) for their collection. Vault, collection, id, revision and format are authenticated with them, so a record can't be moved or relabelled. A random nonce of 96 bits per sealing stays safe far beyond the number of writes one vault sees.
 - **Ids** are an HMAC of the record's own id under a key of their own.
@@ -76,7 +78,7 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `meanings`, `connections`, `models`, `speechServices`, `webServices`, `mcpServers`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, in the database only: for each passkey its random id, how it is reached and when it was added; the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `meanings`, `connections`, `models`, `speechServices`, `webServices`, `mcpServers`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, whether private things are hidden, and whether notes are found by meaning. Its cache holds the model for that and the app's own files, the same for everybody. Which parts of the fonts are among them says a little about the scripts somebody reads |
 | The browser's history and session files | The app's addresses, with the random ids of personas, chats, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
 | A file you save from a chat: the chat as Markdown, or code | Everything in it. The app says so beside the button that saves a chat |
@@ -84,6 +86,7 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 | A speech service you connected | The pieces of text or speech, your network address, and the address Chatsuki runs at. What it keeps is up to it |
 | A service that searches the web | The searches and the addresses of the pages, your network address unless you chose another way, and the address Chatsuki runs at. What it keeps is up to it |
 | The Hestia for several devices | The account's name; how many records there are, which of them are of the same kind, and their padded sizes; to whoever watches it run also when something is written and by which device, and network addresses. For calls you send through it, the addresses you allowed and, while they pass, everything in them. For calls through a computer at home, its name, when, and roughly how much. Of what it keeps for your devices no names of kinds, no ids of Chatsuki's, no content: [what Hestia sees](https://github.com/SCAI-NGO/hestia/blob/master/docs/plaintext-declaration.md) |
+| Whoever keeps a passkey: the device, a password manager, a security key | That it is for Chatsuki at this address, and when it was made. Its name says no more |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 
 An app address holds the random id of a persona, a chat, a vault or a note. The app is one page, so it reaches the server only when somebody loads that address, and says nothing by itself.
@@ -104,7 +107,7 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 | Signed releases | Ready: the repository is public, so the next published image is signed |
 | Disclosure policy, `security.txt` | Done |
 | Deletion by destroying keys | Done: "Delete everything". A persona, vault, note or chat deleted singly lies sealed in the trash for 30 days, or until somebody deletes it for good; then its records are deleted |
-| App lock and recovery key | Done |
+| App lock and recovery key | Done, with passkeys as one more way in |
 | Key rotation | Done: the device's key with every change of the lock, the synced key with "Sign out all others" |
 | A second copy | Done: the encrypted backup |
 | Several devices | Done, through Hestia, which awaits its own audit |

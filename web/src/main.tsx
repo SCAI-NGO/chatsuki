@@ -7,13 +7,13 @@ import { BrowserRouter } from "react-router-dom";
 import { App, Notice, Safety } from "./App";
 import { startLanguage } from "./i18n/i18n";
 import { LockScreen } from "./lock/LockScreen";
-import { startConnection } from "./state/connection";
+import { startConnection, wantsPassphrase } from "./state/connection";
 import { saveNow, startData } from "./state/data";
 import { startMeaning } from "./state/meaning";
 import { startTrashDuty } from "./state/trashDuty";
 import { startVault } from "./state/vault";
 import { startVersion } from "./state/version";
-import { openStorage, type Vaulted } from "./storage/sealed";
+import { lockedPasskeys, openStorage, type Vaulted } from "./storage/sealed";
 import { takeArrival } from "./sync/arrival";
 import { hestiaAddress } from "./sync/server";
 import { startInstall } from "./state/install";
@@ -41,12 +41,12 @@ if (back !== undefined) window.history.replaceState(null, "", signedInPath);
 const address = hestiaAddress();
 const arrival = address.then((server) => takeArrival(server ?? ""));
 
-/** Everything that needs the opened storage. `typed`: what opened it. */
+/** Everything that needs the opened storage. `typed`: the passphrase or recovery key, where one was typed. */
 async function startWith(storage: Vaulted, typed?: string): Promise<void> {
   await startData(storage);
   await startVault(storage);
   startMeaning(storage);
-  await startConnection(storage, await address, await arrival, storage.openedBy === "passphrase" ? typed : undefined);
+  await startConnection(storage, await address, await arrival, storage.openedBy === "recovery" ? undefined : typed);
   startTrashDuty();
   // A phone may never come back to a page it has left.
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void saveNow());
@@ -73,7 +73,9 @@ async function start(): Promise<void> {
   try {
     const storage = await openStorage();
     if (!storage) {
-      show(<LockScreen open={(typed) => openStorage(undefined, typed)} start={startWith} enter={showApp} />);
+      const passkeys = await lockedPasskeys();
+      const wants = async (opened: Vaulted) => wantsPassphrase(opened, await arrival);
+      show(<LockScreen passkeys={passkeys} open={(given) => openStorage(undefined, given)} wants={wants} start={startWith} enter={showApp} />);
       return;
     }
     await startWith(storage);

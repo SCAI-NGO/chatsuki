@@ -7,7 +7,7 @@ import { type Bytes, fromBase64Url, SealError } from "../src/bytes.ts";
 import { newRecoveryKey, writeRecoveryKey } from "../src/recoveryKey.ts";
 import { openRecord, sealRecord } from "../src/records.ts";
 import { encodeRow } from "../src/rows.ts";
-import { isKdfParams, type Kdf, newDeviceKey, newVault, openWith, passphraseSlot, recoverySlot, wrapKey } from "../src/vaultKey.ts";
+import { isKdfParams, type Kdf, newDeviceKey, newVault, openPasskeySlot, openPassphraseBytes, openWith, passkeySlot, passphraseSlot, recoverySlot, wrapKey } from "../src/vaultKey.ts";
 
 const kdf: Kdf = async (passphrase, { salt, m, t, p }) =>
   new Uint8Array(argon2Sync("argon2id", { message: passphrase, nonce: salt, parallelism: p, tagLength: 32, memory: m, passes: t }));
@@ -45,6 +45,26 @@ describe("a locked vault", () => {
     const text = writeRecoveryKey(newRecoveryKey());
     const { vault, slots } = await locked(text);
     expect((await openWith(vault.id, slots, text, kdf))?.by).toBe("passphrase");
+  });
+
+  it("opens with a passkey's secret, and only with that one", async () => {
+    const { vault, bytes, slots } = await locked("four grey herons");
+    const secret = newRecoveryKey();
+    const slot = await passkeySlot(vault.id, bytes, secret);
+    const record = await sealRecord(vault, "personas", "a", 1, { name: "Ilse" });
+    expect(await openRecord((await openPasskeySlot(vault.id, slot, secret))!, record)).toEqual({ name: "Ilse" });
+    expect(await openPasskeySlot(vault.id, slot, newRecoveryKey())).toBeNull();
+    expect(await openPasskeySlot(vault.id, slot, secret.slice(0, 16))).toBeNull();
+    expect(await openPasskeySlot("another", slot, secret)).toBeNull();
+    // Neither can stand in for the other, though both are 32 random bytes.
+    expect(await openPasskeySlot(vault.id, slots[1]!, secret)).toBeNull();
+    expect(await openWith(vault.id, [{ ...slot, kind: "recovery" }], writeRecoveryKey(secret), kdf)).toBeNull();
+  });
+
+  it("gives the key's bytes for another slot only for the passphrase", async () => {
+    const { vault, bytes, slots, recovery } = await locked("four grey herons");
+    expect(await openPassphraseBytes(vault.id, slots, "four grey herons", kdf)).toEqual(bytes);
+    for (const wrong of ["four grey hens", writeRecoveryKey(recovery)]) expect(await openPassphraseBytes(vault.id, slots, wrong, kdf)).toBeNull();
   });
 
   it("doesn't hide that the passphrase's key couldn't be made", async () => {
