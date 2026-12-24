@@ -15,6 +15,7 @@ import { useChats } from "./chats";
 import { keepAll, useData } from "./data";
 import { useModels } from "./models";
 import { useNotes } from "./notes";
+import { useTrash } from "./trash";
 import { opensWith, recoversWith, reopenOthers, setLock } from "./vault";
 
 /** That this device belongs to somebody's data on a server. */
@@ -102,7 +103,8 @@ const randomSecret = () => btoa(String.fromCharCode(...crypto.getRandomValues(ne
 const hereIsSomething = () => {
   const { personas, general } = useData.getState();
   const { vaults, notes } = useNotes.getState();
-  return personas.length + vaults.length + notes.length + useChats.getState().chats.length + useModels.getState().connections.length > 0 || Boolean(general.instructions || general.aboutMe);
+  const trash = useTrash.getState();
+  return trash.personas.length + trash.vaults.length + trash.notes.length + trash.chats.length + personas.length + vaults.length + notes.length + useChats.getState().chats.length + useModels.getState().connections.length > 0 || Boolean(general.instructions || general.aboutMe);
 };
 
 /**

@@ -23,3 +23,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0017](0017-every-call-names-its-way.md) | Every call names its way, and never takes another |
 | [0018](0018-words-while-somebody-speaks.md) | Words while somebody speaks come over a connection of their own |
 | [0019](0019-the-words-decide-when-a-turn-ends.md) | The words decide when a turn ends, and a turn can be taken back |
+| [0020](0020-deleting-is-a-change-until-30-days-are-over.md) | Deleting is a change like any other until 30 days are over |

@@ -14,6 +14,8 @@ import { dropBookmarks } from "./bookmarks";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
 import { useHidePrivate } from "./privacy";
+import { numbered } from "./numbered";
+import { apart, isDue, useTrash } from "./trash";
 
 /** An answer that is still coming. */
 export interface Coming {
@@ -59,9 +61,14 @@ let waitingUnsent = new Set<string>();
 let unsentTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function loadChats(): Promise<void> {
-  const chats = (await storage.list(chatType)).sort(byUse);
-  useChats.setState({ chats });
+  showChats(await storage.list(chatType));
 }
+function showChats(all: readonly Chat[]): void {
+  const [chats, trashed] = apart(all);
+  useChats.setState({ chats: chats.sort(byUse) });
+  useTrash.setState({ chats: trashed });
+}
+const allChats = () => [...useChats.getState().chats, ...useTrash.getState().chats];
 
 /** Another tab or device wrote: what is new in a chat that is loaded is loaded as well. */
 async function loadChanged(): Promise<void> {
@@ -156,7 +163,7 @@ async function changeChat(id: string, change: Partial<Chat>): Promise<void> {
     void navigator.storage?.persist?.().catch(() => false);
     return;
   }
-  useChats.setState(({ chats }) => ({ chats: chats.map((c) => (c.id === id ? { ...c, ...change } : c)).sort(byUse) }));
+  showChats(allChats().map((c) => (c.id === id ? { ...c, ...change } : c)));
   await storage.change(chatType, id, change);
 }
 
@@ -375,12 +382,6 @@ export const showVersion = async (chatId: string, message: string): Promise<void
   await changeChat(chatId, { tip: endFrom(useChats.getState().messages, message) });
 };
 
-/** The name with the next free number behind it. */
-export function numbered(name: string, taken: readonly string[]): string {
-  const bare = name.replace(/ \(\d+\)$/, "");
-  for (let n = 2; ; n++) if (!taken.includes(`${bare} (${n})`)) return `${bare} (${n})`;
-}
-
 /**
  * A chat of its own that begins as this one did, up to a message, and gives its id. The messages are copied: either
  * chat can be deleted without the other.
@@ -421,8 +422,24 @@ export async function stopAllAnswers(): Promise<void> {
 export const renameChat = (id: string, title: string): Promise<void> => changeChat(id, { title: title.trim(), named: "user" });
 export const chooseForChat = (id: string, change: Partial<Pick<Chat, "model" | "effort" | "vaults">>): Promise<void> => changeChat(id, change);
 
+/** Ends an answer and keeps what has come of it. */
+async function endAnswer(id: string): Promise<void> {
+  stopAnswer(id);
+  await answers.get(id)?.done;
+}
+export async function stopAnswersWith(persona: string): Promise<void> {
+  for (const id of [...answers.keys()]) if (chatOf(id)?.persona === persona) await endAnswer(id);
+}
+
+/** Puts a chat into the trash as it is. */
+export async function trashChat(id: string): Promise<void> {
+  await endAnswer(id);
+  await changeChat(id, { deletedAt: Date.now() });
+}
+export const restoreChat = (id: string): Promise<void> => changeChat(id, { deletedAt: null });
+
 const gone = new Set<string>();
-/** The chat with all its messages, every version. They go first: a chat without them can still be seen and deleted again. */
+/** For good: the chat with all its messages, every version. They go first: a chat without them can still be seen and deleted again. */
 export async function deleteChat(id: string): Promise<void> {
   gone.add(id);
   const running = answers.get(id);
@@ -435,7 +452,8 @@ export async function deleteChat(id: string): Promise<void> {
   await storage.delete(chatType, id);
   setUnsent(id, "");
   setUnsentFiles(id, []);
-  useChats.setState(({ chats, messages }) => ({ chats: chats.filter((c) => c.id !== id), messages: new Map([...messages].filter(([, m]) => m.chat !== id)) }));
+  showChats(allChats().filter((c) => c.id !== id));
+  useChats.setState(({ messages }) => ({ messages: new Map([...messages].filter(([, m]) => m.chat !== id)) }));
 }
 
 /** A persona's chats go with it. */
@@ -443,7 +461,11 @@ export async function deleteChatsWith(persona: string): Promise<void> {
   setBegun(persona, undefined);
   setUnsent(`new:${persona}`, "");
   setUnsentFiles(`new:${persona}`, []);
-  for (const c of useChats.getState().chats.filter((c) => c.persona === persona)) await deleteChat(c.id);
+  for (const c of (await storage.list(chatType)).filter((c) => c.persona === persona)) await deleteChat(c.id);
+}
+
+export async function emptyDueChats(now: number): Promise<void> {
+  for (const c of await storage.list(chatType)) if (isDue(c, now)) await deleteChat(c.id);
 }
 
 /** Where what is typed in a chat waits: one nobody has written in goes by its persona. */

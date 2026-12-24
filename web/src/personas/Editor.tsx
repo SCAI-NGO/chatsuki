@@ -87,20 +87,34 @@ function ChatsSection({ persona, change }: EditorProps) {
   );
 }
 
+/** Options whose feature isn't built yet, with what each waits for or will do. */
+function Later({ options }: { options: readonly (readonly [name: string, note: string])[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded-xl bg-side px-4 py-3">
+      <h3 className="font-semibold">{t("common.later")}</h3>
+      <p className="pb-1.5 text-sm text-ink3">{t("model.laterText")}</p>
+      <ul className="text-[0.9375rem]">
+        {options.map(([name, note]) => (
+          <li key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-line py-2 text-ink2">
+            {name}
+            <small className="text-[0.8125rem] text-ink3">{note}</small>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function MemorySection({ persona, change }: EditorProps) {
   const { t } = useTranslation();
   const general = useData((d) => d.general.aboutMe).trim();
   return (
     <>
-      <Switch label={t("memory.remember")} hint={t("memory.rememberText")} on={persona.memory} change={(memory) => change({ memory })} />
-      {persona.memory && (
-        <Labelled label={t("memory.instructions")}>
-          {(ids) => <TextArea {...ids} rows={2} placeholder={t("memory.instructionsHint")} value={persona.memoryInstructions} onChange={(e) => change({ memoryInstructions: e.target.value })} />}
-        </Labelled>
-      )}
       <Labelled label={t("memory.aboutMe")} hint={t("memory.aboutMeText")}>
         {(ids) => <TextArea {...ids} rows={2} placeholder={general || t("memory.aboutMeNone")} value={persona.aboutMe} onChange={(e) => change({ aboutMe: e.target.value })} />}
       </Labelled>
+      <Later options={[[t("memory.remember"), t("memory.rememberText")]]} />
     </>
   );
 }
@@ -192,18 +206,7 @@ function ModelSection({ persona, change }: EditorProps) {
           </div>
         )}
       </Labelled>
-      <div className="rounded-xl bg-side px-4 py-3">
-        <h3 className="font-semibold">{t("common.later")}</h3>
-        <p className="pb-1.5 text-sm text-ink3">{t("model.laterText")}</p>
-        <ul className="text-[0.9375rem]">
-          {later.map(([option, need]) => (
-            <li key={option} className="flex items-baseline justify-between gap-4 border-t border-line py-2 text-ink2">
-              {t(`model.options.${option}`)}
-              <small className="flex-none text-[0.8125rem] text-ink3">{t(`model.needs.${need}`)}</small>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Later options={later.map(([option, need]) => [t(`model.options.${option}`), t(`model.needs.${need}`)])} />
     </>
   );
 }

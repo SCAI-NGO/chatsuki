@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { newPersona, type Persona, personaType } from "../personas/persona";
 import { adultType, saveNow, startData } from "../state/data";
+import { trashVault } from "../state/notes";
 import { setHidePrivate } from "../state/privacy";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
@@ -87,14 +88,36 @@ describe("vaults", () => {
     expect(screen.queryByRole("option", { name: /Birthday|Velvet/ })).toBeNull();
   });
 
-  it("go with all their notes, after a question", async () => {
+  it("go into the trash with all their notes, and come back from there or go for good", async () => {
     await vault("k", { name: "Kitchen" });
     await note("n", { vault: "k", path: "Cake.md" });
     await open("/vaults/k");
     await user.click(button("Delete vault"));
     await user.click(button("Delete"));
     expect(await screen.findByText("No vaults yet")).toBeVisible();
-    expect(await storage.list(noteType)).toEqual([]);
+    cleanup();
+    await saveNow();
+    await open("/settings/trash");
+    await user.click(button("Bring back: Kitchen"));
+    expect(main().getByText("The trash is empty.")).toBeVisible();
+    await saveNow();
+    expect(await storage.list(vaultType)).toMatchObject([{ name: "Kitchen", deletedAt: null }]);
+    await act(() => trashVault("k"));
+    await user.click(button("Delete for good: Kitchen"));
+    await user.click(button("Delete for good"));
+    await vi.waitFor(async () => expect([...(await storage.list(vaultType)), ...(await storage.list(noteType))]).toEqual([]));
+  });
+
+  it("in the trash aren't shown while private things are hidden, nor are notes of theirs", async () => {
+    await vault("s", { name: "Secret", adult: true, deletedAt: 1 });
+    await vault("t", { name: "Velvet", adult: true });
+    await vault("k", { name: "Kitchen" });
+    await note("n1", { vault: "t", path: "Rope.md", deletedAt: 1 });
+    await note("n2", { vault: "k", path: "Cake.md", deletedAt: 1 });
+    setHidePrivate(true);
+    await open("/settings/trash");
+    expect(main().getByText("Cake")).toBeVisible();
+    expect(main().queryByText(/Secret|Velvet|Rope/)).toBeNull();
   });
 });
 

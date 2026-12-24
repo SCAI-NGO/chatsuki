@@ -464,6 +464,28 @@ test("locking by hand keeps the persona that was being made", async ({ page }, i
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Mar");
 });
 
+test("what was deleted comes back from the trash with all that belongs to it", async ({ page, models }) => {
+  await make(page, "Marek");
+  const marek = page.url();
+  await connect(page, models);
+  await page.goto(marek);
+  await page.getByRole("link", { name: "Chat", exact: true }).click();
+  await field(page).fill("Which pier?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { name: "Lamps by the sea" })).toBeVisible();
+  await page.goto(marek);
+  await page.getByRole("button", { name: "Delete persona" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Personas", level: 1 })).toBeVisible();
+  await kept(page, "/settings/trash", (p) => p.getByRole("button", { name: "Bring back: Marek" }));
+  await page.goto("/chats");
+  await expect(page.getByText("Lamps by the sea")).toHaveCount(0);
+  await page.goto("/settings/trash");
+  await page.getByRole("button", { name: "Bring back: Marek" }).click();
+  await expect(page.getByText("The trash is empty.")).toBeVisible();
+  await kept(page, "/chats", (p) => p.getByRole("main").getByRole("link", { name: /Lamps by the sea/ }));
+});
+
 test("a backup brings everything back after it was all deleted", async ({ page, models }) => {
   await begin(page, "/personas/new");
   await page.getByLabel("Name", { exact: true }).fill("Marek");

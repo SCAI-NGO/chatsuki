@@ -3,8 +3,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Face } from "../personas/Face";
-import { changePersona, deleteVault } from "../state/data";
-import { changeVault, useNotes } from "../state/notes";
+import { changePersona } from "../state/data";
+import { changeVault, trashVault, useNotes } from "../state/notes";
 import { useHidePrivate, useShownPersonas } from "../state/privacy";
 import { Block } from "../ui/Block";
 import { Confirmed } from "../ui/Confirmed";
@@ -58,7 +58,12 @@ export function VaultSettings({ vault }: { vault: NoteVault }) {
       <Switch label={t("vaults.private")} hint={hide ? t("character.adultHidden") : t("vaults.privateText")} disabled={hide} on={vault.adult} change={(adult) => changeVault(vault.id, { adult })} />
       <Block title={t("vaults.remove")}>
         <p>{t("vaults.removeText", { name: vault.name })}</p>
-        <Confirmed action={t("vaults.remove")} question={t("remove.question", { name: vault.name })} why={t("remove.questionText")} run={() => void deleteVault(vault.id).then(() => navigate("/vaults", { replace: true }))} />
+        <Confirmed
+          action={t("vaults.remove")}
+          question={t("remove.question", { name: vault.name })}
+          why={t("remove.trashText")}
+          run={() => void trashVault(vault.id).then(() => navigate("/vaults", { replace: true }))}
+        />
       </Block>
     </div>
   );

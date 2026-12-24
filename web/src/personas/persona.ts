@@ -3,7 +3,7 @@ import { type Grant, isGrants } from "../notes/note";
 import type { Effort } from "@chatsuki/models";
 import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { conflictMark } from "../i18n/i18n";
-import { type Fields, recordType } from "../storage/records";
+import { type Fields, notDeleted, recordType } from "../storage/records";
 import { type Spot, spotNames } from "../theme/spots";
 import { orNoVoice, type VoiceRef } from "../voice/records";
 
@@ -51,6 +51,8 @@ export interface Persona {
   /** Who reads what isn't spoken, in roleplay. Null: the persona itself. */
   narratorVoice: VoiceRef | null;
   createdAt: number;
+  /** Since when it is in the trash. */
+  deletedAt: number | null;
 }
 
 export const temperature = { min: 0, max: 2, step: 0.05, usual: 0.85 } as const;
@@ -88,6 +90,7 @@ const fields: Fields<Persona> = {
   voice: orNoVoice,
   narratorVoice: orNoVoice,
   createdAt: [0, (v) => typeof v === "number"],
+  deletedAt: notDeleted,
 };
 
 export const personaType = recordType<Persona>("personas", fields, {
