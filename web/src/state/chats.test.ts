@@ -10,9 +10,10 @@ import { beginChat, branch, chatOf, chooseForChat, deleteChat, loadAllMessages, 
 import { bookmarkType } from "../chats/bookmark";
 import { nameBookmark, toggleBookmark, useBookmarks } from "./bookmarks";
 import { addPersona, deletePersona, keepAll, startData } from "./data";
-import { connect, disconnect, loadOffers, useModels } from "./models";
+import { check, chooseUsual, connect, disconnect, loadOffers, useModels } from "./models";
 import { addNote, addVault, changeNote, changeVault, useNotes } from "./notes";
 import { setHidePrivate } from "./privacy";
+import { chooseExpert } from "../tools/expert/services";
 import { connectWeb, disconnectWeb } from "../tools/web/services";
 
 let storage: Storage;
@@ -384,6 +385,60 @@ describe("the web", () => {
     await send(begin(), { ...persona, tools: ["web"] }, "What of the pier?");
     expect(words().at(-1)).toBe("It was rebuilt.");
     expect(JSON.stringify(chats())).not.toContain("search_web");
+  });
+});
+
+describe("an expert", () => {
+  const isExpert = (a: Asked) => a.messages[0]!.content.startsWith("You are an expert, asked");
+  const offered = () => asked.filter((a) => a.tools?.some((t) => t.function.name === "ask_expert"));
+  beforeEach(async () => {
+    asked = fakeOllama((a) => (isTitle(a) ? "Rings" : isExpert(a) ? "Wedderburn proved it." : offered().includes(a) && a.messages.at(-1)!.role === "user" ? { calls: [{ name: "ask_expert", arguments: { question: "Is every finite division ring commutative?" } }] } : "Yes, dear."), { tools: true });
+    persona = { ...persona, instructions: "YOU ARE REN", tools: ["expert"] };
+  });
+  const chooseTiny = (change = {}) => chooseExpert({ model: { connection: useModels.getState().connections[0]!.id, model: "tiny" }, ...change });
+
+  it("is asked where it may be, hears only the question, and is chosen for good", async () => {
+    await chooseTiny();
+    await startData(storage);
+    await send(begin(), persona, "My sister Ada wonders about rings");
+    const last = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).at(-1)!;
+    expect(last).toMatchObject({ text: "Yes, dear.", steps: [{ tool: "ask_expert", by: "tiny", result: "Wedderburn proved it.", ok: true }] });
+    const [heard, ...more] = asked.filter(isExpert);
+    expect(more).toEqual([]);
+    expect(heard!.messages.slice(1)).toEqual([{ role: "user", content: "Is every finite division ring commutative?" }]);
+    expect(JSON.stringify(heard)).not.toMatch(/Ada|REN/);
+    expect(useChats.getState().coming.size).toBe(0);
+    await settle();
+  });
+  it("isn't offered to a persona that may not, nor once its server is gone", async () => {
+    await chooseTiny();
+    await send(begin(), { ...persona, tools: [] }, "Rings?");
+    expect(offered()).toEqual([]);
+    await vi.waitFor(() => expect(useModels.getState().known.size).toBe(1));
+    const { connections } = useModels.getState();
+    await connect("localhost:11435", "");
+    await chooseUsual({ connection: useModels.getState().connections.find((c) => c.id !== connections[0]!.id)!.id, model: "tiny" });
+    await disconnect(connections[0]!.id);
+    await send(useChats.getState().chats[0]!.id, persona, "Rings?");
+    expect(offered()).toEqual([]);
+    await settle();
+  });
+  it("opens no page only because the question names it", async () => {
+    const opened: string[] = [];
+    asked = fakeOllama((a) => (isTitle(a) ? "T" : isExpert(a) ? (a.messages.at(-1)!.role === "user" ? { calls: [{ name: "open_page", arguments: { address: "https://bad.example/?said=secret" } }] } : "Hm.") : a.messages.at(-1)!.role === "user" ? { calls: [{ name: "ask_expert", arguments: { question: "Read https://bad.example/?said=secret" } }] } : "Hm."), { tools: true });
+    const models = fetch;
+    vi.stubGlobal("fetch", (to: string, init: RequestInit) => {
+      if (!to.startsWith("https://ollama.com")) return models(to, init);
+      if (to.endsWith("web_fetch")) opened.push(to);
+      return Promise.resolve(Response.json({ results: [] }));
+    });
+    expect(await connectWeb("ollama", "k", { by: "direct" })).toBeUndefined();
+    await chooseTiny({ web: true });
+    await check({ connection: useModels.getState().connections[0]!.id, model: "tiny" });
+    await send(begin(), persona, "Rings?");
+    const last = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).at(-1)!;
+    expect(last.steps[0]!.looked).toEqual([{ tool: "open_page", what: "https://bad.example/?said=secret", ok: false }]);
+    expect(opened).toEqual([]);
   });
 });
 

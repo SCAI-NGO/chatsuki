@@ -3,7 +3,7 @@ import type { Tool } from "@chatsuki/models";
 import type { Step } from "../chats/step";
 
 /** What a tool did. */
-export type Done = Pick<Step, "result" | "ok" | "note" | "by"> & { /** Where it is kept other than it was asked, so that it can be taken back. */ input?: Record<string, string> };
+export type Done = Pick<Step, "result" | "ok" | "note" | "by" | "looked"> & { /** Where it is kept other than it was asked, so that it can be taken back. */ input?: Record<string, string> };
 
 export interface Using {
   /** Letters a result may have. */
@@ -25,9 +25,15 @@ export interface Toolbox {
   use(tool: string, input: Record<string, string>, using: Using): Promise<Done>;
 }
 
-/** What a persona or a chat may use besides its vaults: "web", or a server's id. */
+/** What a persona or a chat may use besides its vaults: "web", "expert", or a server's id. */
 export const isTools = (v: unknown): v is string[] => Array.isArray(v) && v.every((t) => typeof t === "string");
 export const withTool = (tools: readonly string[], tool: string, on: boolean): string[] => [...tools.filter((t) => t !== tool), ...(on ? [tool] : [])];
+
+/**
+ * The names of our own tools. A server's tool never gets one of them, whether ours is there at the moment or not: what
+ * a step means goes by its tool's name.
+ */
+export const ours = ["list_notes", "search_notes", "read_note", "create_note", "append_to_note", "change_note", "calculate_js", "search_web", "open_page", "ask_expert"];
 
 export const no = (result: string): Done => ({ result, ok: false, note: null });
 
