@@ -34,4 +34,5 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0028](0028-an-mcp-tool-asks-first.md) | An MCP server's tools ask first, and change only when looked for |
 | [0029](0029-signing-in-to-an-mcp-server.md) | Signing in to an MCP server happens in another tab, and one device at a time renews it |
 | [0030](0030-the-link-home-is-encrypted-in-a-worker.md) | The link home is encrypted in a worker of its own |
+| [0031](0031-an-expert-gets-only-the-question.md) | An expert gets the question and nothing else |
 | [0037](0037-the-app-keeps-its-files-and-a-new-version-waits.md) | The app keeps its files, and a new version waits to be loaded |
