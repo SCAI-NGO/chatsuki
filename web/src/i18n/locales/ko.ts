@@ -589,6 +589,8 @@ export default {
       normal: "보통",
       large: "크게",
     },
+    shower: "이모지 비",
+    showerHint: "가끔 페르소나가 화면에 이모지를 비처럼 내립니다.",
     sample: "페르소나의 말은 이렇게 보입니다.",
   },
   privacy: {

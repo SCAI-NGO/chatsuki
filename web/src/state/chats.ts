@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { answer, type Call, chat as ask, contextOf, type Effort, effortFor, type Profile, type Turn, usesTools } from "@chatsuki/models";
 import { stripTeal } from "@chatsuki/voice";
+import { lookNow } from "../theme/look";
 import { create } from "zustand";
 import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, plainText, stillRead, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
 import { type Attached, givenBy } from "../chats/attached";
@@ -272,7 +273,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const usable = open.length > 0 && profile !== null && canUseTools(profile, effort);
     const tools = usable ? toolsFor(open) : [];
     const room = profile && contextOf(profile);
-    const turns = turnsFor(persona, composeInstructions(persona, general(), usable ? aboutVaults(open) : ""), pathTo(useChats.getState().messages, before), room, tools);
+    const turns = turnsFor(persona, composeInstructions(persona, general(), usable ? aboutVaults(open) : "", lookNow().shower), pathTo(useChats.getState().messages, before), room, tools);
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
       const [textBefore, thinkingBefore] = [now.text, now.thinking];
@@ -331,7 +332,7 @@ async function nameChat(chatId: string, persona: Persona, model: ModelRef): Prom
   if (!chat?.title || chat.named !== "start" || persona.chatMode !== "topic" || !connection) return;
   const path = pathTo(useChats.getState().messages, chat.tip).slice(0, 4);
   const profile = profileOf(model);
-  const turns: Turn[] = turnsFor(persona, composeInstructions(persona, general()), path, null);
+  const turns: Turn[] = turnsFor(persona, composeInstructions(persona, general(), "", lookNow().shower), path, null);
   if (turns.at(-1)?.role !== "assistant") return;
   const said = await answer(serverOf(connection), model.model, { turns: [...turns, { role: "user", text: titleRequest }], ...requestFor(profile, "off"), temperature: 0.3, most: 2_000 });
   const title = tidyTitle(stripTeal(said.text));

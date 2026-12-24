@@ -589,6 +589,8 @@ export default {
       normal: "標準",
       large: "大",
     },
+    shower: "絵文字の雨",
+    showerHint: "ときどき、ペルソナが画面に絵文字を降らせます。",
     sample: "ペルソナの言葉はこのように見えます。",
   },
   privacy: {

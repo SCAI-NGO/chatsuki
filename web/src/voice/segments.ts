@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { maskCodeRegions, resolveTealBracket, stripTeal, TEAL_BRACKET_RX } from "@chatsuki/voice";
+import { maskCodeRegions, replaceShowers, resolveTealBracket, stripTeal, TEAL_BRACKET_RX } from "@chatsuki/voice";
 import { piecesOf, type Step } from "../chats/step";
+import { showersIn } from "../shower/find";
 import { committedLength } from "./committed";
 
 /**
@@ -26,6 +27,8 @@ export interface SpeechSegment {
   charRange: [number, number];
   voice: "dialogue" | "narrator";
 }
+/** A piece of a whole answer; `showers`: how many emoji showers stand before its end, from the answer's beginning. */
+export type AnswerPiece = SpeechSegment & { showers: number };
 
 export interface SegmentationOpts {
   mode: "paragraph" | "sentence";
@@ -189,6 +192,8 @@ function stripForSpeech(text: string, { stripSingleAsteriskEmphasis }: StripOpts
   out = maskCodeRegions(out).masked.replace(/\0CODE\d+\0/g, "");
   // 2. Defensive: drop any TEAL PUA sentinels (raw LLM text should not carry them).
   out = out.replace(TEAL_PUA, "");
+  // An emoji shower is seen, not heard; before its emojis go and leave the rest of the tag.
+  out = replaceShowers(out, () => "");
   // 3. Images before links (image syntax is a superset of link syntax).
   out = out.replace(/!\[[^\]]*\]\([^)]*\)/g, "");
   // 4. Links → label. Bracket spans without a following `(` (e.g. `[laugh]`) stay.
@@ -459,7 +464,12 @@ function findCodeSpans(source: string): Array<[number, number]> {
  * All pieces of an answer, cut at the persona's tool steps as it is shown. While it still comes (`done` is false), only
  * the paragraphs that are finished; those already there never change.
  */
-export function segmentsOf(text: string, steps: readonly Step[], done: boolean, opts: SegmentationOpts): SpeechSegment[] {
+export function segmentsOf(text: string, steps: readonly Step[], done: boolean, opts: SegmentationOpts): AnswerPiece[] {
   const pieces = piecesOf(text, steps);
-  return pieces.flatMap((piece, n) => segmentBlock(done || n < pieces.length - 1 ? piece.text : piece.text.slice(0, committedLength(piece.text)), n, opts));
+  let before = 0;
+  return pieces.flatMap((piece, n) => {
+    const found = segmentBlock(done || n < pieces.length - 1 ? piece.text : piece.text.slice(0, committedLength(piece.text)), n, opts).map((s) => ({ ...s, showers: before + showersIn(piece.text.slice(0, s.charRange[1])).length }));
+    before += showersIn(piece.text).length;
+    return found;
+  });
 }
