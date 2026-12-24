@@ -12,7 +12,7 @@ import { WayChoice } from "./WayChoice";
 
 const exampleAddress = "localhost:11434";
 
-const abouts = { openrouter: "models.aboutOpenrouter", tensorx: "models.aboutTensorx", ollamacloud: "models.aboutOllamacloud" } as const;
+const abouts = { openrouter: "models.aboutOpenrouter", "nano-gpt": "models.aboutNanogpt", tensorx: "models.aboutTensorx", ollamacloud: "models.aboutOllamacloud" } as const;
 
 /** Connects a model server by its address alone; what runs there is found out. A service needs only its key, and one at home nothing. `known` may get another key. */
 export function ConnectForm({ known, done }: { known?: Connection; done?: () => void }) {

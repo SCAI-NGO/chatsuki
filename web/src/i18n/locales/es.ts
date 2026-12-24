@@ -287,6 +287,7 @@ export default {
     where: "Dónde están tus modelos",
     otherServer: "Otro servidor",
     aboutOpenrouter: "Cientos de modelos de muchos proveedores con una sola clave. Tus chats pasan por OpenRouter en EE. UU. y siguen hasta el proveedor del modelo.",
+    aboutNanogpt: "Cientos de modelos de muchos proveedores con una sola clave. Tus chats pasan por nano-gpt en EE. UU. y siguen hasta el proveedor del modelo.",
     aboutTensorx: "Modelos abiertos en ordenadores de la UE. TensorX dice que no guarda nada de lo que envías.",
     aboutOllamacloud: "Modelos abiertos en los ordenadores de Ollama. Ollama dice que no guarda nada de lo que envías.",
     closed: "{{name}} no deja entrar páginas web, así que la vía directa seguramente fallará. Funciona a través de un Hestia al que esté conectado tu Chatsuki, o del Ollama de tu propio ordenador: inicia sesión allí con «ollama signin» y conéctalo por su dirección.",

@@ -82,6 +82,7 @@ A key is enough for these; what the others in the style of OpenAI need is their 
 | Service | What | From the browser |
 |---|---|---|
 | OpenRouter | Hundreds of models of many providers. By default only providers that keep no prompts | yes |
+| nano-gpt | Hundreds of models of many providers | yes |
 | TensorX | Open models in the EU | yes |
 | Ollama Cloud | Open models | no: through a Hestia, or connect your own Ollama after `ollama signin` |
 
@@ -130,7 +131,7 @@ pnpm -C packages/embeddings fetch-model "$PWD/web/public/model"   # for search b
 | `web/sw` | The service worker that keeps the app's files |
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them |
-| `packages/models` | Speaks with Ollama, llama.cpp, vLLM, OpenRouter, TensorX, Ollama Cloud and servers like OpenAI's, and finds out what a model can do |
+| `packages/models` | Speaks with Ollama, llama.cpp, vLLM, OpenRouter, nano-gpt, TensorX, Ollama Cloud and servers like OpenAI's, and finds out what a model can do |
 | `packages/tools` | What a model can use outside: services that search the web and read pages, and MCP servers |
 | `packages/voice` | TEAL, the language for how a persona speaks, and the services that speak and listen |
 | `web/vendor` | Hestia's client library, until it is on npm |

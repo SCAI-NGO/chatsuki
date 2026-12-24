@@ -287,6 +287,7 @@ export default {
     where: "モデルの場所",
     otherServer: "別のサーバー",
     aboutOpenrouter: "ひとつのキーで、多くの提供元の何百ものモデルが使えます。チャットはアメリカの OpenRouter を通り、モデルの提供元へ渡ります。",
+    aboutNanogpt: "ひとつのキーで、多くの提供元の何百ものモデルが使えます。チャットはアメリカの nano-gpt を通り、モデルの提供元へ渡ります。",
     aboutTensorx: "EU 内のコンピューターで動くオープンモデルです。TensorX は、送られた内容を何も保存しないとしています。",
     aboutOllamacloud: "Ollama のコンピューターで動くオープンモデルです。Ollama は、送られた内容を何も保存しないとしています。",
     closed: "{{name}} はウェブページからの接続を受け付けないので、直接の経路はおそらく失敗します。Chatsuki が接続している Hestia を通すか、自分のコンピューターの Ollama を通せば使えます。そこで「ollama signin」でサインインし、そのアドレスで接続してください。",

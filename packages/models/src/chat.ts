@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Send } from "./effort.ts";
+import { isLevel, type Level, type Send } from "./effort.ts";
 import { ask, isOllama, type Server, ServerError } from "./server.ts";
 
 /** A tool the model wants used. */
@@ -45,6 +45,8 @@ export type Part =
   | { type: "call"; call: Call }
   /** The model's thinking as its maker signed or encrypted it. Some go on after a tool only if they get it back as it was. */
   | { type: "sealed"; sealed: unknown[] }
+  /** What the service made of the effort it was asked for, where it says so. It comes first. */
+  | { type: "effort"; effort: "none" | Level }
   | { type: "usage"; input: number; output: number }
   /** "length": cut off by a limit. */
   | { type: "end"; why: "done" | "length" };
@@ -260,6 +262,8 @@ export async function* chat(server: Server, model: string, request: Request): As
   const body = { ...(native ? ollamaBody : openAiBody)(model, request), ...(tools?.length && { tools }), ...(server.kind === "openrouter" && openRouterOnly(server, model)), ...request.send };
   const response = await askTolerantly(server, native ? "/api/chat" : "/v1/chat/completions", body, request.signal);
   if (!response.body || /text\/html/.test(response.headers.get("content-type") ?? "")) throw new ServerError("stranger", response.status);
+  const effort = response.headers.get("x-nanogpt-effective-reasoning-effort");
+  if (effort === "none" || isLevel(effort)) yield { type: "effort", effort };
   const parts = native ? ollamaParts(response) : openAiParts(response);
   try {
     let begun = true;
@@ -284,6 +288,7 @@ export interface Answer {
   text: string;
   calls: Call[];
   sealed?: unknown[];
+  effort?: "none" | Level;
   usage: { input: number; output: number } | null;
   end: "done" | "length";
 }
@@ -295,6 +300,7 @@ export async function answer(server: Server, model: string, request: Request): P
     if (part.type === "thinking" || part.type === "text") whole[part.type] += part.text;
     else if (part.type === "call") whole.calls.push(part.call);
     else if (part.type === "sealed") whole.sealed = part.sealed;
+    else if (part.type === "effort") whole.effort = part.effort;
     else if (part.type === "usage") whole.usage = { input: part.input, output: part.output };
     else whole.end = part.why;
   }
