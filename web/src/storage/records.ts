@@ -8,6 +8,9 @@ export interface Kept {
 /** Each field's value where none is kept, and what a kept value has to be. */
 export type Fields<T extends Kept> = { [K in keyof Omit<T, "id">]-?: [otherwise: T[K], valid: (value: unknown) => boolean] };
 
+/** The field `deletedAt` of what can lie in the trash. Setting it is a change like any other, on every device. */
+export const notDeleted: [otherwise: number | null, valid: (value: unknown) => boolean] = [null, (v) => v === null || typeof v === "number"];
+
 /** Where a record is kept. */
 export interface Place {
   collection: string;

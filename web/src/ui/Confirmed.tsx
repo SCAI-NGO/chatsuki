@@ -3,17 +3,10 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./controls";
 
-/** A button for what can't be undone: the question unfolds in its place. */
-export function Confirmed({ action, question, why, confirm, run }: { action: string; question: string; why: string; /** "Delete" where nothing else is said. */ confirm?: string; run: () => void }) {
+/** Asks before something that can't be undone. */
+export function Question({ question, why, confirm, cancel, run }: { question: string; why: string; /** "Delete" where nothing else is said. */ confirm?: string; cancel: () => void; run: () => void }) {
   const { t } = useTranslation();
-  const [asked, setAsked] = useState(false);
   const id = useId();
-  if (!asked)
-    return (
-      <Button look="danger" className="justify-self-start" onClick={() => setAsked(true)}>
-        {action}
-      </Button>
-    );
   return (
     <div role="alertdialog" aria-labelledby={`${id}-question`} aria-describedby={`${id}-why`} className="rounded-xl p-4 text-ink ring-[1.5px] ring-danger">
       <b id={`${id}-question`} className="block">
@@ -23,7 +16,7 @@ export function Confirmed({ action, question, why, confirm, run }: { action: str
         {why}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button autoFocus onClick={() => setAsked(false)}>
+        <Button autoFocus onClick={cancel}>
           {t("common.cancel")}
         </Button>
         <Button look="danger" onClick={run}>
@@ -31,5 +24,16 @@ export function Confirmed({ action, question, why, confirm, run }: { action: str
         </Button>
       </div>
     </div>
+  );
+}
+
+/** A button for what takes something away: the question unfolds in its place. */
+export function Confirmed({ action, ...question }: { action: string; question: string; why: string; confirm?: string; run: () => void }) {
+  const [asked, setAsked] = useState(false);
+  if (asked) return <Question {...question} cancel={() => setAsked(false)} />;
+  return (
+    <Button look="danger" className="justify-self-start" onClick={() => setAsked(true)}>
+      {action}
+    </Button>
   );
 }

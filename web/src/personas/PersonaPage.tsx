@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { changePersona, deletePersona, saveNow, useData } from "../state/data";
+import { changePersona, saveNow, trashPersona, useData } from "../state/data";
 import { chatWith } from "../chats/ChatsPage";
 import { useShownChats, useShownPersonas } from "../state/privacy";
 import { Confirmed } from "../ui/Confirmed";
@@ -55,8 +55,8 @@ function Remove({ persona }: { persona: Persona }) {
       <Confirmed
         action={t("remove.title")}
         question={t("remove.question", { name })}
-        why={t("remove.questionText")}
-        run={() => void deletePersona(persona).then(() => navigate("/personas", { replace: true }))}
+        why={t("remove.trashText")}
+        run={() => void trashPersona(persona.id).then(() => navigate("/personas", { replace: true }))}
       />
     </section>
   );

@@ -23,7 +23,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **Your own models.** Connect Ollama, llama.cpp, vLLM or a service with an OpenAI-style address; an address is enough. One model for everybody, another for one persona or one chat. What you write goes from your browser straight there. The model server has to allow web pages, and Chatsuki says how.
 - **Chatsuki finds out what a model can do**: whether and how much it thinks, whether it uses tools and sees pictures. On your own hardware that happens by itself after the first answer; where tokens cost money it names their number and waits for you.
 - **Personas on one page.** Look, character, chats, memory and model are one page without sub-pages. A name is enough to begin, every change saves itself, and what depends on a choice opens right below it.
-- **Every persona option from Chatsundere**, with its texts: Chatsuki Tonality, adult personas, roleplay with narration and a first message, memory, date and time, temperature. New are an age, from 18, and the choice between one ongoing chat and a new one per topic.
+- **Every persona option from Chatsundere**, with its texts: Chatsuki Tonality, adult personas, roleplay with narration and a first message, date and time, temperature. Remembering things comes later, and the page says so. New are an age, from 18, and the choice between one ongoing chat and a new one per topic.
 - **What the model is told.** All your choices as one text, just as it will be sent.
 - **A gallery** that shows your personas in the slanted panels of a manga page.
 - **Six people who are ready.** Akane and Ren for company, Mirei, Viktor, Ilse and Juno for expertise. One tap fills in a new persona, and you can change everything before you keep it.
@@ -41,6 +41,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **For closed groups.** Several people can share one Chatsuki. The Hestia's admin invites them by link, and each has an account and data of their own that neither the others nor the admin can read.
 - **A device lost?** One button signs out all others and changes the key.
 - **App lock.** With a passphrase set, Chatsuki opens only with it or with your recovery key. It locks when you close it, after a time without use, and at a press. What you were typing is there again afterwards.
+- **Trash.** Deleted personas, vaults, notes and chats stay for 30 days and come back with one tap, on every connected device, with everything that belongs to them. Or delete them for good right away.
 - **Backup.** One encrypted file with everything in it, to keep elsewhere and bring back on any device. Chatsuki reminds you when it is time for one.
 - **Delete everything** destroys the key and all data in a browser in one step.
 - **Encrypted from the start.** Everything is sealed before the browser stores it. The server gets nothing and logs nothing.

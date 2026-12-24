@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { create } from "zustand";
-import { memoryVaultName, type Note, type NoteVault, noteType, vaultType } from "../notes/note";
+import { folderOf, freeTitle, memoryVaultName, type Note, type NoteVault, noteType, pathOf, titleOf, vaultNameProblem, vaultType } from "../notes/note";
 import type { Kept, RecordType, Storage } from "../storage/records";
 import { Changes } from "./changes";
+import { numbered } from "./numbered";
+import { apart, isDue, useTrash } from "./trash";
 
 interface Notes {
-  /** All of them, personas' memories too. What may be seen: `useShownVaults` (privacy.ts). */
+  /** All in use, personas' memories too. What may be seen: `useShownVaults` (privacy.ts). */
   vaults: NoteVault[];
   notes: Note[];
 }
@@ -16,6 +18,7 @@ const noteChanges = new Changes(noteType);
 
 let storage: Storage;
 let saveSoon: () => void;
+let saveNow: () => Promise<void>;
 
 const byName = (a: NoteVault, b: NoteVault) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 /** Grows with every write, here or in another tab. */
@@ -28,17 +31,30 @@ async function listed<T extends Kept>(type: RecordType<T>): Promise<T[]> {
     if (before === writes) return rows;
   }
 }
-const loadVaults = async () => useNotes.setState({ vaults: (await listed(vaultType)).map((v) => vaultChanges.over(v)).sort(byName) });
-const loadNotes = async () => useNotes.setState({ notes: (await listed(noteType)).map((n) => noteChanges.over(n)) });
+function showVaults(all: readonly NoteVault[]): void {
+  const [vaults, trashed] = apart(all);
+  useNotes.setState({ vaults: vaults.sort(byName) });
+  useTrash.setState({ vaults: trashed });
+}
+function showNotes(all: readonly Note[]): void {
+  const [notes, trashed] = apart(all);
+  useNotes.setState({ notes });
+  useTrash.setState({ notes: trashed });
+}
+const allVaults = () => [...useNotes.getState().vaults, ...useTrash.getState().vaults];
+const allNotes = () => [...useNotes.getState().notes, ...useTrash.getState().notes];
+const loadVaults = async () => showVaults((await listed(vaultType)).map((v) => vaultChanges.over(v)));
+const loadNotes = async () => showNotes((await listed(noteType)).map((n) => noteChanges.over(n)));
 const follow = (load: () => Promise<void>) => () => {
   writes++;
   void load();
 };
 
-/** Loads vaults and notes and follows the other tabs. `soon` asks for `writeNotes` after a pause. */
-export async function startNotes(from: Storage, soon: () => void): Promise<void> {
+/** Loads vaults and notes and follows the other tabs. `soon` asks for `writeNotes` after a pause, `now` at once. */
+export async function startNotes(from: Storage, soon: () => void, now: () => Promise<void>): Promise<void> {
   storage = from;
   saveSoon = soon;
+  saveNow = now;
   await Promise.all([loadVaults(), loadNotes()]);
   storage.watch(vaultType.collection, follow(loadVaults));
   storage.watch(noteType.collection, follow(loadNotes));
@@ -60,25 +76,40 @@ export async function addVault(name: string): Promise<NoteVault> {
 }
 
 export function changeVault(id: string, change: Partial<NoteVault>): void {
-  const shown = useNotes.getState().vaults.find((v) => v.id === id);
+  const shown = allVaults().find((v) => v.id === id);
   if (!shown) return;
   vaultChanges.add(shown, change);
-  useNotes.setState(({ vaults }) => ({ vaults: vaults.map((v) => (v.id === id ? { ...v, ...change } : v)) }));
+  showVaults(allVaults().map((v) => (v.id === id ? { ...v, ...change } : v)));
   saveSoon();
+}
+
+/** Puts a vault into the trash, and with it out of sight all its notes. */
+export async function trashVault(id: string): Promise<void> {
+  changeVault(id, { deletedAt: Date.now() });
+  await saveNow();
+}
+/** Another one may have taken its name meanwhile. */
+export async function restoreVault(id: string): Promise<void> {
+  const name = useTrash.getState().vaults.find((v) => v.id === id)?.name;
+  if (name === undefined) return;
+  const { vaults } = useNotes.getState();
+  changeVault(id, { deletedAt: null, ...(vaultNameProblem(name, vaults) === "taken" && { name: numbered(name, vaults.map((v) => v.name)) }) });
+  await saveNow();
 }
 
 /** The vault with its notes. Its notes go first: a vault without them can still be seen and deleted again. */
 export async function dropVault(id: string): Promise<void> {
-  for (const n of useNotes.getState().notes) if (n.vault === id) await deleteNote(n.id);
+  // Not from memory, as other devices may have written some since.
+  for (const n of await storage.list(noteType)) if (n.vault === id) await deleteNote(n.id);
   vaultChanges.drop(id);
   await storage.delete(vaultType, id);
   writes++;
-  useNotes.setState(({ vaults }) => ({ vaults: vaults.filter((v) => v.id !== id) }));
+  showVaults(allVaults().filter((v) => v.id !== id));
 }
 
 /** A persona's memory goes with it. */
 export async function dropMemory(persona: string): Promise<void> {
-  const memory = useNotes.getState().vaults.find((v) => v.name === memoryVaultName(persona));
+  const memory = (await storage.list(vaultType)).find((v) => v.name === memoryVaultName(persona));
   if (memory) await dropVault(memory.id);
 }
 
@@ -91,18 +122,36 @@ export async function addNote(vault: string, path: string, text = ""): Promise<N
   return note;
 }
 
-export function changeNote(id: string, change: Partial<Pick<Note, "path" | "text" | "triggers" | "triggeredByPersona">>): void {
-  const whole = { ...change, writtenAt: Date.now() };
-  const shown = useNotes.getState().notes.find((n) => n.id === id);
+function change(id: string, change: Partial<Note>): void {
+  const shown = allNotes().find((n) => n.id === id);
   if (!shown) return;
-  noteChanges.add(shown, whole);
-  useNotes.setState(({ notes }) => ({ notes: notes.map((n) => (n.id === id ? { ...n, ...whole } : n)) }));
+  noteChanges.add(shown, change);
+  showNotes(allNotes().map((n) => (n.id === id ? { ...n, ...change } : n)));
   saveSoon();
 }
+export const changeNote = (id: string, changed: Partial<Pick<Note, "path" | "text" | "triggers" | "triggeredByPersona">>): void => change(id, { ...changed, writtenAt: Date.now() });
 
+export async function trashNote(id: string): Promise<void> {
+  change(id, { deletedAt: Date.now() });
+  await saveNow();
+}
+/** Back to its place; under another title if there is one of its title by now. */
+export async function restoreNote(id: string): Promise<void> {
+  const note = useTrash.getState().notes.find((n) => n.id === id);
+  if (!note) return;
+  const beside = useNotes.getState().notes.filter((n) => n.vault === note.vault);
+  change(id, { deletedAt: null, path: pathOf(folderOf(note), freeTitle(folderOf(note), titleOf(note), beside)) });
+  await saveNow();
+}
+
+/** For good. */
 export async function deleteNote(id: string): Promise<void> {
   noteChanges.drop(id);
   await storage.delete(noteType, id);
   writes++;
-  useNotes.setState(({ notes }) => ({ notes: notes.filter((n) => n.id !== id) }));
+  showNotes(allNotes().filter((n) => n.id !== id));
+}
+
+export async function emptyDueNotes(now: number): Promise<void> {
+  for (const n of await storage.list(noteType)) if (isDue(n, now)) await deleteNote(n.id);
 }
