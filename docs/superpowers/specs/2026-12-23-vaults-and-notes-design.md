@@ -37,6 +37,18 @@ Chatsundere's lorebooks ([its design](https://github.com/symphonic-navigator/cha
 - What came along stands at the message, with the phrase that brought it ([ADR 0020](../../adr/0020-triggered-notes-stand-in-the-message.md)). It doesn't come again while the model still has it unchanged.
 - Other than there: Japanese and Chinese have no spaces and Korean puts endings onto words, so no edge of a word is asked for there.
 
+## 3b. Finding by meaning
+
+Asked for by Chris on 23 December 2026. The engine is `packages/embeddings`; where its model comes from and where the vectors go is [ADR 0025](../../adr/0025-the-search-model-comes-with-the-image.md).
+
+- Settings, Search turns it on for this device. It loads the model once, then reads all notes, and later each one that is new or changed, a few seconds after the last letter.
+- A note is cut at its headings and paragraphs. Each piece is embedded with the title and the headings above it, one at a time, so that a question asked meanwhile doesn't wait.
+- In the search, what is near in meaning stands in a group of its own below what holds the words, each note once. It comes after a pause in typing.
+- A persona's `search_notes` finds both, merged by place, in the vaults that are open to it. If the model isn't ready within 20 seconds, the words have to do.
+- After three minutes without a question the model leaves memory.
+- Below a cosine of 0.2 nothing is shown. In a small measurement with the real model (`packages/embeddings/smoke`), notes that answer a question began at 0.15, most were above 0.24, and the others ended at 0.18.
+- **Only notes.** Chats by meaning wait for the paragraphs with times that Chris is designing, as they decide what is one piece of a chat.
+
 ## 4. What waits, and for what
 
 | What | Waits for |

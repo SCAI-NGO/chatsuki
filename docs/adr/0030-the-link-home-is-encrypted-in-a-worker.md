@@ -1,4 +1,4 @@
-# 0025. The link home is encrypted in a worker of its own
+# 0030. The link home is encrypted in a worker of its own
 
 - **Date:** 2026-12-24
 - **Status:** Accepted

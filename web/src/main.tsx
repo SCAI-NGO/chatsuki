@@ -9,6 +9,7 @@ import { startLanguage } from "./i18n/i18n";
 import { LockScreen } from "./lock/LockScreen";
 import { startConnection } from "./state/connection";
 import { saveNow, startData } from "./state/data";
+import { startMeaning } from "./state/meaning";
 import { startTrashDuty } from "./state/trashDuty";
 import { startVault } from "./state/vault";
 import { openStorage, type Vaulted } from "./storage/sealed";
@@ -34,6 +35,7 @@ const arrival = address.then((server) => takeArrival(server ?? ""));
 async function startWith(storage: Vaulted, typed?: string): Promise<void> {
   await startData(storage);
   await startVault(storage);
+  startMeaning(storage);
   await startConnection(storage, await address, await arrival, storage.openedBy === "passphrase" ? typed : undefined);
   startTrashDuty();
   // A phone may never come back to a page it has left.

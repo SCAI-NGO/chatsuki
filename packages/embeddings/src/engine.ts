@@ -5,22 +5,22 @@ import type { Answer, Request } from "./protocol.ts";
 export interface Engine extends Embedder {
   /** Threads the model runs on; 1 where the page isn't cross-origin isolated, which is several times slower. */
   threads: number;
-  /** Ends the worker and frees the model's memory; what is still being embedded fails. */
-  close(): void;
 }
 
 export interface EngineOptions {
   /** Where `scripts/fetch-model.mjs` put the model, on the app's own origin. */
   modelPath?: string;
+  /** Ends the worker, also while it still loads, and frees the model's memory; what is still being embedded fails. */
+  signal?: AbortSignal;
   onLoading?: (file: string, share: number) => void;
-  /** Another worker, for tests. */
-  worker?: Worker;
+  /** One that runs worker.ts; whoever bundles the app makes it. */
+  worker: Worker;
 }
 
 type Waiting = { resolve: (answer: Answer) => void; reject: (error: Error) => void };
 
 /** Loads the model in a worker (about 310 MB the first time, then from the browser's cache). */
-export async function startEngine({ modelPath = "/model/", onLoading, worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) }: EngineOptions = {}): Promise<Engine> {
+export async function startEngine({ modelPath = "/model/", onLoading, worker, signal }: EngineOptions): Promise<Engine> {
   const waiting = new Map<number, Waiting>();
   let last = 0;
   let ended: Error | undefined;
@@ -31,6 +31,7 @@ export async function startEngine({ modelPath = "/model/", onLoading, worker = n
     waiting.clear();
     worker.terminate();
   };
+  signal?.addEventListener("abort", () => end(new Error("The embedding engine was closed.")), { once: true });
   worker.addEventListener("error", (e) => end(new Error(`The embedding worker failed: ${e.message}`)));
   worker.addEventListener("message", ({ data }: MessageEvent<Answer>) => {
     if (data.type === "loading") return onLoading?.(data.file, data.share);
@@ -63,6 +64,5 @@ export async function startEngine({ modelPath = "/model/", onLoading, worker = n
       const answer = await ask({ type: "embed", texts, kind });
       return answer.type === "vectors" ? answer.vectors : [];
     },
-    close: () => end(new Error("The embedding engine was closed.")),
   };
 }

@@ -17,6 +17,7 @@ import { type Toolbox, useFrom } from "../tools/toolbox";
 import { searcherNow } from "../tools/web/services";
 import { webTools } from "../tools/web/toolbox";
 import { dropBookmarks } from "./bookmarks";
+import { findByMeaning } from "./meaning";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
 import { useHidePrivate } from "./privacy";
@@ -213,6 +214,15 @@ export const vaultsIn = (chat: Pick<Chat, "vaults">, persona: Pick<Persona, "vau
   );
 const hands: Hands = {
   notes: () => useNotes.getState().notes,
+  // The model may still have to be loaded, or not work: then the words are enough.
+  near: (notes, words, most) =>
+    Promise.race([
+      findByMeaning(notes, words, most).then(
+        (hits) => hits.map(({ document, chunk }) => ({ note: document.note, line: [...chunk.headingPath, chunk.text].join(": ") })),
+        () => [],
+      ),
+      new Promise<[]>((done) => setTimeout(() => done([]), 20_000)),
+    ]),
   add: addNote,
   change: async (id, text) => {
     changeNote(id, { text });

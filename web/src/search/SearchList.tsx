@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Bookmark as BookmarkIcon, Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search, SquarePen } from "lucide-react";
+import { Bookmark as BookmarkIcon, Eye, EyeOff, FileText, Library, LockKeyhole, Plus, Search, Sparkles, SquarePen } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { firstWords } from "../chats/bookmark";
 import { type Chat, type Message, plainText } from "../chats/chat";
 import { titleOfChat } from "../chats/ChatsPage";
@@ -14,6 +14,7 @@ import { settingsSections } from "../settings/SettingsPage";
 import { setHidePrivate, useHidePrivate, useShownChats, useShownPersonas, useShownVaults } from "../state/privacy";
 import { loadAllMessages, useChats } from "../state/chats";
 import { useBookmarks } from "../state/bookmarks";
+import { findByMeaning, lookForModel, useMeaning } from "../state/meaning";
 import { useNotes } from "../state/notes";
 import { lockNow, useVault } from "../state/vault";
 import { findPersonas, foldFast, matches, passage, type Piece } from "./find";
@@ -52,6 +53,40 @@ function useFoundNotes(typed: string): { note: Note; line?: string }[] {
   const said = found.notes.filter((f) => all.includes(f.note) && open.has(f.note.vault));
   const lines = new Map(said.map((f) => [f.note, f.line]));
   return [...named.map((note) => ({ note, line: lines.get(note) })), ...said.filter((f) => !named.includes(f.note))];
+}
+
+const pause = 300;
+/** Notes that mean what was typed, best first; those of the last question stay until the next ones are there. */
+function useNearNotes(typed: string): { note: Note; line: string }[] {
+  const on = useMeaning((m) => m.on);
+  const vaults = useShownVaults();
+  const all = useNotes((d) => d.notes);
+  const [near, setNear] = useState<{ note: Note; line: string }[]>([]);
+  const open = new Set(vaults.map((v) => v.id));
+  // Two letters mean nothing yet, except where a letter is a word.
+  const question = on && (typed.trim().length > 2 || /\p{Script=Han}/u.test(typed)) ? typed.trim() : "";
+  const shown = [...open].join();
+  useEffect(() => {
+    if (!question) {
+      setNear([]);
+      return;
+    }
+    let wanted = true;
+    const timer = setTimeout(
+      () =>
+        void findByMeaning(all.filter((n) => open.has(n.vault)), question, 8).then(
+          (hits) => wanted && setNear(hits.map(({ document, chunk }) => ({ note: document.note, line: chunk.text }))),
+          () => wanted && setNear([]),
+        ),
+      pause,
+    );
+    return () => {
+      wanted = false;
+      clearTimeout(timer);
+    };
+    // `shown` stands for the vaults, whose list is another one each time.
+  }, [question, all, shown]);
+  return near.filter((n) => all.includes(n.note) && open.has(n.note.vault));
 }
 
 /** What a message says as it is shown: a persona's with TEAL's emojis in place of its tags. */
@@ -93,6 +128,7 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
   const locked = useVault((v) => v.locked);
   const vaults = useShownVaults();
   const notes = useFoundNotes(typed);
+  const near = useNearNotes(typed).filter((n) => !notes.some((f) => f.note === n.note));
   const chats = useFoundChats(typed);
   const shownChats = useShownChats();
   const messages = useChats((d) => d.messages);
@@ -107,6 +143,7 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
     ...(locked ? [{ id: "lock", picture: <LockKeyhole {...icon} />, title: t("lock.now"), run: () => void lockNow() }] : []),
   ];
   const places: Entry[] = settingsSections.map(({ id, Icon }) => ({ id: `settings-${id}`, picture: <Icon {...icon} />, title: t(`settings.${id}`), below: t(`settings.${id}Text`), run: () => navigate(`/settings/${id}`) }));
+  const placeOf = (note: Note) => [vaults.find((v) => v.id === note.vault)?.name, folderOf(note)].filter(Boolean).join(" / ");
   const fits = (e: Entry) => matches(`${e.title} ${typeof e.below === "string" ? e.below : ""}`, typed);
   const glyph = (e: Entry) => ({ ...e, picture: <Glyph>{e.picture}</Glyph> });
   return [
@@ -151,7 +188,6 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
     {
       title: t("notes.all"),
       entries: notes.map(({ note, line }) => {
-        const place = [vaults.find((v) => v.id === note.vault)?.name, folderOf(note)].filter(Boolean).join(" / ");
         const pieces = line && (passage(line, typed) ?? passage(line, word));
         return glyph({
           id: `note-${note.id}`,
@@ -159,13 +195,19 @@ function useFound(typed: string): { title: string; entries: Entry[] }[] {
           title: titleOf(note),
           below: (
             <>
-              {place}
+              {placeOf(note)}
               {line && <> · {pieces ? <Passage pieces={pieces} /> : line}</>}
             </>
           ),
           run: () => navigate(`/vaults/${note.vault}/${note.id}`),
         });
       }),
+    },
+    {
+      title: t("search.related"),
+      entries: near.map(({ note, line }) =>
+        glyph({ id: `near-${note.id}`, picture: <Sparkles {...icon} />, title: titleOf(note), below: `${placeOf(note)} · ${line.replace(/\s+/g, " ").slice(0, 200)}`, run: () => navigate(`/vaults/${note.vault}/${note.id}`) }),
+      ),
     },
     { title: t("search.commands"), entries: commands.filter(fits).map(glyph) },
     { title: t("settings.title"), entries: places.filter(fits).map(glyph) },
@@ -181,6 +223,9 @@ export function SearchList({ focus, done }: { focus?: boolean; done?: () => void
   const id = useId();
   const groups = useFound(typed);
   const entries = groups.flatMap((g) => g.entries);
+  const couldMean = useMeaning((m) => !m.on && m.offered === true) && typed.trim() !== "";
+  const hasNotes = useShownVaults().length > 0;
+  useEffect(() => void (hasNotes && lookForModel()), [hasNotes]);
   // What is chosen by Enter: the first find, unless the arrows went elsewhere.
   const current = at >= 0 ? Math.min(at, entries.length - 1) : typed.trim() ? 0 : -1;
   const chosen = entries[current];
@@ -258,6 +303,12 @@ export function SearchList({ focus, done }: { focus?: boolean; done?: () => void
           <b className="block text-ink">{t("search.none")}</b>
           {t("search.noneText")}
         </p>
+      )}
+      {couldMean && hasNotes && (
+        <Link to="/settings/search" onClick={done} className="flex min-h-11 flex-none items-center gap-2.5 text-sm text-ink2 underline-offset-4 hover:text-ink hover:underline">
+          <Sparkles size={16} className="flex-none text-spot" />
+          {t("search.offer")}
+        </Link>
       )}
     </>
   );

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { create } from "zustand";
+import { meaningType } from "../meaning/records";
 import { folderOf, freeTitle, memoryVaultName, type Note, type NoteVault, noteType, pathOf, titleOf, vaultNameProblem, vaultType } from "../notes/note";
 import type { Kept, RecordType, Storage } from "../storage/records";
 import { Changes } from "./changes";
@@ -152,6 +153,7 @@ export async function restoreNote(id: string): Promise<void> {
 /** For good. */
 export async function deleteNote(id: string): Promise<void> {
   noteChanges.drop(id);
+  await storage.delete(meaningType, id);
   await storage.delete(noteType, id);
   writes++;
   showNotes(allNotes().filter((n) => n.id !== id));

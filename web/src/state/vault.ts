@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { type Kept, recordType } from "../storage/records";
 import { destroyStorage, type OpenedBackup, type Vaulted } from "../storage/sealed";
 import { keepAll } from "./data";
+import { forgetModel } from "./meaning";
 
 /** After how many minutes without a touch the app locks itself; 0: only by hand, or when it is closed. */
 export const lockChoices = [5, 15, 60, 0] as const;
@@ -156,6 +157,7 @@ export async function restoreBackup(from: OpenedBackup, go = startOver): Promise
 export async function deleteEverything(go = startOver): Promise<void> {
   leaving = true;
   await destroyStorage();
+  await forgetModel();
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith("chatsuki.")) localStorage.removeItem(key);
   } catch {

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@chatsuki/crypto": "workspace:*",
+    "@chatsuki/embeddings": "workspace:*",
     "@chatsuki/models": "workspace:*",
     "@chatsuki/tools": "workspace:*",
     "@chatsuki/voice": "workspace:*",

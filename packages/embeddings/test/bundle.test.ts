@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { type Embedder, hashText, indexDocument, isCurrent, search } from "../src/bundle.ts";
+import { type Embedder, hashOf, indexDocument, isCurrent, search } from "../src/bundle.ts";
 import { dimensions, type Kind } from "../src/model.ts";
 
 /** Counts letters: texts with the same letters are near each other. */
@@ -16,45 +16,47 @@ class Letters implements Embedder {
   }
 }
 
+const index = async (embedder: Embedder, text: string, title = "T") => (await indexDocument(embedder, { title, text }))!;
+
 describe("a document's bundle", () => {
   it("names what made it and holds one vector per piece", async () => {
     const embedder = new Letters();
-    const bundle = await indexDocument(embedder, "# Cats\n\nThey purr.\n\n# Dogs\n\nThey bark.");
-    expect(bundle).toMatchObject({ model: "Snowflake/snowflake-arctic-embed-m-v2.0", format: "int8-v1", dimensions: 768 });
-    expect(bundle.chunks.map((c) => c.headingPath)).toEqual([["Cats"], ["Dogs"]]);
+    const bundle = await index(embedder, "# Cats\n\nThey purr.\n\n# Dogs\n\nThey bark.");
+    expect(bundle).toMatchObject({ model: "Snowflake/snowflake-arctic-embed-m-v2.0", format: "int8-v1/pieces-v1", dimensions: 768 });
     expect(bundle.vectors.length).toBe(2 * 768);
-    expect(embedder.asked).toEqual([[["Cats\nThey purr.", "Dogs\nThey bark."], "document"]]);
+    expect(embedder.asked).toEqual([[["T\nCats\nThey purr."], "document"], [["T\nDogs\nThey bark."], "document"]]);
   });
 
-  it("embeds a long document in several rounds", async () => {
+  it("isn't made when it is stopped on the way", async () => {
     const embedder = new Letters();
-    const bundle = await indexDocument(embedder, Array.from({ length: 20 }, (_, i) => `# H${i}\n\nText`).join("\n\n"));
-    expect(bundle.chunks.length).toBe(20);
-    expect(embedder.asked.map(([t]) => t.length)).toEqual([8, 8, 4]);
+    expect(await indexDocument(embedder, { title: "T", text: "# A\n\na\n\n# B\n\nb" }, () => embedder.asked.length < 1)).toBeUndefined();
+    expect(embedder.asked).toHaveLength(1);
   });
 
-  it("is current only for its text, its model and its format", async () => {
-    const bundle = await indexDocument(new Letters(), "Tea");
-    expect(isCurrent(bundle, await hashText("Tea"))).toBe(true);
-    expect(isCurrent(bundle, await hashText("Coffee"))).toBe(false);
+  it("is current only for its title and text, its model and its format", async () => {
+    const bundle = await index(new Letters(), "Tea");
+    expect(isCurrent(bundle, await hashOf({ title: "T", text: "Tea" }))).toBe(true);
+    expect(isCurrent(bundle, await hashOf({ title: "T", text: "Coffee" }))).toBe(false);
+    expect(isCurrent(bundle, await hashOf({ title: "U", text: "Tea" }))).toBe(false);
     expect(isCurrent({ ...bundle, format: "int4" }, bundle.textHash)).toBe(false);
     expect(isCurrent({ ...bundle, model: "another" }, bundle.textHash)).toBe(false);
   });
 });
 
 describe("search", () => {
-  it("gives the nearest pieces of all documents, best first, and asks as a question", async () => {
+  it("gives each document's nearest piece, best first and only near ones, and asks as a question", async () => {
     const embedder = new Letters();
-    const documents = [
-      ["pets", await indexDocument(embedder, "# Cat\n\ncat cat\n\n# Dog\n\ndog dog")],
-      ["empty", await indexDocument(embedder, "")],
-      ["old", { ...(await indexDocument(embedder, "cat")), format: "int4" }],
-    ] as const;
+    const made = async (title: string, text: string) => [{ title, text }, await index(embedder, text, "")] as const;
+    const old = await made("old", "cat");
+    const shorter = await made("shorter", "# A\n\nx\n\n# B\n\ncat");
+    const documents = [await made("pets", "# Dog\n\ndog dog\n\n# Cat\n\ncat cat"), await made("tack", "tack"), await made("empty", ""), await made("far", "zzz"), [old[0], { ...old[1], format: "int4" }], [{ ...shorter[0], text: "# A\n\nx" }, shorter[1]]] as const;
     embedder.asked = [];
-    const hits = await search(embedder, "cat", documents, 1);
-    expect(hits).toHaveLength(1);
-    expect(hits[0]).toMatchObject({ document: "pets", chunk: { headingPath: ["Cat"] } });
+    const hits = await search(embedder, "cat", documents, 5, 0.5);
+    expect(hits.map((h) => h.document.title)).toEqual(["pets", "tack"]);
+    expect(hits[0]).toMatchObject({ chunk: { headingPath: ["Cat"] } });
     expect(hits[0]!.score).toBeCloseTo(1, 2);
+    expect(await search(embedder, "cat", documents, 1, 0.5)).toHaveLength(1);
+    embedder.asked = embedder.asked.slice(0, 1);
     expect(embedder.asked).toEqual([[["cat"], "query"]]);
   });
 });

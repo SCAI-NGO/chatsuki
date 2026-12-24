@@ -45,7 +45,7 @@ export function toolsFor(open: readonly OpenVault[]): Tool[] {
   const path = said('The note\'s path in its vault, such as "Places/Harbour.md".');
   const writable = open.filter((o) => o.write);
   return [
-    tool("search_notes", "Finds notes that hold all of these words, and shows the line where they stand. Use few words.", open, { words: said("The words to look for.") }, ["vault"]),
+    tool("search_notes", "Finds notes that hold all of these words, and shows the line where they stand. Where the user has turned it on, notes that say the same in other words are found as well. Use few words.", open, { words: said("The words to look for.") }, ["vault"]),
     tool("list_notes", "Lists the notes of a vault, or of one folder in it.", open, { folder: said("Only this folder. Leave it out for the whole vault.") }, ["folder"]),
     tool("read_note", "Reads a note.", open, { path, from_line: said("Where to go on in a long note, as its last part said.") }, ["from_line"]),
     ...(writable.length === 0
@@ -61,6 +61,8 @@ export function toolsFor(open: readonly OpenVault[]): Tool[] {
 /** How the tools change notes. */
 export interface Hands {
   notes(): readonly Note[];
+  /** The notes nearest in meaning, best first, with the passage; none where nothing on this device can tell. */
+  near?(notes: readonly Note[], words: string, most: number): Promise<{ note: Note; line: string }[]>;
   add(vault: string, path: string, text: string): Promise<Note>;
   /** Settled when it is kept: the answer says that it was done. */
   change(id: string, text: string): Promise<void>;
@@ -68,6 +70,18 @@ export interface Hands {
 
 const plain = (s: string) => s.normalize("NFC").toLowerCase();
 const mostListed = 200;
+const mostNear = 8;
+
+/** Two lists as one, by place: their scores can't be compared. What is in both comes before what is as high in one. */
+function together<T extends { note: Note }>(...lists: (readonly T[])[]): T[] {
+  const all = new Map<string, { found: T; score: number }>();
+  for (const list of lists)
+    list.forEach((found, place) => {
+      const before = all.get(found.note.id);
+      all.set(found.note.id, { found: before?.found ?? found, score: (before?.score ?? 0) + 1 / (60 + place) });
+    });
+  return [...all.values()].sort((a, b) => b.score - a.score).map((a) => a.found);
+}
 
 const parted = (typed: string, vault: NoteVault) => {
   let place = tidyFolder(typed);
@@ -88,9 +102,11 @@ export async function useTool(tool: string, input: Record<string, string>, open:
     const words = (input.words ?? "").trim();
     if (!words) return no("Say which words to look for.");
     const among = (chosen ? [chosen] : open).map((o) => o.vault);
-    const found = await findInNotes(among, hands.notes().filter((n) => among.some((v) => v.id === n.vault)), words);
-    const lines = found.map(({ note, line }) => `- ${among.find((v) => v.id === note.vault)!.name}/${note.path}: ${line.trim().slice(0, 300)}`);
-    return { result: lines.length > 0 ? lines.join("\n").slice(0, room) : "No note holds all of these words. Try fewer or others, or list the notes.", ok: true, note: null };
+    const inside = hands.notes().filter((n) => among.some((v) => v.id === n.vault));
+    const [said, meant] = await Promise.all([findInNotes(among, inside, words), hands.near?.(inside, words, mostNear) ?? []]);
+    const found = together(said, meant);
+    const lines = found.map(({ note, line }) => `- ${among.find((v) => v.id === note.vault)!.name}/${note.path}: ${line.replace(/\s+/g, " ").trim().slice(0, 400)}`);
+    return { result: lines.length > 0 ? lines.join("\n").slice(0, room) : "No note was found. Try fewer or other words, or list the notes.", ok: true, note: null };
   }
 
   const { vault, write } = chosen!;
