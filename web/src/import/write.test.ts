@@ -3,11 +3,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bookmarkType } from "../chats/bookmark";
 import { type Chat, chatType, messageType } from "../chats/chat";
-import { noteType, vaultType } from "../notes/note";
+import { memoryVaultId } from "../memory/memory";
+import { isMemoryVault, memoryVaultName, noteType, vaultType } from "../notes/note";
 import { newPersona, personaType, portraitType } from "../personas/persona";
 import { useChats } from "../state/chats";
 import { changeGeneral, keepImport, saveNow, startData, trashPersona, useData } from "../state/data";
 import { trashNote, trashVault, useNotes } from "../state/notes";
+import { rememberedOf, writeMemory } from "../state/remembered";
 import { useTrash } from "../state/trash";
 import { memoryStorage } from "../storage/memory";
 import type { Storage } from "../storage/records";
@@ -52,6 +54,16 @@ describe("an import", () => {
     expect(await storage.get(portraitType, mara.portrait!)).toBeDefined();
     expect((await storage.get(noteType, "tides"))!.path).toBe("Tides basics.md");
     expect(await storage.list(bookmarkType)).toHaveLength(1);
+  });
+
+  it("lets a persona go on with what it remembers, unless it has begun to here", async () => {
+    await bring(await account());
+    expect(rememberedOf("mara")).toMatchObject({ text: "Robin has a boat.", facts: [{ text: "The boat is green." }, { text: "May sell it." }] });
+    expect(useNotes.getState().vaults.filter(isMemoryVault)).toMatchObject([{ id: memoryVaultId("mara"), name: memoryVaultName("mara") }]);
+    await writeMemory("mara", "Robin has sold it.");
+    await saveNow();
+    await bring(await account());
+    expect(rememberedOf("mara")).toMatchObject({ text: "Robin has sold it.", facts: [{ text: "The boat is green." }, { text: "May sell it." }] });
   });
 
   it("changes nothing the second time, not even what was changed here since", async () => {

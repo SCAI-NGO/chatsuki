@@ -294,7 +294,7 @@ describe("open vaults", () => {
     changeVault(world, { adult: true });
     setHidePrivate(true);
     await send(begin(), persona, "One");
-    expect(chats().every((a) => !a.tools?.some((t) => t.function.name !== "calculate_js"))).toBe(true);
+    expect(chats().every((a) => !a.tools?.some((t) => /note/.test(t.function.name)))).toBe(true);
     setHidePrivate(false);
     await disconnect(useModels.getState().connections[0]!.id);
     asked = fakeOllama(works);
@@ -377,7 +377,7 @@ describe("the web", () => {
     const last = pathTo(useChats.getState().messages, useChats.getState().chats[0]!.tip).at(-1)!;
     expect(last.steps.map((s) => [s.tool, s.ok])).toEqual([["search_web", true]]);
     expect(last.steps[0]!.result).toContain("https://example.org/pier");
-    expect(chats().at(-1)!.tools!.map((t) => t.function.name)).toEqual(["search_web", "open_page", "calculate_js"]);
+    expect(chats().at(-1)!.tools!.map((t) => t.function.name)).toEqual(["search_web", "open_page", "calculate_js", "write_memory_entry"]);
     expect(chats().at(-1)!.messages[0]!.content).toContain("on the web");
   });
   it("isn't offered once nothing searches any more", async () => {
@@ -453,7 +453,7 @@ describe("the calculator", () => {
     expect(offered()).toEqual([undefined]);
     await vi.waitFor(() => expect([...useModels.getState().known.values()].some((k) => k.profile)).toBe(true));
     await send(id, persona, "17 times 23?");
-    expect(offered().at(-1)).toEqual(["calculate_js"]);
+    expect(offered().at(-1)).toEqual(["calculate_js", "write_memory_entry"]);
   });
   it("isn't offered to a model without tools", async () => {
     const id = begin();

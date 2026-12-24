@@ -41,7 +41,7 @@ The formats of ChatGPT and Grok aren't documented and change. The import follows
 
 **Claude's calls**
 
-- *Memory as an ordinary vault.* Memory waits for the maintainer's own design, so nothing here anticipates it: `__<persona>-memory` isn't used. Notes are readable today and can be moved later.
+- *Memory as an ordinary vault.* Memory waits for the maintainer's own design, so nothing here anticipates it: `__<persona>-memory` isn't used. Notes are readable today and can be moved later. *Changed the same day by [ADR 0038](../../adr/0038-memory-made-by-itself-is-notes-in-the-hidden-vault.md): the newest text and the open facts also become the persona's memory.*
 - *Other voices are chosen anew,* because whether a voice is an adult's is checked where voices are listed.
 - *What the person sees last in ChatGPT and Grok is what comes,* not every discarded answer.
 

@@ -18,6 +18,13 @@ export type Left = Partial<Record<(typeof leftKinds)[number], number>>;
 /** A note whose place is found when it is written: another one may have it by then. */
 export type LooseNote = Omit<Note, "path"> & { folder: string; title: string };
 
+/** The text a persona remembers, and the facts that aren't worked into it yet. */
+export interface Memory {
+  persona: string;
+  text: string;
+  facts: { text: string; at: number }[];
+}
+
 /** A chat with what is shown of it, from the first message to the last. */
 export interface Talk {
   chat: Chat;
@@ -35,6 +42,8 @@ export interface Parcel {
   talks: Talk[];
   vaults: NoteVault[];
   notes: LooseNote[];
+  /** What its personas remember, for Chatsuki's own memory. Taken where a persona has none here yet. */
+  memories: Memory[];
   left: Left;
   /** Files that weren't in the export already, by name. */
   missing: string[];
@@ -47,7 +56,7 @@ export type Counts = Record<(typeof countedKinds)[number], number>;
 
 export const countsOf = (p: Parcel): Counts => ({ personas: p.personas.length, chats: p.talks.length, messages: p.talks.reduce((n, k) => n + k.messages.length, 0), vaults: p.vaults.length, notes: p.notes.length });
 
-export const emptyParcel = (from: Source): Parcel => ({ from, general: null, personas: [], pictures: new Map(), talks: [], vaults: [], notes: [], left: {}, missing: [] });
+export const emptyParcel = (from: Source): Parcel => ({ from, general: null, personas: [], pictures: new Map(), talks: [], vaults: [], notes: [], memories: [], left: {}, missing: [] });
 export const leave = (parcel: Parcel, kind: keyof Left, n = 1): void => {
   if (n > 0) parcel.left[kind] = (parcel.left[kind] ?? 0) + n;
 };
@@ -116,16 +125,18 @@ export function addTalk(parcel: Parcel, chat: Partial<Chat> & { id: string; pers
 
 export interface Remembered {
   bodies: { id: string; text: string; version: number; at: number }[];
-  entries: { text: string; at: number; about: string; waits: boolean }[];
+  /** `open`: not worked into the newest body yet. */
+  entries: { text: string; at: number; about: string; waits: boolean; open: boolean }[];
 }
 
 /**
- * What a persona remembers, as notes the user can read. Chatsuki has no memory of its own yet, and how it will work isn't
- * for an import to decide: so it becomes an ordinary vault, which the persona may read if it is to remember.
+ * What a persona remembers. It goes on from there in its own memory; how it came to be, with every earlier version, is
+ * for the user to read, as notes in an ordinary vault, which the persona may read if it is to remember.
  */
-export function addMemory(parcel: Parcel, vault: string, { bodies, entries }: Remembered): void {
+export function addMemory(parcel: Parcel, persona: string, vault: string, { bodies, entries }: Remembered): void {
   const t = i18n.t;
   const newest = Math.max(...bodies.map((b) => b.version));
+  parcel.memories.push({ persona, text: bodies.find((b) => b.version === newest)?.text ?? "", facts: entries.filter((e) => e.open).map(({ text, at }) => ({ text: text.trim(), at })) });
   for (const b of bodies)
     addNote(parcel, {
       id: idFrom("memory", b.id),

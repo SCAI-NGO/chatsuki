@@ -15,6 +15,7 @@ import { startBookmarks } from "./bookmarks";
 import { Changes } from "./changes";
 import { deleteChatsWith, emptyDueChats, keepUnsent, lookAtChats, quietForCheck, startChats, stopAllAnswers, stopAnswersWith } from "./chats";
 import { setDraft, useDraft } from "./draft";
+import { learnFrom, stopLearning } from "./memory";
 import { startModels } from "./models";
 import { dropMemory, dropVault, emptyDueNotes, lookAtNotes, notesWait, startNotes, writeNotes } from "./notes";
 import { apart, isDue, useTrash } from "./trash";
@@ -82,7 +83,7 @@ export async function startData(from: Storage): Promise<void> {
     void loadGeneral();
     void loadAdult();
   });
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startExpert(from), startMcp(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startExpert(from), startMcp(from), startChats(from, () => useData.getState().general, learnFrom), startBookmarks(from)]);
   await takeDraft();
 }
 
@@ -153,6 +154,7 @@ export async function addPersona(persona: Persona): Promise<void> {
 export async function trashPersona(id: string): Promise<void> {
   // What has come of an answer is kept.
   await stopAnswersWith(id);
+  await stopLearning(id);
   changePersona(id, { deletedAt: Date.now() });
   await saveNow();
 }
@@ -163,6 +165,7 @@ export async function restorePersona(id: string): Promise<void> {
 
 /** For good, with all that is its own. */
 export async function deletePersona({ id, portrait }: Persona): Promise<void> {
+  await stopLearning(id);
   personaChanges.drop(id);
   await writing;
   await storage.delete(personaType, id);
@@ -234,6 +237,7 @@ async function deletePortrait(id: string): Promise<void> {
 /** Keeps everything that is only in this page's memory, a persona still being made included: the app is about to lock. */
 export async function keepAll(): Promise<void> {
   await stopAllAnswers();
+  await stopLearning();
   await keepUnsent();
   await saveNow();
   const draft = useDraft.getState();

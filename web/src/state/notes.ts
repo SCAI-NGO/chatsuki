@@ -73,8 +73,8 @@ export async function writeNotes(): Promise<void> {
   await noteChanges.write(storage, counted);
 }
 
-export async function addVault(name: string): Promise<NoteVault> {
-  const vault = { ...vaultType.fresh(crypto.randomUUID()), name: name.trim(), createdAt: Date.now() };
+export async function addVault(name: string, id: string = crypto.randomUUID()): Promise<NoteVault> {
+  const vault = { ...vaultType.fresh(id), name: name.trim(), createdAt: Date.now() };
   await storage.put(vaultType, vault);
   writes++;
   useNotes.setState(({ vaults }) => ({ vaults: [...vaults.filter((v) => v.id !== vault.id), vault].sort(byName) }));
@@ -119,9 +119,9 @@ export async function dropMemory(persona: string): Promise<void> {
   if (memory) await dropVault(memory.id);
 }
 
-export async function addNote(vault: string, path: string, text = ""): Promise<Note> {
+export async function addNote(vault: string, path: string, text = "", id: string = crypto.randomUUID()): Promise<Note> {
   const now = Date.now();
-  const note = { ...noteType.fresh(crypto.randomUUID()), vault, path, text, createdAt: now, writtenAt: now };
+  const note = { ...noteType.fresh(id), vault, path, text, createdAt: now, writtenAt: now };
   await storage.put(noteType, note);
   writes++;
   useNotes.setState(({ notes }) => ({ notes: [...notes.filter((n) => n.id !== note.id), note] }));
