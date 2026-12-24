@@ -35,4 +35,5 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0029](0029-signing-in-to-an-mcp-server.md) | Signing in to an MCP server happens in another tab, and one device at a time renews it |
 | [0030](0030-the-link-home-is-encrypted-in-a-worker.md) | The link home is encrypted in a worker of its own |
 | [0031](0031-an-expert-gets-only-the-question.md) | An expert gets the question and nothing else |
+| [0035](0035-services-at-home-are-ways-of-their-own.md) | A service at home is a way of its own, without an address |
 | [0037](0037-the-app-keeps-its-files-and-a-new-version-waits.md) | The app keeps its files, and a new version waits to be loaded |

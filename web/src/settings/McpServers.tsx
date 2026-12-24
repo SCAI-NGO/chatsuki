@@ -3,10 +3,12 @@ import { mcpAddress } from "@chatsuki/tools";
 import { ChevronDown, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { placeOf, Places, useHomeServices } from "../models/Places";
+import { nameOf } from "../models/records";
 import { WayChoice } from "../models/WayChoice";
-import { direct, type Way } from "../net/ways";
+import { direct, type HomeService, type Way } from "../net/ways";
 import { deleteMcp } from "../state/data";
-import { askings, type McpServer } from "../tools/mcp/records";
+import { askings, hostOf, type McpServer } from "../tools/mcp/records";
 import { changeMcp, connectMcp, type Given, type McpFailure, mcpFailureOf, useMcp } from "../tools/mcp/services";
 import { answerIn, awaitAnswer, prepareSignIn } from "../tools/mcp/signingIn";
 import { Block } from "../ui/Block";
@@ -60,12 +62,15 @@ function ServerForm({ server, done }: { server?: McpServer; done: () => void }) 
   const [typed, setTyped] = useState(server?.address ?? "");
   const [name, setName] = useState(server?.name ?? "");
   const [key, setKey] = useState("");
-  const [way, setWay] = useState(server?.way ?? direct);
+  const [chosen, setWay] = useState(server?.way ?? direct);
+  const [home, setHome] = useState<HomeService>();
+  const atHome = useHomeServices("mcp");
+  const way = home?.way ?? chosen;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<McpFailure>();
   const [wrong, setWrong] = useState(false);
   const [step, setStep] = useState<Step & { given: Given }>();
-  const address = mcpAddress(typed);
+  const address = mcpAddress(home?.address ?? typed);
   // A key belongs to the address it was given for, and doesn't go along to another one.
   const stays = server !== undefined && address !== undefined && new URL(address).origin === new URL(server.address).origin;
   const keeps = stays && server.key !== "";
@@ -75,7 +80,7 @@ function ServerForm({ server, done }: { server?: McpServer; done: () => void }) 
     setStep(undefined);
     setWrong(!address);
     if (!address) return;
-    const given: Given = { name, address, key: key.trim() || (keeps ? server!.key : ""), way, signIn: stays && !key.trim() && address === server.address ? server.signIn : null };
+    const given: Given = { name: name.trim() || (home?.way.name ?? ""), address, key: key.trim() || (keeps ? server!.key : ""), way, signIn: stays && !key.trim() && address === server.address ? server.signIn : null };
     setBusy(true);
     let why = await connectMcp(server, given);
     if (why?.trouble === "signIn") {
@@ -107,10 +112,24 @@ function ServerForm({ server, done }: { server?: McpServer; done: () => void }) 
   };
   return (
     <form onSubmit={(e) => void submit(e)} className="grid gap-4 text-ink">
-      <Labelled label={t("models.address")} hint={address?.startsWith("http:") ? t("models.addressOpen") : undefined} error={wrong && !address ? t("mcp.noAddress") : undefined}>
-        {/* i18n-ignore */}
-        {(ids) => <input {...ids} type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="https://…/mcp" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${fieldLook} h-11`} />}
-      </Labelled>
+      {!server && atHome.length > 0 && (
+        <Places
+          label={t("mcp.where")}
+          places={[...atHome.map((s) => ({ id: placeOf(s), name: nameOf(s) })), { id: "", name: t("models.otherServer") }]}
+          value={home ? placeOf(home) : ""}
+          change={(to) => {
+            setHome(atHome.find((s) => placeOf(s) === to));
+            setFailure(undefined);
+            setStep(undefined);
+          }}
+        />
+      )}
+      {way.by !== "service" && (
+        <Labelled label={t("models.address")} hint={address?.startsWith("http:") ? t("models.addressOpen") : undefined} error={wrong && !address ? t("mcp.noAddress") : undefined}>
+          {/* i18n-ignore */}
+          {(ids) => <input {...ids} type="text" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="https://…/mcp" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${fieldLook} h-11`} />}
+        </Labelled>
+      )}
       <Labelled label={t("mcp.name")} hint={t("mcp.nameText")}>
         {(ids) => <input {...ids} type="text" autoComplete="off" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${fieldLook} h-11`} />}
       </Labelled>
@@ -121,7 +140,7 @@ function ServerForm({ server, done }: { server?: McpServer; done: () => void }) 
       {failure && <McpTrouble failure={failure} way={way} />}
       {step && !busy && <SignInStep step={step} arrived={(answer) => void arrived(answer)} />}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" look={step ? "quiet" : "main"} disabled={busy || !typed.trim()}>
+        <Button type="submit" look={step ? "quiet" : "main"} disabled={busy || !(home || typed.trim())}>
           {busy ? t("models.connecting") : t(server ? "tools.save" : "models.connect")}
         </Button>
         <Button onClick={done}>{t("common.cancel")}</Button>
@@ -136,7 +155,7 @@ function Server({ server }: { server: McpServer }) {
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<McpFailure>();
-  const { id, name, address, tools, off, asking, signIn } = server;
+  const { id, name, tools, off, asking, signIn } = server;
   const ended = signIn !== null && !signIn.access;
   const again = async () => {
     setBusy(true);
@@ -149,7 +168,7 @@ function Server({ server }: { server: McpServer }) {
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <b className="block font-semibold text-ink">{name}</b>
           <small className="block text-sm text-ink3">
-            {new URL(address).host} · {t("mcp.tools", { n: tools.length - tools.filter((tool) => off.includes(tool.name)).length })}
+            {hostOf(server)} · {t("mcp.tools", { n: tools.length - tools.filter((tool) => off.includes(tool.name)).length })}
           </small>
           {ended && <small className="block text-sm text-danger">{t("mcp.ended")}</small>}
         </span>
