@@ -6,11 +6,13 @@ import { type Chat, chatType, endFrom, type Message, type Messages, messageType,
 import { type Attached, givenBy } from "../chats/attached";
 import { type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
-import { aboutVaults, type Hands, type OpenVault, openVaults, toolsFor, useTool } from "../notes/tools";
+import { type Hands, type OpenVault, openVaults, vaultTools } from "../notes/tools";
 import { broughtIn } from "../notes/triggers";
 import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
+import { calculator } from "../tools/calculator/toolbox";
+import { type Toolbox, useFrom } from "../tools/toolbox";
 import { dropBookmarks } from "./bookmarks";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
@@ -23,7 +25,7 @@ export interface Coming {
   thinking: string;
   text: string;
   steps: readonly Step[];
-  /** It waits until its model has been looked at, because vaults are open and nobody knows whether it can use them. */
+  /** It waits until its model has been looked at, because its tools were chosen and nobody knows whether it can use them. */
   checks: boolean;
 }
 
@@ -249,8 +251,9 @@ async function write(chatId: string, persona: Persona, before: string | null, si
   let why: Failure | undefined;
   try {
     await openChat(chatId);
-    const open = vaultsIn(chat, persona);
-    if (open.length > 0 && !profileOf(model)) {
+    const all: Toolbox[] = [...vaultTools(vaultsIn(chat, persona), hands), calculator];
+    const wanted = all.some((b) => b.wanted);
+    if (wanted && !profileOf(model)) {
       const mine = answers.get(chatId);
       if (mine) mine.checks = true;
       now.checks = true;
@@ -262,10 +265,12 @@ async function write(chatId: string, persona: Persona, before: string | null, si
       signal.throwIfAborted();
     }
     const profile = profileOf(model);
-    const usable = open.length > 0 && profile !== null && canUseTools(profile, effort);
-    const tools = usable ? toolsFor(open) : [];
+    // Nobody asked for the calculator: a model doesn't think longer for its sake.
+    const usable = profile !== null && (wanted ? canUseTools(profile, effort) : usesTools(profile, effortFor(profile, effort, false)));
+    const boxes = usable ? all : [];
+    const tools = boxes.flatMap((b) => b.tools);
     const room = profile && contextOf(profile);
-    const turns = turnsFor(persona, composeInstructions(persona, general(), usable ? aboutVaults(open) : ""), pathTo(useChats.getState().messages, before), room, tools);
+    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n")), pathTo(useChats.getState().messages, before), room, tools);
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
       const [textBefore, thinkingBefore] = [now.text, now.thinking];
@@ -286,7 +291,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
       for (const { name, input } of calls) {
         signal.throwIfAborted();
         const asked = Object.fromEntries(Object.entries(input).flatMap(([k, v]) => (v === null || v === undefined ? [] : [[k, typeof v === "string" ? v : JSON.stringify(v)]])));
-        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useTool(name, asked, open, hands, Math.min(12_000, room ?? 12_000));
+        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useFrom(boxes, name, asked, { room: Math.min(12_000, room ?? 12_000), signal });
         made.push({ id: stepId(), tool: name, input: asked, at: now.text.length, ...done });
         now.steps = [...now.steps, made.at(-1)!];
         show();

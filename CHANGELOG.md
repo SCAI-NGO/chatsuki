@@ -20,6 +20,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **Bookmarks.** Mark a message, give the mark a name, and find it again from the chat, from Chats or by the search. A list of what you wrote takes you to any place in a long chat.
 - **New chat from here.** Go on from any message in a chat of its own, and the first one stays as it is.
 - **Take it with you.** Save a message as a note in a vault, or a whole chat as a Markdown file.
+- **Sums that are right.** Models that use tools calculate and count with a small script instead of in their heads. It runs shut in on your device, without network or storage, and one tap on “Calculated” shows it with its result.
 - **Your own models.** Connect Ollama, llama.cpp, vLLM or a service with an OpenAI-style address; an address is enough. One model for everybody, another for one persona or one chat. What you write goes from your browser straight there. The model server has to allow web pages, and Chatsuki says how.
 - **Chatsuki finds out what a model can do**: whether and how much it thinks, whether it uses tools and sees pictures. On your own hardware that happens by itself after the first answer; where tokens cost money it names their number and waits for you.
 - **Personas on one page.** Look, character, chats, memory and model are one page without sub-pages. A name is enough to begin, every change saves itself, and what depends on a choice opens right below it.

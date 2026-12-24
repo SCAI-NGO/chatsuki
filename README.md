@@ -15,6 +15,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
 - **Trigger phrases** on notes: where one comes up in a chat, the note comes along by itself, with any model.
+- **A calculator** for models that use tools: a small script, shut in on the device, instead of sums in the head.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.

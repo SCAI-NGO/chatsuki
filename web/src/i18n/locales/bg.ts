@@ -98,6 +98,8 @@ export default {
       create: "Написано: {{what}}",
       append: "Допълнено: {{what}}",
       change: "Променено: {{what}}",
+      calculate: "Пресметнато",
+      result: "Резултат",
       other: "Опитано: {{what}}",
       failed: "не се получи",
       undo: "Отмени",

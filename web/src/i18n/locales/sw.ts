@@ -98,6 +98,8 @@ export default {
       create: "Ameandika {{what}}",
       append: "Ameongeza kwenye {{what}}",
       change: "Amebadilisha {{what}}",
+      calculate: "Amekokotoa",
+      result: "Matokeo",
       other: "Amejaribu {{what}}",
       failed: "haikufaulu",
       undo: "Tendua",

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Tool } from "@chatsuki/models";
 import type { Step } from "../chats/step";
+import { type Done, no, type Toolbox } from "../tools/toolbox";
 import { findInNotes } from "./eidolon";
 import { folderOf, type Grant, isMemoryVault, type Note, type NoteVault, pathOf, placeProblem, tidyFolder, titleOf } from "./note";
 
@@ -65,8 +66,6 @@ export interface Hands {
   change(id: string, text: string): Promise<void>;
 }
 
-type Done = Pick<Step, "result" | "ok" | "note"> & { /** Where it is kept other than it was asked, so that it can be taken back. */ input?: Record<string, string> };
-const no = (result: string): Done => ({ result, ok: false, note: null });
 const plain = (s: string) => s.normalize("NFC").toLowerCase();
 const mostListed = 200;
 
@@ -133,6 +132,10 @@ export async function useTool(tool: string, input: Record<string, string>, open:
   await hands.change(note.id, change);
   return { result: `Changed: ${vault.name}/${note.path}`, ok: true, note: note.id, ...(tool === "change_note" && { input: { ...input, ...wider(input, note.text, change) } }) };
 }
+
+/** The open vaults' tools as one box; none where no vault is open. */
+export const vaultTools = (open: readonly OpenVault[], hands: Hands): Toolbox[] =>
+  open.length === 0 ? [] : [{ about: aboutVaults(open), tools: toolsFor(open), wanted: true, use: (tool, input, { room }) => useTool(tool, input, open, hands, room) }];
 
 const once = (text: string, part: string) => part !== "" && text.indexOf(part) >= 0 && text.indexOf(part) === text.lastIndexOf(part);
 function changedBy(tool: string, input: Record<string, string>, text: string): string | undefined {
