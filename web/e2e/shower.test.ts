@@ -28,7 +28,8 @@ test("emojis fall over the chat once, and only where they may", async ({ page, m
     await page.waitForTimeout(2200);
     await page.screenshot({ path: `${process.env.SHOT}-${test.info().project.name}.png` });
   }
-  await page.getByRole("button", { name: "Copy" }).last().click();
+  await page.getByRole("button", { name: "Thoughts" }).last().click();
+  await expect(page.getByText("Foghorns")).toBeVisible();
   await expect(drops).toHaveCount(0, { timeout: 15_000 });
 
   const chat = page.url();
