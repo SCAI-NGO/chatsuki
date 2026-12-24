@@ -563,6 +563,96 @@ test("the lock keeps everybody out who has neither passphrase nor recovery key",
   await expect(page.getByRole("main").getByText("Zebulonia")).toBeVisible();
 });
 
+/** A device that has passkeys with the PRF extension, and somebody who allows whatever it asks. */
+async function withPasskeys(page: Page, hasPrf = true) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf },
+  });
+  return { allow: (isUserVerified: boolean) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified }) };
+}
+
+test("a passkey opens the app, until the lock changes and again once it is confirmed", async ({ page }) => {
+  const { allow } = await withPasskeys(page);
+  await make(page, "Zebulonia");
+  await page.goto("/settings/privacy");
+  // Without a lock it can't be had, and the page says why.
+  await expect(page.getByRole("button", { name: "Add a passkey" })).toBeDisabled();
+  await expect(page.getByText("Set up a lock first.")).toBeVisible();
+  await lock(page, "four grey herons");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByLabel("Current passphrase").fill("four grey hens");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("alert")).toHaveText("This is not the passphrase.");
+  await page.getByLabel("Current passphrase").fill("four grey herons");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Create passkey" }).click();
+  await expect(page.getByText(/^Passkey from /)).toBeVisible();
+
+  const locked = page.getByRole("heading", { name: "Chatsuki is locked" });
+  const inside = page.getByRole("main").getByText("Zebulonia");
+  await page.goto("/personas");
+  await expect(locked).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Open with passkey" }).click();
+  await expect(inside).toBeVisible();
+  await page.reload();
+  await open(page, "four grey herons");
+  await expect(inside).toBeVisible();
+
+  // Another passphrase: confirmed later, it opens nothing until then.
+  await page.goto("/settings/privacy");
+  await page.getByRole("button", { name: "Open with passkey" }).click();
+  await page.getByRole("button", { name: "Change passphrase" }).click();
+  await page.getByLabel("Current passphrase").fill("four grey herons");
+  await page.getByLabel("New passphrase").fill("two red foxes");
+  await page.getByLabel("Once more").fill("two red foxes");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "I have saved it" }).click();
+  await page.getByRole("button", { name: "Later" }).click();
+  await expect(page.getByText("Opens nothing until you confirm it, because the lock has changed.")).toBeVisible();
+  await page.reload();
+  await expect(locked).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open with passkey" })).toHaveCount(0);
+  await expect(page.getByText(/works again once you confirm it/)).toBeVisible();
+  await open(page, "two red foxes");
+  await page.getByRole("button", { name: "Confirm passkey" }).click();
+  await page.getByLabel("Current passphrase").fill("two red foxes");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Confirm passkey" }).click();
+  await expect(page.getByText(/Opens nothing until/)).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Open with passkey" }).click();
+  await expect(page.getByText(/^Passkey from /)).toBeVisible();
+
+  // Whoever has the device but isn't its owner gets nothing. (The pretended device takes nobody after that.)
+  await page.reload();
+  await allow(false);
+  await page.getByRole("button", { name: "Open with passkey" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The passkey gave no answer. Please try again.");
+  await open(page, "two red foxes");
+
+  await page.getByRole("button", { name: /^Remove: Passkey from/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText(/^Passkey from /)).toHaveCount(0);
+  await page.reload();
+  await expect(locked).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open with passkey" })).toHaveCount(0);
+});
+
+test("a passkey that can't protect data is refused", async ({ page }) => {
+  await withPasskeys(page, false);
+  await begin(page, "/settings/privacy");
+  await lock(page, "four grey herons");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByLabel("Current passphrase").fill("four grey herons");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Create passkey" }).click();
+  await expect(page.getByRole("alert")).toContainText("This passkey can't protect encrypted data.");
+  await expect(page.getByText(/^Passkey from /)).toHaveCount(0);
+});
+
 test("locking by hand keeps the persona that was being made", async ({ page }, info) => {
   await begin(page, "/personas");
   await lock(page, "four grey herons");

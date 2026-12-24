@@ -6,7 +6,7 @@ import { pictureType } from "../pictures/picture";
 import { newPersona, personaType, portraitType } from "../personas/persona";
 import { Database, type VaultRow } from "./database";
 import { type Kdf, newRecoveryKey, openRecord, openSlot, writeRecoveryKey } from "@chatsuki/crypto";
-import { destroyStorage, openBackup, openStorage, type Vaulted } from "./sealed";
+import { destroyStorage, lockedPasskeys, openBackup, openStorage, type PasskeyAnswer, type Vaulted } from "./sealed";
 
 const open: Vaulted[] = [];
 let number = 0;
@@ -18,7 +18,7 @@ const start = async (db: string) => {
 };
 // The real Argon2id takes most of a second each time; kdf.test.ts has it.
 const kdf: Kdf = async (passphrase, { salt }) => new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...salt, ...new TextEncoder().encode(passphrase)])));
-const openWith = async (db: string, typed?: string) => {
+const openWith = async (db: string, typed?: string | PasskeyAnswer) => {
   const s = await openStorage(db, typed, kdf);
   if (s) open.push(s);
   return s;
@@ -231,6 +231,92 @@ describe("the lock", () => {
     expect(await raw.all()).toEqual({ row: undefined, records: [] });
     raw.close();
     expect(await (await start(db)).list(personaType)).toEqual([]);
+  });
+});
+
+/** A passkey, whose secret depends on what it is asked with, as a real one's does. */
+function passkey(id: number) {
+  const answer = async (salt: Uint8Array): Promise<PasskeyAnswer> => ({ id: Uint8Array.of(id, id), secret: new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([id, ...salt]))), transports: ["internal"] });
+  return { id: Uint8Array.of(id, id), answer };
+}
+
+describe("a passkey", () => {
+  const words = "four grey herons";
+  const withPasskeys = async (...keys: ReturnType<typeof passkey>[]) => {
+    const db = name();
+    const s = await start(db);
+    const p = { ...newPersona(), name: "Ilse" };
+    await s.put(personaType, p);
+    await s.lock(words, newRecoveryKey());
+    const { salt } = await s.passkeys();
+    for (const k of keys) expect(await s.addPasskey(words, salt, await k.answer(salt), 7)).toBe(true);
+    return { db, s, p, salt };
+  };
+  const [one, two] = [passkey(1), passkey(2)];
+
+  it("opens a locked app, as does the passphrase still", async () => {
+    const { db, p, salt } = await withPasskeys(one, two);
+    expect(await openWith(db)).toBeNull();
+    const kept = (await lockedPasskeys(db))!;
+    expect(kept.salt).toEqual(salt);
+    expect(kept.all).toMatchObject([{ id: one.id, transports: ["internal"], addedAt: 7 }, { id: two.id }]);
+    for (const k of [one, two]) {
+      const s = (await openWith(db, await k.answer(salt)))!;
+      expect([s.openedBy, s.locked]).toEqual(["passkey", true]);
+      expect(await s.list(personaType)).toEqual([p]);
+    }
+    expect((await openWith(db, words))!.openedBy).toBe("passphrase");
+  });
+
+  it("opens nothing with another secret, or in another's name", async () => {
+    const { db, salt } = await withPasskeys(one, two);
+    const right = await one.answer(salt);
+    for (const wrong of [await passkey(3).answer(salt), await one.answer(new Uint8Array(32)), { ...right, id: two.id }]) expect(await openWith(db, wrong)).toBeNull();
+  });
+
+  it("is added only by who knows the passphrase, and only with the salt it is asked with later", async () => {
+    const { s, salt } = await withPasskeys(one);
+    expect(await s.addPasskey("four grey hens", salt, await two.answer(salt), 1)).toBe(false);
+    const other = new Uint8Array(32);
+    await expect(s.addPasskey(words, other, await two.answer(other), 1)).rejects.toThrow();
+    expect((await s.passkeys()).all).toHaveLength(1);
+  });
+
+  it("opens nothing after a change of the lock until it is confirmed", async () => {
+    const { db, s, p, salt } = await withPasskeys(one, two);
+    await s.lock("two red foxes", newRecoveryKey());
+    const after = await s.passkeys();
+    expect(after.salt).not.toEqual(salt);
+    expect(after.all.map((k) => [k.id, k.slot])).toEqual([[one.id, undefined], [two.id, undefined]]);
+    for (const asked of [salt, after.salt]) expect(await openWith(db, await one.answer(asked))).toBeNull();
+    expect(await s.addPasskey("two red foxes", after.salt, await one.answer(after.salt), 9)).toBe(true);
+    expect(await (await openWith(db, await one.answer(after.salt)))!.list(personaType)).toEqual([p]);
+    // Still the one from then, and only that one.
+    expect((await s.passkeys()).all.map((k) => [k.addedAt, Boolean(k.slot)])).toEqual(expect.arrayContaining([[7, true], [7, false]]));
+    expect((await s.passkeys()).all).toHaveLength(2);
+  });
+
+  it("opens nothing once it is removed", async () => {
+    const { db, s, salt } = await withPasskeys(one, two);
+    await s.removePasskey(one.id);
+    expect(await openWith(db, await one.answer(salt))).toBeNull();
+    expect(await openWith(db, await two.answer(salt))).not.toBeNull();
+  });
+
+  it("goes with the lock", async () => {
+    const { db, s } = await withPasskeys(one);
+    await s.unlock();
+    expect(await lockedPasskeys(db)).toBeUndefined();
+  });
+
+  it("stays out of a backup, and stays when one comes back, also one added in another tab", async () => {
+    const { db, s, salt } = await withPasskeys(one);
+    const other = (await openWith(db, words))!;
+    await other.addPasskey(words, salt, await two.answer(salt), 8);
+    const file = await s.backup(1);
+    expect(Buffer.from(await file.arrayBuffer()).toString("latin1")).not.toContain("passkey");
+    await s.restore((await openBackup(file, words, kdf))!);
+    for (const k of [one, two]) expect(await openWith(db, await k.answer(salt))).not.toBeNull();
   });
 });
 

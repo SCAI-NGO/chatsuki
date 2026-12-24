@@ -37,3 +37,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0031](0031-an-expert-gets-only-the-question.md) | An expert gets the question and nothing else |
 | [0032](0032-a-picture-fits-into-one-sealed-record.md) | A picture fits into one sealed record |
 | [0035](0035-services-at-home-are-ways-of-their-own.md) | A service at home is a way of its own, without an address |
+| [0036](0036-a-passkey-is-one-more-slot.md) | A passkey is one more slot, and every change of the lock asks for it again |

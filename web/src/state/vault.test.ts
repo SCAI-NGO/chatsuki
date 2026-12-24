@@ -13,7 +13,7 @@ type Heard = (message: "active" | "reopen") => void;
 function lockedStorage() {
   let hear: Heard = () => {};
   const told: string[] = [];
-  const storage = { ...memoryStorage(), locked: true, openedBy: "passphrase", tell: (m: string) => void told.push(m), onMessage: (h: Heard) => void (hear = h) } as unknown as Vaulted;
+  const storage = { ...memoryStorage(), locked: true, openedBy: "passphrase", passkeys: async () => ({ salt: new Uint8Array(32), all: [] }), tell: (m: string) => void told.push(m), onMessage: (h: Heard) => void (hear = h) } as unknown as Vaulted;
   return { storage, told, say: (m: "active" | "reopen") => hear(m) };
 }
 
