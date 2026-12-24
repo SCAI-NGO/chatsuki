@@ -13,7 +13,7 @@ export interface Vault {
 
 /** The vault key wrapped one way. Each slot opens the same vault: another one is added without touching a record. */
 export interface Slot {
-  kind: "device" | "recovery" | "passphrase";
+  kind: "device" | "recovery" | "passphrase" | "passkey";
   nonce: Bytes;
   wrapped: Bytes;
   /** How a `passphrase` slot's key comes from the passphrase. */
@@ -82,17 +82,21 @@ export function newDeviceKey(): Promise<CryptoKey> {
   return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 
-/** The key for the `recovery` slot. The recovery key is 32 random bytes, so HKDF is enough: there is nothing to guess. */
-export async function recoveryWrappingKey(vaultId: string, recovery: RecoveryKey): Promise<CryptoKey> {
-  const base = await crypto.subtle.importKey("raw", recovery, "HKDF", false, ["deriveKey"]);
+/** A slot's key from 32 bytes that are as good as random, so HKDF is enough: there is nothing to guess. */
+async function randomWrappingKey(use: string, vaultId: string, secret: Bytes): Promise<CryptoKey> {
+  if (secret.length !== 32) throw new SealError("This secret has the wrong size.");
+  const base = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: framed("chatsuki-recovery", 1, vaultId) },
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: framed(use, 1, vaultId) },
     base,
     { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"],
   );
 }
+
+export const recoveryWrappingKey = (vaultId: string, recovery: RecoveryKey): Promise<CryptoKey> => randomWrappingKey("chatsuki-recovery", vaultId, recovery);
+const passkeyWrappingKey = (vaultId: string, secret: Bytes) => randomWrappingKey("chatsuki-passkey", vaultId, secret);
 
 async function passphraseWrappingKey(passphrase: string, params: KdfParams, kdf: Kdf): Promise<CryptoKey> {
   // The same words can be typed as different code points, depending on the keyboard.
@@ -115,26 +119,50 @@ export async function recoverySlot(vaultId: string, bytes: Bytes, recovery: Reco
   return wrapKey(vaultId, "recovery", bytes, await recoveryWrappingKey(vaultId, recovery));
 }
 
+/** A slot that a passkey opens, with the 32 bytes its PRF gives for the vault's salt. */
+export async function passkeySlot(vaultId: string, bytes: Bytes, secret: Bytes): Promise<Slot> {
+  return wrapKey(vaultId, "passkey", bytes, await passkeyWrappingKey(vaultId, secret));
+}
+
+/** Null: the passkey's secret is another one. */
+export async function openPasskeySlot(vaultId: string, slot: Slot, secret: Bytes): Promise<Vault | null> {
+  if (slot.kind !== "passkey") return null;
+  return orNull(async () => openSlot(vaultId, slot, await passkeyWrappingKey(vaultId, secret)));
+}
+
+/** What the work gives, or null where the key is the wrong one. */
+async function orNull<T>(work: () => Promise<T>): Promise<T | null> {
+  try {
+    return await work();
+  } catch (e) {
+    if (e instanceof SealError) return null;
+    throw e;
+  }
+}
+
+/** The vault key's bytes for who knows the passphrase, to add another slot. Null: it is another passphrase. */
+export async function openPassphraseBytes(vaultId: string, slots: readonly Slot[], passphrase: string, kdf: Kdf): Promise<Bytes | null> {
+  const slot = slots.find((s) => s.kind === "passphrase");
+  if (!slot) return null;
+  return orNull(async () => {
+    if (!isKdfParams(slot.kdf)) throw new SealError("The passphrase's slot is damaged.");
+    return openSlotBytes(vaultId, slot, await passphraseWrappingKey(passphrase, slot.kdf, kdf));
+  });
+}
+
 /**
  * Opens a vault with what a person typed, a passphrase or the recovery key: the two can't be mistaken for each other,
  * so nobody has to say which it is. Null: it opens neither slot.
  */
 export async function openWith(vaultId: string, slots: readonly Slot[], typed: string, kdf: Kdf): Promise<{ vault: Vault; by: "passphrase" | "recovery" } | null> {
-  const attempt = async (by: "passphrase" | "recovery", keyOf: (slot: Slot) => Promise<CryptoKey>) => {
-    const slot = slots.find((s) => s.kind === by);
-    if (!slot) return null;
-    try {
-      return { vault: await openSlot(vaultId, slot, await keyOf(slot)), by };
-    } catch (e) {
-      if (e instanceof SealError) return null;
-      throw e;
-    }
-  };
-  return (
-    (await attempt("recovery", async () => recoveryWrappingKey(vaultId, readRecoveryKey(typed)))) ??
-    (await attempt("passphrase", async (slot) => {
-      if (!isKdfParams(slot.kdf)) throw new SealError("The passphrase's slot is damaged.");
-      return passphraseWrappingKey(typed, slot.kdf, kdf);
-    }))
-  );
+  const recovery = slots.find((s) => s.kind === "recovery");
+  const recovered = recovery && (await orNull(async () => openSlot(vaultId, recovery, await recoveryWrappingKey(vaultId, readRecoveryKey(typed)))));
+  if (recovered) return { vault: recovered, by: "recovery" };
+  const bytes = await openPassphraseBytes(vaultId, slots, typed, kdf);
+  if (!bytes) return null;
+  try {
+    return { vault: await vaultOf(vaultId, bytes), by: "passphrase" };
+  } finally {
+    bytes.fill(0);
+  }
 }

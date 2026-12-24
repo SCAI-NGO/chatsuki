@@ -3,8 +3,9 @@ import { newRecoveryKey, readRecoveryKey, writeRecoveryKey } from "@chatsuki/cry
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { changeRecovery, isConnected, sharedRecovery, shortestConnected, useConnection } from "../state/connection";
-import { opensWith, setLock } from "../state/vault";
+import { opensWith, setLock, useVault } from "../state/vault";
 import { Button } from "../ui/controls";
+import { ConfirmPasskeys } from "./Passkeys";
 import { PassphraseForm } from "./PassphraseForm";
 import { CopyButton, RecoveryKey } from "./RecoveryKey";
 
@@ -45,30 +46,43 @@ function RecoveryStep({ passphrase, done, cancel }: { passphrase: string; done: 
   );
 }
 
+interface Props {
+  current?: boolean;
+  fresh?: boolean;
+  done: () => void;
+  cancel?: () => void;
+}
+
 /**
  * Sets a lock, changes its passphrase (`current` and `fresh`), or makes a new recovery key for it (`current` alone). A
- * connected device shares its recovery key with the others: another passphrase leaves the key as it is.
+ * connected device shares its recovery key with the others: another passphrase leaves the key as it is. Passkeys open nothing after either, so they are confirmed right here.
  */
-export function SetLock({ current, fresh, done, cancel }: { current?: boolean; fresh?: boolean; done: () => void; cancel?: () => void }) {
+export function SetLock({ done, ...props }: Props) {
+  const [passphrase, setPassphrase] = useState<string>();
+  if (passphrase !== undefined) return <ConfirmPasskeys passphrase={passphrase} done={done} />;
+  return <Steps {...props} done={(typed) => (useVault.getState().passkeys.some((p) => !p.slot) ? setPassphrase(typed) : done())} />;
+}
+
+function Steps({ current, fresh, done, cancel }: Omit<Props, "done"> & { done: (passphrase: string) => void }) {
   const { t } = useTranslation();
   const connected = useConnection(isConnected);
   const [passphrase, setPassphrase] = useState<string>();
-  const [changed, setChanged] = useState<string>();
+  const [changed, setChanged] = useState<{ key: string; passphrase: string }>();
   if (changed !== undefined)
     return (
       <div className="grid gap-3">
         <h3 className="font-semibold">{t("lock.recoveryTitle")}</h3>
         <p className="text-ink2">{t("devices.recoveryText")}</p>
-        <RecoveryKey written={changed} />
+        <RecoveryKey written={changed.key} />
         <div className="flex flex-wrap gap-2">
-          <Button look="main" onClick={done}>
+          <Button look="main" onClick={() => done(changed.passphrase)}>
             {t("lock.recoverySaved")}
           </Button>
-          <CopyButton text={changed} />
+          <CopyButton text={changed.key} />
         </div>
       </div>
     );
-  if (passphrase !== undefined) return <RecoveryStep passphrase={passphrase} done={done} cancel={cancel} />;
+  if (passphrase !== undefined) return <RecoveryStep passphrase={passphrase} done={() => done(passphrase)} cancel={cancel} />;
   return (
     <PassphraseForm
       known={current ? t("lock.current") : undefined}
@@ -82,8 +96,8 @@ export function SetLock({ current, fresh, done, cancel }: { current?: boolean; f
         if (shared === undefined) setPassphrase(fresh ? typed.fresh : typed.known);
         else if (fresh) {
           await setLock(typed.fresh, readRecoveryKey(shared));
-          done();
-        } else setChanged(await changeRecovery(typed.known));
+          done(typed.fresh);
+        } else setChanged({ key: await changeRecovery(typed.known), passphrase: typed.known });
         return undefined;
       }}
     />
