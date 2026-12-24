@@ -39,7 +39,7 @@ describe("connecting a service", () => {
 
 describe("OpenRouter", () => {
   it("offers what the key may use, with names and prices", async () => {
-    serve({ "/api/v1/models/user": () => ({ data: [model("a/one"), model("a/paints", { architecture: { output_modalities: ["image"] } }), model("openrouter/auto", { pricing: { prompt: "-1", completion: "-1" } })] }) });
+    serve({ "/api/v1/models/user": () => ({ data: [model("a/one", { endpoints: ["/api/v1/chat/completions", "/api/v1/messages"] }), model("a/paints", { architecture: { output_modalities: ["image"] } }), model("a/one:batch", { endpoints: ["/api/v1/batches"] }), model("openrouter/auto", { pricing: { prompt: "-1", completion: "-1" } })] }) });
     expect(await offers(service("openrouter"))).toEqual([
       { id: "a/one", elsewhere: false, name: "The a/one", context: 1000, price: { input: 2.5, output: 10 } },
       { id: "openrouter/auto", elsewhere: false, name: "The openrouter/auto", context: 1000 },
@@ -121,7 +121,7 @@ describe("TensorX", () => {
 
 it("asks Ollama Cloud in Ollama's language, and never for a prompt to compare", async () => {
   const asked = serve({
-    "/api/tags": () => ({ models: [{ name: "a", remote_host: "x" }] }),
+    "/api/tags": () => ({ models: [{ name: "a", remote_host: "x", capabilities: ["completion"] }, { name: "looks", capabilities: ["vision"] }] }),
     "/api/show": () => ({ capabilities: ["completion", "thinking"], thinking: { values: [false, true, "low", "max"], default: true }, model_info: { "a.context_length": 9000 } }),
     "/api/chat": ({ think }) => lines({ message: { ...(think !== false && { thinking: "Hm" }), content: "It is 42." } }, { done: true }),
   });

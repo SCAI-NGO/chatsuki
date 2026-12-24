@@ -212,6 +212,8 @@ async function openRouterOffers(server: Server, signal?: AbortSignal): Promise<O
   return list(mine.data)
     .filter((m) => text(m.id) && (!allowed || allowed.has(m.id)))
     .filter((m) => !Array.isArray(object(m.architecture).output_modalities) || strings(object(m.architecture).output_modalities).includes("text"))
+    // "…:batch" is cheaper, but answers hours later and at another path.
+    .filter((m) => !Array.isArray(m.endpoints) || m.endpoints.includes("/api/v1/chat/completions"))
     .map((m) => {
       const [input, output] = [perMillion(object(m.pricing).prompt), perMillion(object(m.pricing).completion)];
       const context = count(m.context_length);
@@ -255,8 +257,9 @@ export async function offers(server: Server, signal?: AbortSignal): Promise<Offe
     return list(data).map((m) => ({ id: text(m.id), elsewhere: false })).filter((m) => m.id);
   }
   const { models } = await askJson(server, "/api/tags", undefined, signal);
-  const all = list(models).map((m) => ({ id: text(m.name), elsewhere: server.kind === "ollama" && Boolean(m.remote_host) })).filter((m) => m.id);
-  // All of its models chat, and each question would go over the network.
+  // The cloud says at once what each can do.
+  const all = list(models).filter((m) => !Array.isArray(m.capabilities) || m.capabilities.includes("completion")).map((m) => ({ id: text(m.name), elsewhere: server.kind === "ollama" && Boolean(m.remote_host) })).filter((m) => m.id);
+  // Each question would go over the network.
   if (server.kind === "ollamacloud") return all;
   // The list doesn't say which ones only make vectors. Asking about a model doesn't load it.
   const chats = await Promise.all(all.map((m) => about(server, m.id, signal).then((a) => a.chats, () => true)));

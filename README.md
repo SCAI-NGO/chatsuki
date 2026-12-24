@@ -71,7 +71,7 @@ A key is enough for these; what the others in the style of OpenAI need is their 
 | TensorX | Open models in the EU | yes |
 | Ollama Cloud | Open models | no: through a Hestia, or connect your own Ollama after `ollama signin` |
 
-Whether a browser is let in was measured in Chatsundere. A model at a service is checked only after a tap, because that costs tokens ([ADR 0022](docs/adr/0022-services-we-know-by-name.md)).
+Whether a browser is let in was measured in December 2026. A model at a service is checked only after a tap, because that costs tokens ([ADR 0022](docs/adr/0022-services-we-know-by-name.md)).
 
 ## Connect a voice
 

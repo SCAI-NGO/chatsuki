@@ -27,4 +27,4 @@ Any address in the style of OpenAI's could be connected already. For these servi
 
 - Another service with ways of its own is an entry in `services.ts` and a few branches in `server.ts` and `render.ts`.
 - Ollama Cloud needs a way other than the direct one ([ADR 0017](0017-every-call-names-its-way.md)), or a local Ollama that is signed in to it.
-- What these services do was taken from their documentation and from Chatsundere's measurements. **None was asked for real when this was written.**
+- What these services do was taken from their documentation and from Chatsundere's measurements. What they say without a key was then checked for real (2026-12-24): their lists, what a wrong key gets, and whether they let a browser in. **No model was asked for an answer.**
