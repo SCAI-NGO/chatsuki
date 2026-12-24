@@ -98,6 +98,8 @@ export default {
       create: "Ha scritto {{what}}",
       append: "Ha aggiunto a {{what}}",
       change: "Ha modificato {{what}}",
+      calculate: "Ha calcolato",
+      result: "Risultato",
       other: "Ha provato {{what}}",
       failed: "non ha funzionato",
       undo: "Annulla",

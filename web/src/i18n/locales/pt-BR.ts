@@ -98,6 +98,8 @@ export default {
       create: "Escreveu {{what}}",
       append: "Acrescentou a {{what}}",
       change: "Mudou {{what}}",
+      calculate: "Calculou",
+      result: "Resultado",
       other: "Tentou {{what}}",
       failed: "não deu certo",
       undo: "Desfazer",

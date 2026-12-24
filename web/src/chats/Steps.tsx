@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { FilePenLine, FileText, Search } from "lucide-react";
+import { Calculator, ChevronDown, FilePenLine, FileText, Search } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { titleOf } from "../notes/note";
@@ -7,7 +8,31 @@ import { beforeStep } from "../notes/tools";
 import { changeNote, trashNote, useNotes } from "../state/notes";
 import type { Step } from "./step";
 
-const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change" } as const;
+const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change", calculate_js: "calculate" } as const;
+
+const passage = "max-h-72 overflow-auto font-mono text-[0.8125rem] leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]";
+/** A step that left no note to look at: what was asked and what came back, unfolded below it. */
+function OpenStep({ step, label, icon: Icon }: { step: Step; label: string; icon: typeof Search }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="text-sm text-ink2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-9 max-w-full items-center gap-2 hover:text-ink">
+        <Icon size={16} className="flex-none text-spot" />
+        <span className="min-w-0 truncate">{label}</span>
+        {!step.ok && <span className="flex-none text-ink3">({t("talk.steps.failed")})</span>}
+        <ChevronDown size={16} className={open ? "flex-none" : "flex-none -rotate-90"} />
+      </button>
+      {open && (
+        <div className="mb-2 grid grid-cols-1 gap-2 border-l-[2.5px] border-line pl-3.5">
+          <pre className={passage}>{Object.values(step.input).join("\n")}</pre>
+          <b className="text-[0.8125rem] font-semibold">{t("talk.steps.result")}</b>
+          <pre className={passage}>{step.result}</pre>
+        </div>
+      )}
+    </li>
+  );
+}
 
 function StepRow({ step }: { step: Step }) {
   const { t } = useTranslation();
@@ -18,6 +43,7 @@ function StepRow({ step }: { step: Step }) {
   const writes = kind === "create" || kind === "append" || kind === "change";
   const before = note && writes ? beforeStep(step, note.text) : undefined;
   const Icon = writes ? FilePenLine : kind === "read" ? FileText : Search;
+  if (kind === "calculate") return <OpenStep step={step} label={label} icon={Calculator} />;
   const undo = () => {
     if (!note || before === undefined) return;
     if (before === null) void trashNote(note.id);
