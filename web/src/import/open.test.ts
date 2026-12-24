@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { derive } from "../storage/kdf";
 import { fixture, tarGz, zip } from "../test/archives";
 import { UnreadableFile } from "./archive";
-import { nearestSpot } from "./chatsundere";
+import { nearestSpot, stepFrom } from "./chatsundere";
 import { ownPersona, parcelFrom } from "./foreign";
 import { openExport } from "./open";
 import { countsOf, type Parcel } from "./parcel";
@@ -51,10 +51,16 @@ describe("Chatsundere", () => {
     expect(harbour!.chat).toMatchObject({ id: "harbour", persona: "mara", title: "The harbour", named: "user", tip: "h2", vaults: [{ vault: "coast", access: "read" }], createdAt: start, usedAt: start + 2 });
     expect(harbour!.messages).toMatchObject([
       { id: "h1", by: "user", before: null, text: "When is high water?", offset: 120, files: [{ name: "pier.jpg", text: "A pier at dawn." }, { name: "boats.txt", text: "Green boat, red boat." }, { name: "lost.jpg", text: "This picture stayed in the export." }] },
-      { id: "h2", by: "persona", before: "h1", text: "At **six**.", thinking: "I look it up.", steps: [{ tool: "web_search", input: { query: "tides" }, result: "High water 06:00", ok: true, at: 0 }] },
+      { id: "h2", by: "persona", before: "h1", text: "At **six**.", thinking: "I look it up.", steps: [{ tool: "search_web", input: { query: "tides" }, result: "High water 06:00", ok: true, at: 0 }] },
     ]);
     expect(harbour!.bookmarks).toMatchObject([{ id: "h2", chat: "harbour", name: "High water" }]);
     expect(fog!.chat).toMatchObject({ title: "How thick is the fog?", named: "start" });
+  });
+
+  it("knows its own tools again under their names there", () => {
+    const pill = (name: string, input: object) => stepFrom({ kind: "tool-call", status: "completed", payload: { name, argumentsJson: JSON.stringify(input), result: "Said" } }, 0);
+    expect(pill("web_fetch", { url: "https://example.org/tides" })).toMatchObject({ tool: "open_page", input: { address: "https://example.org/tides" } });
+    expect(pill("other_tool", { url: "https://example.org" })).toMatchObject({ tool: "other_tool", input: { url: "https://example.org" } });
   });
 
   it("turns libraries, projects, templates, artefacts and memories into notes", async () => {

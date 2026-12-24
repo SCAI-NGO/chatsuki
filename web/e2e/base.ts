@@ -6,6 +6,8 @@ import { type ModelServer, modelServer } from "./modelServer";
 // request to anywhere but Chatsuki and the model server the test itself connected.
 /** Hosts that somebody has connected in a test. */
 export const connected = new Set<string>();
+/** Those of them that let nobody in at first. The browser writes that into the console, too. */
+export const guarded = new Set<string>();
 export const test = base.extend<{ quiet: void; models: ModelServer }>({
   models: async ({}, use) => {
     const server = await modelServer();
@@ -15,7 +17,7 @@ export const test = base.extend<{ quiet: void; models: ModelServer }>({
   quiet: [
     async ({ page, baseURL }, use) => {
       const wrong: string[] = [];
-      page.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
+      page.on("console", (m) => m.type() === "error" && !(/ 401 /.test(m.text()) && guarded.has(new URL(m.location().url).host)) && wrong.push(m.text()));
       page.on("pageerror", (e) => wrong.push(String(e)));
       page.on("request", (r) => {
         if (!r.url().startsWith(baseURL!) && !connected.has(new URL(r.url()).host) && !/^(blob|data):/.test(r.url())) wrong.push(`asked ${r.url()}`);

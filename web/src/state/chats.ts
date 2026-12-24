@@ -5,7 +5,7 @@ import { lookNow } from "../theme/look";
 import { create } from "zustand";
 import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, plainText, stillRead, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
 import { type Attached, givenBy } from "../chats/attached";
-import { type Step, stepId } from "../chats/step";
+import { argsOf, type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
 import { type Hands, type OpenVault, openVaults, vaultTools } from "../notes/tools";
 import { broughtIn } from "../notes/triggers";
@@ -13,6 +13,8 @@ import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
 import { calculator } from "../tools/calculator/toolbox";
+import { callMcp, useMcp } from "../tools/mcp/services";
+import { mcpTools } from "../tools/mcp/toolbox";
 import { type Toolbox, useFrom } from "../tools/toolbox";
 import { searcherNow } from "../tools/web/services";
 import { webTools } from "../tools/web/toolbox";
@@ -267,11 +269,13 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const path = pathTo(useChats.getState().messages, before);
     const { instructions, aboutMe } = general();
     const web = mayUse(chat, persona, "web") && searcherNow();
-    const all: Toolbox[] = [
+    const own: Toolbox[] = [
       ...vaultTools(vaultsIn(chat, persona), hands),
       ...(web ? [webTools(web, path, [persona.instructions, instructions, persona.aboutMe, aboutMe].join("\n"))] : []),
       calculator,
     ];
+    const servers = useMcp.getState().servers.filter((s) => mayUse(chat, persona, s.id));
+    const all = [...own, ...mcpTools(servers, chatId, own.flatMap((b) => b.tools.map((t) => t.name)), callMcp)];
     const wanted = all.some((b) => b.wanted);
     if (wanted && !profileOf(model)) {
       const mine = answers.get(chatId);
@@ -313,14 +317,14 @@ async function write(chatId: string, persona: Persona, before: string | null, si
       for (const { name, input } of calls) {
         signal.throwIfAborted();
         const asked = Object.fromEntries(Object.entries(input).flatMap(([k, v]) => (v === null || v === undefined ? [] : [[k, typeof v === "string" ? v : JSON.stringify(v)]])));
-        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useFrom(boxes, name, asked, { room: Math.min(12_000, room ?? 12_000), signal, steps: now.steps });
-        made.push({ id: stepId(), tool: name, input: asked, at: now.text.length, ...done });
+        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useFrom(boxes, name, asked, { room: Math.min(12_000, room ?? 12_000), signal, steps: now.steps, args: input });
+        made.push({ id: stepId(), tool: name, input: asked, ...(Object.values(input).some((v) => typeof v !== "string") && { args: JSON.stringify(input) }), at: now.text.length, ...done });
         now.steps = [...now.steps, made.at(-1)!];
         show();
       }
       // Sealed thinking belongs to the calls by the names the model gave them.
       const idOf = (n: number) => (sealed && calls[n]!.id) || made[n]!.id;
-      turns.push({ role: "assistant", text: now.text.slice(textBefore.length).trim(), thinking: now.thinking.slice(thinkingBefore.length).trim(), calls: made.map(({ tool, input }, n) => ({ id: idOf(n), name: tool, input })), sealed }, ...made.map(({ tool, result }, n): Turn => ({ role: "tool", text: result, call: { id: idOf(n), name: tool } })));
+      turns.push({ role: "assistant", text: now.text.slice(textBefore.length).trim(), thinking: now.thinking.slice(thinkingBefore.length).trim(), calls: made.map((s, n) => ({ id: idOf(n), name: s.tool, input: argsOf(s) })), sealed }, ...made.map(({ tool, result }, n): Turn => ({ role: "tool", text: result, call: { id: idOf(n), name: tool } })));
     }
     if (!now.text.trim()) why = { trouble: "silent", detail: "" };
   } catch (e) {

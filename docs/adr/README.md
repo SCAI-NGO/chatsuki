@@ -30,3 +30,5 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0024](0024-services-we-know-by-name.md) | Services we know by name, and what is believed of them |
 | [0026](0026-an-import-only-adds.md) | An import only adds, and gives the same thing the same id each time |
 | [0027](0027-pages-a-model-opens-stand-in-the-chat.md) | A model opens only pages whose address stands in the chat |
+| [0028](0028-an-mcp-tool-asks-first.md) | An MCP server's tools ask first, and change only when looked for |
+| [0029](0029-signing-in-to-an-mcp-server.md) | Signing in to an MCP server happens in another tab, and one device at a time renews it |

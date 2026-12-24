@@ -15,6 +15,8 @@ import { openStorage, type Vaulted } from "./storage/sealed";
 import { takeArrival } from "./sync/arrival";
 import { hestiaAddress } from "./sync/server";
 import { startLook } from "./theme/look";
+import { SignedIn } from "./tools/mcp/SignedIn";
+import { handOver, signedInPath } from "./tools/mcp/signingIn";
 
 startLook();
 
@@ -25,6 +27,11 @@ const show = (content: ReactNode) =>
       <Safety>{content}</Safety>
     </StrictMode>,
   );
+
+// Back from the sign-in of a server with tools, in a tab of its own: the answer goes to the tab that asked, before
+// anything here opens.
+const back = window.location.pathname === signedInPath ? window.location.search : undefined;
+if (back !== undefined) window.history.replaceState(null, "", signedInPath);
 
 // The app doesn't wait for the server's address, except where somebody comes from there.
 const address = hestiaAddress();
@@ -48,6 +55,11 @@ const showApp = () =>
   );
 
 async function start(): Promise<void> {
+  if (back !== undefined) {
+    const [taken] = await Promise.all([handOver(back), startLanguage()]);
+    show(<SignedIn answer={back} taken={taken} />);
+    return;
+  }
   await Promise.all([startLanguage(), arrival]);
   if (!window.isSecureContext) {
     show(<Notice kind="insecure" />);

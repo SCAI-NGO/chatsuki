@@ -16,9 +16,10 @@ import { beginChat, branch, canUseTools, choiceOf, chooseForChat, loadAllMessage
 import { changePersona } from "../state/data";
 import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
 import { useShownPersonas, useShownVaults } from "../state/privacy";
-import { withTool } from "../tools/toolbox";
 import { useSearchers } from "../tools/web/services";
-import { WebSwitch } from "../tools/WebSwitch";
+import { AskingCard } from "../tools/mcp/AskingCard";
+import { useMcp } from "../tools/mcp/services";
+import { ToolSwitches } from "../tools/ToolSwitches";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, fieldLook, IconButton, Labelled, Segmented, TextArea } from "../ui/controls";
 import { setLook, textSizes, useLook } from "../theme/look";
@@ -130,8 +131,7 @@ function VaultsHere({ chat, persona }: { chat: Chat; persona: Persona }) {
 /** What else the persona may use here. */
 function ToolsHere({ chat, persona }: { chat: Chat; persona: Persona }) {
   const { t } = useTranslation();
-  const always = persona.tools.includes("web") ? persona.name || t("gallery.unnamed") : undefined;
-  return <WebSwitch on={chat.tools.includes("web")} always={always} change={(on) => void chooseForChat(chat.id, { tools: withTool(chat.tools, "web", on) })} />;
+  return <ToolSwitches tools={chat.tools} always={{ tools: persona.tools, name: persona.name || t("gallery.unnamed") }} change={(tools) => void chooseForChat(chat.id, { tools })} />;
 }
 
 /** Says why what was opened for a persona stays closed to the model. */
@@ -144,7 +144,8 @@ function ToolsShut({ chat, persona }: { chat: Chat; persona: Persona }) {
   const check = useModels((m) => m.checks.get(model ? knownId(model) : ""));
   const offered = useModels((m) => m.offered.get(connection ?? ""));
   const web = useSearchers().now && mayUse(chat, persona, "web");
-  if (!model || (!web && openVaults(vaults, persona.vaults, chat.vaults).length === 0) || (profile && canUseTools(profile, effort))) return null;
+  const server = useMcp((m) => m.servers.some((s) => mayUse(chat, persona, s.id)));
+  if (!model || (!web && !server && openVaults(vaults, persona.vaults, chat.vaults).length === 0) || (profile && canUseTools(profile, effort))) return null;
   // On one's own hardware it is looked at with the next message, if it isn't just now; unless that failed.
   if (!profile && (!offered || offered === "asking" || (isFree(model) && !(check && "trouble" in check)))) return null;
   const name = persona.name || t("gallery.unnamed");
@@ -561,6 +562,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
           )}
           {shown.map(message)}
           {coming && <ComingAnswer persona={persona} thinking={coming.thinking} text={coming.text} steps={coming.steps} checks={coming.checks} />}
+          <AskingCard chat={chat.id} persona={persona.name || t("gallery.unnamed")} />
           {!busy && hasModel && (failed || last?.by === "user") && (
             <div className="grid justify-items-start gap-3 rounded-2xl bg-side px-4 py-3.5">
               {failed ? <Trouble failure={failed} /> : <p className="text-ink2">{t("talk.unanswered")}</p>}

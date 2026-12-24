@@ -6,7 +6,7 @@ import type { Step } from "../../chats/step";
 import { pagesOpen, webTools } from "./toolbox";
 
 const step = (tool: string, result: string, ok = true): Step => ({ id: "s", tool, input: {}, result, ok, note: null, at: 0 });
-const mine = (text: string, files: Message["files"] = []) => ({ by: "user", text, files, steps: [] }) as unknown as Message;
+const mine = (text: string, files: Message["files"] = []) => ({ by: "user", text, files, steps: [], args: {} }) as unknown as Message;
 const theirs = (...steps: Step[]) => ({ by: "persona", text: "See https://made.example/up", files: [], steps }) as unknown as Message;
 const opens = (path: Message[], address: string, steps: Step[] = []) => pagesOpen(path, steps, "").has(address.replace(/^https:\/\//, ""));
 
@@ -34,7 +34,7 @@ describe("the web's tools", () => {
   const page = { title: "Harbour", content: "a".repeat(2_500) };
   const fetch = vi.fn(async (to: string) => Response.json(to.endsWith("web_fetch") ? page : { results: [{ title: "Harbour", url: "https://example.org/a", content: "Lights" }] }));
   const box = () => webTools({ searcher: searchers[0]!, access: { key: "k", fetch: fetch as unknown as typeof globalThis.fetch } }, [mine("Read example.org/b")], "");
-  const using = { room: 1_300, signal: new AbortController().signal, steps: [] as Step[] };
+  const using = { room: 1_300, signal: new AbortController().signal, steps: [] as Step[], args: {} };
 
   it("find pages, and read a long one in parts without asking twice", async () => {
     const web = box();

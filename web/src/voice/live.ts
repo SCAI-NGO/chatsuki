@@ -10,6 +10,7 @@ import { type Microphone, openMicrophone } from "./microphone";
 import { outputAnalyser, wakeOutput } from "./output";
 import { useSpeech, wordsOf, wordStream } from "./services";
 import { pauseSpeaking, resumeSpeaking, speakAlong, stopSpeaking, useSpeaking } from "./speaking";
+import { setUnseen } from "../tools/mcp/asking";
 import { holdScreen, letScreen } from "./wakeLock";
 
 interface Live {
@@ -26,6 +27,7 @@ interface Live {
 }
 const off: Live = { chat: null, phase: "off", held: false, failure: null, pause: 0, words: "" };
 export const useLive = create<Live>(() => off);
+setUnseen(() => useLive.getState().phase !== "off");
 
 /** So long nobody says anything before it holds by itself: no microphone stays on in an empty room. */
 const silence = 5 * 60_000;
