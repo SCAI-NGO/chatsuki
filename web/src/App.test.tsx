@@ -47,7 +47,9 @@ describe("making a persona", () => {
     expect(button("Create")).toBeDisabled();
     await user.type(screen.getByLabelText("Name"), "Marek");
     await user.click(button("Create Marek"));
-    expect(await screen.findByRole("heading", { name: "Marek" })).toBeVisible();
+    // The heading of the page that made it may be the one found first, and is gone a moment later.
+    await vi.waitFor(() => expect(screen.getByRole("heading", { name: "Marek" })).toBeVisible());
+    await vi.waitFor(async () => expect(await storage.list(personaType)).toHaveLength(1));
     expect(await storage.list(personaType)).toMatchObject([{ name: "Marek", tonality: true, adult: false, age: null }]);
   });
 
