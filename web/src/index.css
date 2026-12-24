@@ -58,6 +58,23 @@
   fill: #000;
 }
 
+/* A page or picture from elsewhere stands on white, as its maker expects, in every colour scheme. */
+@utility paper {
+  background: #fff;
+  color-scheme: light;
+}
+
+/* Where diagrams are drawn before they are shown: it has a size, and nobody sees it. */
+.drawing-frame {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 1024px;
+  height: 768px;
+  border: 0;
+  visibility: hidden;
+}
+
 /* A switch, drawn from its button's aria-checked. */
 @utility switch {
   position: relative;

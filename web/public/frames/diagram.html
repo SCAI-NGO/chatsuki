@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Draws diagrams with Mermaid, which needs inline styles, apart from the app (docs/adr/0022). Gets Mermaid itself once
+     and then one text after the other, and gives each back as a picture. -->
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'" />
+<title>-</title>
+<script>
+  // The one way out that no policy closes yet.
+  delete window.RTCPeerConnection;
+  delete window.webkitRTCPeerConnection;
+  async function draw(text, config) {
+    mermaid.initialize(config);
+    const { svg } = await mermaid.render("diagram", text);
+    // Well-formed XML with a size, as a picture needs it.
+    const drawn = new DOMParser().parseFromString(svg, "text/html").querySelector("svg");
+    const [, , width, height] = (drawn.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
+    if (!(width > 0 && height > 0)) throw new Error("Nothing was drawn");
+    drawn.setAttribute("width", Math.ceil(width));
+    drawn.setAttribute("height", Math.ceil(height));
+    // The rest of its style are the colours.
+    drawn.style.maxWidth = "";
+    return { svg: new XMLSerializer().serializeToString(drawn), width: Math.ceil(width), height: Math.ceil(height) };
+  }
+  // One at a time: Mermaid's settings hold for all.
+  let last = Promise.resolve();
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent) return;
+    if (typeof data?.mermaid === "string") {
+      const script = document.createElement("script");
+      script.textContent = data.mermaid;
+      document.head.append(script);
+      return;
+    }
+    const { id, text, config } = data ?? {};
+    last = last.then(() => draw(text, config)).then(
+      (picture) => parent.postMessage({ id, ...picture }, "*"),
+      () => {
+        document.body?.replaceChildren();
+        parent.postMessage({ id }, "*");
+      },
+    );
+  });
+</script>

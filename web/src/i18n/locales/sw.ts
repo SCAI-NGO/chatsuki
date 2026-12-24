@@ -242,6 +242,13 @@ export default {
   prose: {
     saveCode: "Hifadhi kama faili",
     allLines: "Onyesha mistari yote {{n}}",
+    preview: "Hakikisho",
+    code: "Msimbo",
+    previewOf: "Hakikisho la msimbo huu",
+    diagram: "Mchoro",
+    diagramLarge: "Onyesha mchoro kwa ukubwa kamili",
+    diagramFit: "Tosheza mchoro kwenye ukurasa",
+    diagramWrong: "Mchoro huu una kosa, kwa hiyo maandishi yake tu yanaonekana.",
   },
   models: {
     text: "Chatsuki huzungumza na modeli kwenye vifaa vyako mwenyewe (Ollama, llama.cpp, vLLM) au kwenye huduma yenye anwani ya mtindo wa OpenAI. Unachoandika huenda huko moja kwa moja kutoka kwenye kivinjari hiki, isipokuwa uchague njia nyingine.",

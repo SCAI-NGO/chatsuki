@@ -7,6 +7,7 @@ Chatsuki is licensed under AGPL-3.0-or-later. It contains or builds on the work 
 - **hestia-client** (Second Circuit – Association for digital freedom of thought, Apache-2.0) brings sealed data to a Hestia server and back. Its file in `web/vendor` is built from [Hestia's repository](https://github.com/SCAI-NGO/hestia), unchanged. **qr** (MIT or Apache-2.0) draws the code for another device.
 - **CodeMirror** (MIT) is the notes' editor, **react-markdown** and **remark-gfm** (MIT) show them.
 - **KaTeX** with its fonts and **remark-math** (MIT) draw formulas. **highlight.js** (BSD-3-Clause), through **lowlight** (MIT), gives code its colours.
+- **Mermaid** (MIT) draws diagrams, in the file its makers publish for browsers. The build's list leaves it out, so its licence text is below; the notices of what is inside it (D3 and others) stand at the beginning of the file itself.
 - **Argon2id** for the passphrase: hash-wasm (MIT) and @noble/hashes (MIT). They run in a worker, which the build's list leaves out, so their licence texts are below.
 - **Colour schemes.** Published palettes, with text colours adjusted for contrast: Catppuccin, Dracula, Everforest, Gruvbox, Nord, One, Rosé Pine, Solarized and Tokyo Night. They are used by their colour values; no code was taken.
 - **Embedding model.** `packages/embeddings` downloads snowflake-arctic-embed-m-v2.0 (Snowflake Inc., Apache-2.0) in 8-bit ONNX form. It isn't part of this repository or the image.
@@ -308,4 +309,30 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
+```
+
+## Mermaid
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2014 - 2026 Knut Sveidqvist
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

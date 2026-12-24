@@ -242,6 +242,13 @@ export default {
   prose: {
     saveCode: "Enregistrer comme fichier",
     allLines: "Afficher les {{n}} lignes",
+    preview: "Aperçu",
+    code: "Code",
+    previewOf: "Aperçu de ce code",
+    diagram: "Diagramme",
+    diagramLarge: "Afficher le diagramme en taille réelle",
+    diagramFit: "Ajuster le diagramme à la page",
+    diagramWrong: "Ce diagramme contient une erreur, seul son texte peut être affiché.",
   },
   models: {
     text: "Chatsuki parle à des modèles sur votre propre matériel (Ollama, llama.cpp, vLLM) ou auprès d’un service dont l’adresse suit le modèle d’OpenAI. Ce que vous écrivez y va directement depuis ce navigateur, sauf si vous choisissez un autre chemin.",
