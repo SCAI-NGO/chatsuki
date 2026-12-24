@@ -98,6 +98,8 @@ export default {
       create: "{{what}} 작성함",
       append: "{{what}}에 덧붙임",
       change: "{{what}} 변경함",
+      calculate: "계산함",
+      result: "결과",
       other: "{{what}} 시도함",
       failed: "실패",
       undo: "되돌리기",

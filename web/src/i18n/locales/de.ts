@@ -98,6 +98,8 @@ export default {
       create: "{{what}} geschrieben",
       append: "{{what}} ergänzt",
       change: "{{what}} geändert",
+      calculate: "Gerechnet",
+      result: "Ergebnis",
       other: "{{what}} versucht",
       failed: "hat nicht geklappt",
       undo: "Rückgängig",

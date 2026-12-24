@@ -5,13 +5,21 @@ import type { AddressInfo } from "node:net";
 /** An Ollama with one model, at a real address of its own: only so do a browser's rules about other addresses apply. */
 export async function modelServer({ lets = true }: { /** Whether it lets web pages in. */ lets?: boolean } = {}) {
   const asked: { messages: { role: string; content: string }[]; tools?: { function: { name: string } }[] }[] = [];
+  let visits = 0;
   let pause = 0;
   let next: string | undefined;
+  let use: { name: string; input: Record<string, string> } | undefined;
   const server = createServer(async (request, response) => {
+    visits++;
     if (lets) for (const h of ["origin", "headers", "methods"]) response.setHeader(`Access-Control-Allow-${h[0]!.toUpperCase()}${h.slice(1)}`, "*");
     if (request.method === "OPTIONS") return void response.writeHead(204).end();
     let text = "";
-    for await (const piece of request) text += piece;
+    try {
+      for await (const piece of request) text += piece;
+    } catch {
+      // Whoever asked has gone, for example because the page was left.
+      return;
+    }
     const body = text ? JSON.parse(text) : {};
     const answers: Record<string, unknown> = {
       "/v1/models": { data: [{ id: "tiny-moon" }] },
@@ -31,7 +39,12 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
       return void response.end(JSON.stringify({ message: { content: "It is 42." }, done: true, done_reason: "stop" }));
     }
     asked.push(body);
-    if (body.tools && last.role === "user") return call("search_notes", { words: "pier" });
+    if (use && last.role === "user") {
+      const { name, input } = use;
+      use = undefined;
+      return call(name, input);
+    }
+    if (body.tools?.some((t: { function: { name: string } }) => t.function.name === "search_notes") && last.role === "user") return call("search_notes", { words: "pier" });
     if (body.tools?.some((t: { function: { name: string } }) => t.function.name === "append_to_note") && last.role === "tool" && last.content.includes("Harbour.md:")) return call("append_to_note", { vault: "Fogmoor", path: "Harbour.md", text: "Rebuilt in autumn." });
     const said = last.content as string;
     const words = said.startsWith("Generate a short") ? ["Lamps", " by the sea"] : next !== undefined ? next.split(/(?<=\n)/) : ["The **barnacle**", " keeper", " says: ", said.split("\n").at(-1)!];
@@ -47,10 +60,13 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
   return {
     address: `localhost:${(server.address() as AddressInfo).port}`,
     asked,
+    visits: () => visits,
     /** Waits so long after each word. */
     slow: (ms: number) => void (pause = ms),
     /** Answers with this once, line by line. */
     say: (text: string) => void (next = text),
+    /** Uses this tool the next time somebody writes. */
+    use: (name: string, input: Record<string, string>) => void (use = { name, input }),
     close: () => {
       server.closeAllConnections();
       server.close();
