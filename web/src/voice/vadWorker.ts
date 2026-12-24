@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import modelUrl from "@ricky0123/vad-web/dist/silero_vad_legacy.onnx?url";
 import * as ort from "onnxruntime-web/wasm";
+import scriptUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import runtimeUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 /** One frame of what a microphone hears. A new `session` begins without what was heard before. */
@@ -11,8 +12,8 @@ export interface Frame {
 /** How likely the frame is speech, 0 to 1, in the order the frames came. */
 export type Heard = { session: number; speech: number } | { failed: string };
 
-// Everything comes from the app's own address; left alone, the runtime would look for its file elsewhere.
-ort.env.wasm.wasmPaths = { wasm: new URL(runtimeUrl, import.meta.url).href };
+// Everything comes from the app's own address; left alone, the runtime would look for its files elsewhere.
+ort.env.wasm.wasmPaths = { mjs: new URL(scriptUrl, import.meta.url).href, wasm: new URL(runtimeUrl, import.meta.url).href };
 // The model is small: more threads would cost more than they give.
 ort.env.wasm.numThreads = 1;
 

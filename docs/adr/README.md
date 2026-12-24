@@ -28,5 +28,6 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0022](0022-previews-run-in-a-sandboxed-page-of-their-own.md) | Previews run in a sandboxed page of their own |
 | [0023](0023-scripts-a-model-writes-run-shut-in.md) | Scripts a model writes run shut in, or not at all |
 | [0024](0024-services-we-know-by-name.md) | Services we know by name, and what is believed of them |
+| [0025](0025-the-search-model-comes-with-the-image.md) | The model for search by meaning comes with the image, and its vectors sync |
 | [0026](0026-an-import-only-adds.md) | An import only adds, and gives the same thing the same id each time |
 | [0027](0027-pages-a-model-opens-stand-in-the-chat.md) | A model opens only pages whose address stands in the chat |

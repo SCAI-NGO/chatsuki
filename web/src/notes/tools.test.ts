@@ -55,6 +55,16 @@ describe("reading", () => {
     for (const name of ["Secret", memory.name, ""]) expect(await use("read_note", { vault: name, path: "Pier.md" })).toMatchObject({ ok: false, note: null });
     expect((await use("search_notes", { words: "pier", vault: "Secret" })).ok).toBe(false);
   });
+  it("puts what is near in meaning among what holds the words, only from what is open", async () => {
+    const meant = [{ note: notes[1]!, line: "Rain" }, { note: notes[0]!, line: "burnt" }];
+    let among: readonly Note[] = [];
+    const near = async (of: readonly Note[]) => ((among = of), meant);
+    const { result } = await useTool("search_notes", { words: "harbour" }, open, { ...hands, near });
+    expect(among.map((n) => n.id)).toEqual(["h", "t"]);
+    // Found by both, so first; each note once.
+    expect(result.split("\n").map((l) => l.split(": ")[0])).toEqual(["- World/Places/Harbour.md", "- Diary/Today.md"]);
+    expect((await useTool("search_notes", { words: "unicorn" }, open, { ...hands, near })).result).toContain("Today.md: Rain");
+  });
   it("opens a long note in parts", async () => {
     notes = [note("l", "w", "Long.md", Array.from({ length: 100 }, (_, n) => `Line ${n + 1}`).join("\n"))];
     const first = await use("read_note", { vault: "World", path: "Long.md" }, 200);

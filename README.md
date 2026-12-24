@@ -18,6 +18,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **A calculator** for models that use tools: a small script, shut in on the device, instead of sums in the head.
 - **The web**: personas you choose search it and read pages, through Ollama Cloud or nano-gpt.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
+- **Search by meaning**, if you turn it on: a question finds the notes that answer it, in other words or another language, for you and for your personas. The model for it runs in the browser.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
 - **Several devices**, if the server is connected to a [Hestia](https://github.com/SCAI-NGO/hestia): a QR code lets the next one in, and what is changed on one appears on the others, encrypted all the way. Several people can share one server; each has an account and data of their own.
@@ -36,6 +37,8 @@ docker compose up -d      # compose.yaml; listens on 127.0.0.1:8080
 Browsers allow encryption only over https or on `localhost`. On a server, put a reverse proxy with a certificate in front. `CHATSUKI_LISTEN` changes the address, `CHATSUKI_TAG` the version.
 
 Until 0.1.0 is released there is no `:latest` image; build it with `docker build -t chatsuki .`.
+
+The image holds the model for search by meaning, about 310 MB, which the browser of whoever turns that on loads from there.
 
 Your data is in the browser, and clearing the browser's data deletes it. Save a backup from time to time (Settings, Backup).
 
@@ -110,13 +113,14 @@ MODELS_KEY=… pnpm -C packages/models live openrouter.ai some/model   # at a se
 
 pnpm -C packages/embeddings fetch-model       # about 310 MB, once
 pnpm -C packages/embeddings smoke             # the embedding engine with the real model
+pnpm -C packages/embeddings fetch-model "$PWD/web/public/model"   # for search by meaning in `pnpm dev`; git ignores it
 ```
 
 | Folder | What |
 |---|---|
 | `web/` | The app: React, Vite, Tailwind |
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
-| `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
+| `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them |
 | `packages/models` | Speaks with Ollama, llama.cpp, vLLM, OpenRouter, TensorX, Ollama Cloud and servers like OpenAI's, and finds out what a model can do |
 | `packages/tools` | What a model can use outside: services that search the web and read pages |
 | `packages/voice` | TEAL, the language for how a persona speaks, and the services that speak and listen |

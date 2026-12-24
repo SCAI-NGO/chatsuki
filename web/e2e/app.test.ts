@@ -278,6 +278,48 @@ test("a note comes into a chat by itself when its phrase comes up", async ({ pag
   await expect(page.getByRole("heading", { name: "Lamplighter" })).toBeVisible();
 });
 
+// With the model itself, as the image has it: in CI the real one of 310 MB.
+test("notes are found by what they mean, by hand and by a persona", async ({ page, models }) => {
+  test.skip(!process.env.BASE_URL, "only the image has the model");
+  test.setTimeout(240_000);
+  await make(page, "Marisol");
+  await connect(page, models);
+  await writeNote(page, "Arrivals", "Three vessels came into the harbour on Tuesday morning.");
+  // The vault's own page: /vaults/<vault>/<note> without the note.
+  await page.goto(new URL("./", page.url()).pathname.slice(0, -1));
+  await writeNoteHere(page, "Kitchen", "Bake the sourdough for forty minutes and let it cool on a rack.");
+  const question = "When did the ships arrive?";
+  await page.goto("/search");
+  const box = page.getByRole("combobox", { name: "Search" });
+  await box.fill(question);
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await page.getByRole("link", { name: "Find notes by meaning, too" }).click();
+  await expect(page.getByText(/about 310 MB/)).toBeVisible();
+  await page.getByRole("switch", { name: "Find notes by meaning" }).click();
+  await expect(page.getByText("Ready. All notes are read.")).toBeVisible({ timeout: 180_000 });
+  // From here on the browser has the model itself, and the notes' vectors are kept.
+  await page.goto("/search");
+  await box.fill(question);
+  const near = page.getByRole("option", { name: /Arrivals/ });
+  await expect(near).toContainText("Three vessels", { timeout: 60_000 });
+  await expect(page.getByRole("option", { name: /Kitchen/ })).toHaveCount(0);
+  await near.click();
+  await expect(page.getByRole("heading", { name: "Arrivals", level: 1 })).toBeVisible();
+
+  await page.goto("/chats/new");
+  await page.getByRole("button", { name: /New chat/ }).last().click();
+  await page.getByRole("group", { name: /^Access: / }).first().getByText("Read", { exact: true }).click();
+  await page.getByRole("button", { name: /New chat/ }).last().click();
+  // The first answer comes after the model was checked, which asks it things of its own.
+  await field(page).fill("Hello");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(/^The barnacle keeper says: /)).toBeVisible({ timeout: 60_000 });
+  models.use("search_notes", { words: question });
+  await field(page).fill("Any news from the harbour?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect.poll(() => models.asked.some((a) => a.messages.at(-1)!.role === "tool" && a.messages.at(-1)!.content.includes("Arrivals.md: Three vessels")), { timeout: 60_000 }).toBe(true);
+});
+
 test("a server that lets no web page in is told how to", async ({ page }) => {
   const shut = await modelServer({ lets: false });
   await begin(page, "/settings/models");
@@ -361,7 +403,7 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/voice", "/settings/tools", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/voice", "/settings/tools", "/settings/appearance", "/settings/search", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
@@ -407,6 +449,9 @@ async function writeNote(page: Page, title: string, text: string): Promise<void>
   await page.getByRole("button", { name: "New vault" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Fogmoor");
   await page.getByRole("button", { name: "Create" }).click();
+  await writeNoteHere(page, title, text);
+}
+async function writeNoteHere(page: Page, title: string, text: string): Promise<void> {
   await page.getByRole("button", { name: "New note" }).first().click();
   await expect(page.getByLabel("Title")).toBeFocused();
   await page.keyboard.type(title);
@@ -674,5 +719,6 @@ test("the server's headers let nothing foreign in", async ({ request }) => {
   }
   expect((await request.get("/")).headers()["permissions-policy"]).toContain("microphone=(self)");
   expect((await request.get("/assets/none.js")).status()).toBe(404);
+  expect((await request.get("/model/none.json")).status()).toBe(404);
   expect((await request.get("/.well-known/security.txt")).ok()).toBe(true);
 });
