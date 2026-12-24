@@ -292,7 +292,7 @@ test("a server that lets no web page in is told how to", async ({ page }) => {
 
 test("a service: connected by its key, a model found among many, checked after a tap", async ({ page }) => {
   connected.add("openrouter.ai");
-  const asked: { reasoning?: { effort?: string; enabled?: boolean }; provider?: unknown }[] = [];
+  const asked: { reasoning?: { effort?: string; enabled?: boolean }; provider?: unknown; messages: { content: string }[] }[] = [];
   const names = ["Harbour", "Lantern", "Tide", "Foghorn", "Anchor", "Buoy", "Reef"];
   const data = Array.from({ length: 42 }, (_, n) => ({
     id: `maker/${names[n % 7]!.toLowerCase()}-${n + 1}`,
@@ -336,7 +336,8 @@ test("a service: connected by its key, a model found among many, checked after a
   await page.getByRole("button", { name: /^Model: / }).click();
   await ask(page, "And now?");
   await expect(page.getByText("A lamp for every ship.")).toHaveCount(2);
-  expect(asked.at(-1)!.reasoning).toEqual({ effort: "high" });
+  // Not the last request: that may be the one for the chat's title already, which thinks as little as it can.
+  expect(asked.find((a) => JSON.stringify(a.messages.at(-1)).includes("And now?"))!.reasoning).toEqual({ effort: "high" });
 });
 
 test("two tabs show the same", async ({ page, context }) => {
