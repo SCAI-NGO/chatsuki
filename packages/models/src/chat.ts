@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Send } from "./effort.ts";
-import { ask, type Server, ServerError } from "./server.ts";
+import { ask, isOllama, type Server, ServerError } from "./server.ts";
 
 /** A tool the model wants used. */
 export interface Call {
@@ -13,7 +13,7 @@ export interface Call {
 export type Turn =
   | { role: "system"; text: string }
   | { role: "user"; text: string; /** Base64, without a data: prefix. */ pictures?: { type: string; data: string }[] }
-  | { role: "assistant"; text: string; thinking?: string; calls?: Call[] }
+  | { role: "assistant"; text: string; thinking?: string; calls?: Call[]; /** What `chat` gave as "sealed" with these calls. */ sealed?: unknown[] }
   | { role: "tool"; text: string; call: Pick<Call, "id" | "name"> };
 
 export interface Tool {
@@ -43,6 +43,8 @@ export type Part =
   | { type: "thinking"; text: string }
   | { type: "text"; text: string }
   | { type: "call"; call: Call }
+  /** The model's thinking as its maker signed or encrypted it. Some go on after a tool only if they get it back as it was. */
+  | { type: "sealed"; sealed: unknown[] }
   | { type: "usage"; input: number; output: number }
   /** "length": cut off by a limit. */
   | { type: "end"; why: "done" | "length" };
@@ -71,12 +73,32 @@ function openAiBody(model: string, r: Request): Record<string, unknown> {
   const messages = r.turns.map((t) => {
     if (t.role === "tool") return { role: "tool", tool_call_id: t.call.id, content: t.text };
     if (t.role === "assistant")
-      return { role: "assistant", content: t.text, ...(t.calls?.length && { tool_calls: t.calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input) } })) }) };
+      return { role: "assistant", content: t.text, ...(t.sealed?.length && { reasoning_details: t.sealed }), ...(t.calls?.length && { tool_calls: t.calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input) } })) }) };
     if (t.role === "user" && t.pictures?.length)
       return { role: "user", content: [{ type: "text", text: t.text }, ...t.pictures.map((p) => ({ type: "image_url", image_url: { url: `data:${p.type};base64,${p.data}` } }))] };
     return { role: t.role, content: t.text };
   });
   return { model, messages, stream: true, stream_options: { include_usage: true }, ...(r.temperature !== undefined && { temperature: r.temperature }), ...(r.most && { max_tokens: r.most }) };
+}
+
+/** What only OpenRouter knows. */
+const openRouterOnly = (server: Server, model: string): Record<string, unknown> => ({
+  ...(server.keepsNothing && { provider: { zdr: true } }),
+  // Anthropic's models read a long chat from the beginning, at full price, unless they are told to remember it.
+  ...(/^~?anthropic\//.test(model) && { cache_control: { type: "ephemeral" } }),
+});
+
+/** A piece of sealed thinking comes in pieces, too. The whole has to be as it was, in its order. */
+function join(sealed: Record<string, unknown>[], piece: Record<string, unknown>): void {
+  const last = sealed.at(-1);
+  if (!last || last.type !== piece.type || last.index !== piece.index || typeof piece.index !== "number") {
+    sealed.push({ ...piece });
+    return;
+  }
+  for (const [key, value] of Object.entries(piece)) {
+    if (["text", "summary", "data"].includes(key) && typeof value === "string" && typeof last[key] === "string") last[key] += value;
+    else if (value !== null && value !== undefined) last[key] = value;
+  }
 }
 
 /** The lines of an answer, as they come. */
@@ -128,6 +150,7 @@ async function* ollamaParts(response: Response): AsyncGenerator<Part> {
 async function* openAiParts(response: Response): AsyncGenerator<Part> {
   // A call comes in pieces, each naming its place; only the first has its name.
   const calls = new Map<number, { id: string; name: string; json: string }>();
+  const sealed: Record<string, unknown>[] = [];
   let end: Part | undefined;
   for await (const line of linesOf(response)) {
     if (!line.startsWith("data:")) continue;
@@ -142,6 +165,7 @@ async function* openAiParts(response: Response): AsyncGenerator<Part> {
     const thinking = delta.reasoning || delta.reasoning_content;
     if (typeof thinking === "string" && thinking) yield { type: "thinking", text: thinking };
     if (typeof delta.content === "string" && delta.content) yield { type: "text", text: delta.content };
+    for (const d of Array.isArray(delta.reasoning_details) ? delta.reasoning_details : []) join(sealed, object(d));
     for (const c of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
       const piece = object(c);
       const made = object(piece.function);
@@ -157,6 +181,7 @@ async function* openAiParts(response: Response): AsyncGenerator<Part> {
     if (typeof usage.completion_tokens === "number") yield { type: "usage", input: Number(usage.prompt_tokens ?? 0), output: usage.completion_tokens };
   }
   if (!end) throw cutOff();
+  if (calls.size > 0 && sealed.length > 0) yield { type: "sealed", sealed };
   let n = 0;
   for (const { id, name, json } of calls.values()) yield { type: "call", call: { id: id || `call_${++n}`, name, input: parsed(json) } };
   yield end;
@@ -230,9 +255,9 @@ async function askTolerantly(server: Server, path: string, body: Record<string, 
 
 /** Asks a model and gives its answer piece by piece. To stop it, abort the signal or stop listening. */
 export async function* chat(server: Server, model: string, request: Request): AsyncGenerator<Part> {
-  const native = server.kind === "ollama";
+  const native = isOllama(server.kind);
   const tools = request.tools?.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input } }));
-  const body = { ...(native ? ollamaBody : openAiBody)(model, request), ...(tools?.length && { tools }), ...request.send };
+  const body = { ...(native ? ollamaBody : openAiBody)(model, request), ...(tools?.length && { tools }), ...(server.kind === "openrouter" && openRouterOnly(server, model)), ...request.send };
   const response = await askTolerantly(server, native ? "/api/chat" : "/v1/chat/completions", body, request.signal);
   if (!response.body || /text\/html/.test(response.headers.get("content-type") ?? "")) throw new ServerError("stranger", response.status);
   const parts = native ? ollamaParts(response) : openAiParts(response);
@@ -258,6 +283,7 @@ export interface Answer {
   thinking: string;
   text: string;
   calls: Call[];
+  sealed?: unknown[];
   usage: { input: number; output: number } | null;
   end: "done" | "length";
 }
@@ -268,6 +294,7 @@ export async function answer(server: Server, model: string, request: Request): P
   for await (const part of chat(server, model, request)) {
     if (part.type === "thinking" || part.type === "text") whole[part.type] += part.text;
     else if (part.type === "call") whole.calls.push(part.call);
+    else if (part.type === "sealed") whole.sealed = part.sealed;
     else if (part.type === "usage") whole.usage = { input: part.input, output: part.output };
     else whole.end = part.why;
   }

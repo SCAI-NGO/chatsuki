@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { isService } from "@chatsuki/models";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConnectForm } from "../models/ConnectForm";
@@ -13,6 +14,7 @@ import { Confirmed } from "../ui/Confirmed";
 import { Button, Switch } from "../ui/controls";
 
 const kinds = { ollama: "Ollama", llamacpp: "llama.cpp", vllm: "vLLM", openai: "OpenAI API" };
+const hostOf = (address: string) => new URL(address).host;
 
 function Connected({ connection }: { connection: Connection }) {
   const { t } = useTranslation();
@@ -27,7 +29,7 @@ function Connected({ connection }: { connection: Connection }) {
   return (
     <section aria-label={name} className="rounded-2xl p-4 ring-[1.5px] ring-line">
       <h3 className="font-semibold [overflow-wrap:anywhere]">{name}</h3>
-      <p className="pb-2 text-sm text-ink3">{kinds[connection.kind]}</p>
+      <p className="pb-2 text-sm text-ink3">{isService(connection.kind) ? hostOf(connection.address) : kinds[connection.kind]}</p>
       <div className="text-ink">
         <Offers connection={connection} chosen={usual} choose={(m) => void chooseUsual(m)} />
       </div>
@@ -41,7 +43,8 @@ function Connected({ connection }: { connection: Connection }) {
       </Button>
       {open && (
         <div className="grid gap-4 pt-3">
-          <Switch label={t("models.own")} hint={t("models.ownText")} on={connection.own} change={(own) => void changeConnection(connection.id, { own })} />
+          {!isService(connection.kind) && <Switch label={t("models.own")} hint={t("models.ownText")} on={connection.own} change={(own) => void changeConnection(connection.id, { own })} />}
+          {connection.kind === "openrouter" && <Switch label={t("models.keepsNothing")} hint={t("models.keepsNothingText")} on={connection.keepsNothing} change={(keepsNothing) => void changeConnection(connection.id, { keepsNothing })} />}
           <WayChoice way={connection.way} change={(way) => void take(way)} address={connection.address} />
           {closed && <Trouble failure={closed.failure} address={connection.address} way={closed.way} />}
           <ConnectForm known={connection} done={() => setOpen(false)} />

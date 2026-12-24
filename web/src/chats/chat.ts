@@ -138,7 +138,7 @@ export function versions(messages: Messages, chat: string): Map<string, string[]
 /** Where the chat goes on after this message: along the newest one each time. */
 export function endFrom(messages: Messages, from: string): string {
   const after = new Map<string, Message>();
-  for (const m of messages.values()) if (m.before !== null && (after.get(m.before)?.createdAt ?? -1) < m.createdAt) after.set(m.before, m);
+  for (const m of messages.values()) if (m.before !== null && (after.get(m.before)?.createdAt ?? -1) <= m.createdAt) after.set(m.before, m);
   let at = from;
   for (let next = after.get(at); next; next = after.get(at)) at = next.id;
   return at;

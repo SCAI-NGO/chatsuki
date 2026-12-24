@@ -3,7 +3,7 @@ import { type Answer, answer, type Request, type Tool, type Trace, type Turn } f
 import { type Effort, effortsOf, type Send, type Sends } from "./effort.ts";
 import { plainPicture } from "./picture.ts";
 import type { Fact, Profile } from "./profile.ts";
-import { effortsByRender, sendFor } from "./render.ts";
+import { effortsByRender, effortsByWord, sendFor } from "./render.ts";
 import { about, askJson, type Server, ServerError } from "./server.ts";
 
 export interface Watch {
@@ -24,11 +24,12 @@ const weather: Tool = {
   description: "Get the current weather for a city",
   input: { type: "object", properties: { city: { type: "string", description: "City name" } }, required: ["city"] },
 };
-const cities = ["Vienna", "Oslo", "Lima", "Nairobi", "Osaka", "Porto", "Quito", "Dakar", "Hanoi", "Turin"];
+const cities = ["Vienna", "Oslo", "Lima", "Nairobi", "Osaka", "Porto", "Quito", "Dakar", "Hanoi", "Turin", "Bergen", "Lyon", "Perth", "Busan", "Accra", "Tampa", "Cusco", "Gdansk", "Malmo", "Izmir"];
 const colours = { red: [220, 20, 20], green: [20, 160, 40], blue: [20, 40, 220], yellow: [250, 220, 20], black: [0, 0, 0], orange: [250, 130, 10] } as const;
 
 const between = (low: number, high: number) => low + Math.floor(Math.random() * (high - low + 1));
 const one = <T>(all: readonly T[]): T => all[between(0, all.length - 1)]!;
+const sky = () => JSON.stringify({ temp_c: between(-9, 38), sky: "clear" });
 const user = (text: string): Turn => ({ role: "user", text });
 /** Never the same twice: an answer from a cache once hid what a model really does. */
 const riddle = () => [user(`A crate holds ${between(12, 40)} jars. ${between(3, 9)} crates arrive and ${between(2, 11)} jars are broken. How many whole jars are there? Give the number and one short sentence.`)];
@@ -37,12 +38,12 @@ const tagged = /<\/?think>/;
 const thought = (a: Answer) => a.thinking.length > 0 || tagged.test(a.text);
 
 /** The words in which a server says that a model can't, whatever status it gives them. */
-const cannot = { tools: /does not support tools|tools? (is|are) not supported|tool-call-parser|enable-auto-tool-choice/i, pictures: /not a multimodal|image input is not supported|does not support (image|vision|multimodal)|(images?|vision) (is|are) not supported|missing data required for image/i };
+const cannot = { tools: /does not support tools|no endpoints found that support tool use|tools? (is|are) not supported|tool-call-parser|enable-auto-tool-choice/i, pictures: /not a multimodal|no endpoints found that support image input|image input is not supported|does not support (image|vision|multimodal)|(images?|vision) (is|are) not supported|missing data required for image/i };
 
 /** The most questions a check can take; it is mostly fewer. */
-export const questions = 24;
+export const questions = 31;
 /** About what a check reads and writes, in tokens, for those who pay for them. */
-export const tokensOfCheck = 15_000;
+export const tokensOfCheck = { read: 5_000, written: 15_000 };
 
 /**
  * Finds out what a model can do, by fixed questions whose answers are judged by their shape. No model judges another.
@@ -60,7 +61,9 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
 
   await wait();
   const said = await about(server, model, signal);
-  const shown = await effortsByRender(server, model, said, signal);
+  // At a service each prompt would be a real question, and cost.
+  const shown = server.kind === "ollamacloud" ? undefined : await effortsByRender(server, model, said, signal);
+  const worded = shown ? undefined : effortsByWord(server, said);
 
   // Ollama may give a model a small part of what it could read. What it gives stands fast once the model is loaded.
   let { served } = said.context;
@@ -91,15 +94,21 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
   };
 
   // How it is by itself. Its thinking may arrive in three ways, or not at all.
-  const sends: Sends = { ...shown?.sends };
+  const sends: Sends = { ...(shown?.sends ?? worded) };
   const plain = await put(riddle(), sends.default);
-  let trace: Trace = "none";
-  if (plain.thinking) trace = "field";
-  else if (/^\s*<think>/.test(plain.text)) trace = "tags";
-  else if (plain.text.includes("</think>")) trace = "open";
+  const traceOf = (a: Answer): Trace => (a.thinking ? "field" : /^\s*<think>/.test(a.text) ? "tags" : a.text.includes("</think>") ? "open" : "none");
+  let trace = traceOf(plain);
+  // Some think only when they are told to.
+  if (trace === "none" && said.thinks && !shown && !sends.default) {
+    const told = await tried(riddle(), sendFor.on(server.kind));
+    if (!(told instanceof ServerError) && traceOf(told) !== "none") {
+      trace = traceOf(told);
+      sends.default = sendFor.on(server.kind);
+    }
+  }
   if (trace !== "none" && !sends.default) sends.default = {};
   // Without shown prompts, whether it can be told not to think is tried.
-  if (trace !== "none" && !shown) sends.off ??= sendFor.off(server.kind).at(-1)!;
+  if (trace !== "none" && !shown && !worded) sends.off ??= sendFor.off(server.kind).at(-1)!;
 
   if (sends.off) {
     const usual = plain.text.replace(/^[\s\S]*<\/think>/, "").trim().length;
@@ -111,20 +120,46 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
     }
   }
 
+  // Whether more effort is more thinking, where nobody says so: every long answer has to be clearly longer than every
+  // short one. Services take level names that do nothing, and one long answer proves nothing.
+  if (!shown && !worded && sends.default && trace !== "none") {
+    const lengths = { low: [] as number[], high: [] as number[] };
+    let apart = true;
+    for (let n = 0; n < 6 && apart; n++) {
+      const level = n % 2 ? "high" : "low";
+      const a = await tried(riddle(), sendFor.level(server.kind, level));
+      if (a instanceof ServerError) apart = false;
+      else lengths[level].push(a.thinking.length || a.text.replace(/<\/think>[\s\S]*$/, "").length);
+      if (lengths.high.length > 0) apart &&= Math.min(...lengths.high) > 1.5 * Math.max(...lengths.low);
+    }
+    if (apart) for (const level of ["low", "high"] as const) sends[level] = sendFor.level(server.kind, level);
+  }
+
   const tools = { thinking: "unknown" as Fact, plain: "unknown" as Fact };
   let results: Fact = "unknown";
   let replays: Fact = "unknown";
   const lacks: Profile["lacks"] = [];
   if (server.kind === "vllm" && (trace === "tags" || trace === "open")) lacks.push("reasoning parser");
 
+  // No city twice: one service gives the answer it gave before to a question it has had before.
+  let left: string[] = [];
+  const city = (): string => {
+    if (left.length === 0) left = [...cities];
+    return left.splice(between(0, left.length - 1), 1)[0]!;
+  };
+  /** The last time it used the tool well. */
+  let good: Turn[] | undefined;
   const fires = async (effort: Effort | undefined): Promise<Fact> => {
-    const city = one(cities);
-    const a = await tried([user(`What is the weather in ${city} right now?`)], effort && sends[effort], { tools: [weather] });
+    const where = city();
+    const question = user(`What is the weather in ${where} right now?`);
+    const a = await tried([question], effort && sends[effort], { tools: [weather] });
     if (a instanceof ServerError) {
       if (/tool-call-parser|enable-auto-tool-choice/.test(a.detail) && !lacks.includes("tool parser")) lacks.push("tool parser");
       return cannot.tools.test(a.detail) ? "no" : "unknown";
     }
-    return a.calls.some((c) => c.name === weather.name && JSON.stringify(c.input).toLowerCase().includes(city.toLowerCase())) ? "yes" : "no";
+    if (!a.calls.some((c) => c.name === weather.name && JSON.stringify(c.input).toLowerCase().includes(where.toLowerCase()))) return "no";
+    if (effort === (sends.default && "default")) good = [question, { role: "assistant", text: a.text, thinking: a.thinking, calls: a.calls, sealed: a.sealed }, ...a.calls.map((call): Turn => ({ role: "tool", text: sky(), call }))];
+    return "yes";
   };
   /** Five of five, or after one miss three more of three. Twice wrong, or once refused, is enough to know. */
   const reliable = async (effort: Effort | undefined): Promise<Fact> => {
@@ -154,7 +189,8 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
         { role: "tool", text: result, call: { id: "call_abc123", name: weather.name } },
       ];
       for (let n = 0; n < 2 && results !== "no"; n++) {
-        const a = await tried(used(one(cities), JSON.stringify({ temp_c: between(-9, 38), sky: "clear" })), send, { tools: [weather] });
+        // Once with its own call, as in a chat; some refuse one that isn't theirs.
+        const a = await tried(n === 0 && good && tools.thinking === "yes" ? good : used(city(), sky()), send, { tools: [weather] });
         if (a instanceof ServerError) break;
         // Words, or another proper call; not silence, and not a call written out as text.
         results = a.calls.length > 0 || (a.text.trim() && !a.text.includes(weather.name)) ? "yes" : "no";
