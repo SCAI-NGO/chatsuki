@@ -98,6 +98,8 @@ export default {
       create: "{{what}}を書きました",
       append: "{{what}}に書き足しました",
       change: "{{what}}を変更しました",
+      calculate: "計算しました",
+      result: "結果",
       other: "{{what}}を試しました",
       failed: "できませんでした",
       undo: "元に戻す",

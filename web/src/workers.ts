@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import kdf from "./storage/kdfWorker?worker&url";
+import calculator from "./tools/calculator/calculator?worker&url";
 import vad from "./voice/vadWorker?worker&url";
 
-const addresses = { passphrase: kdf, speech: vad };
+const addresses = { passphrase: kdf, speech: vad, calculator };
 
 // The server's policy lets no string become a script's address, except through this policy, and this one knows only these.
 const policy = (globalThis as { trustedTypes?: { createPolicy(name: string, rules: { createScriptURL(url: string): string }): { createScriptURL(url: string): string } } }).trustedTypes?.createPolicy(

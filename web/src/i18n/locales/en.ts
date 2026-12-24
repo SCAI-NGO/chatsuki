@@ -96,6 +96,8 @@ export default {
       create: "Wrote {{what}}",
       append: "Added to {{what}}",
       change: "Changed {{what}}",
+      calculate: "Calculated",
+      result: "Result",
       other: "Tried {{what}}",
       failed: "didn't work",
       undo: "Undo",

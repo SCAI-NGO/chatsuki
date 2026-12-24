@@ -271,7 +271,7 @@ describe("open vaults", () => {
     changeVault(world, { adult: true });
     setHidePrivate(true);
     await send(begin(), persona, "One");
-    expect(asked.every((a) => !a.tools)).toBe(true);
+    expect(chats().every((a) => !a.tools?.some((t) => t.function.name !== "calculate_js"))).toBe(true);
     setHidePrivate(false);
     await disconnect(useModels.getState().connections[0]!.id);
     asked = fakeOllama(works);
@@ -332,6 +332,28 @@ describe("a note with a trigger phrase", () => {
     expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt"]);
     await rewrite(mine()[0]!.id, persona, "The red dragon");
     expect(mine()[0]!.files.map((f) => f.name)).toEqual(["a.txt", "World/Red dragon.md"]);
+  });
+});
+
+describe("the calculator", () => {
+  const isCheck = (a: Asked) => !a.messages.some((m) => m.role === "system");
+  const offered = () => asked.filter((a) => !isTitle(a) && !isCheck(a)).map((a) => a.tools?.map((t) => t.function.name));
+
+  it("is offered as soon as it is known that the model uses tools, and no answer waits for that", async () => {
+    asked = fakeOllama(undefined, { tools: true });
+    const id = begin();
+    await send(id, persona, "Hi");
+    expect(offered()).toEqual([undefined]);
+    await vi.waitFor(() => expect([...useModels.getState().known.values()].some((k) => k.profile)).toBe(true));
+    await send(id, persona, "17 times 23?");
+    expect(offered().at(-1)).toEqual(["calculate_js"]);
+  });
+  it("isn't offered to a model without tools", async () => {
+    const id = begin();
+    await send(id, persona, "Hi");
+    await settle();
+    await send(id, persona, "Again");
+    expect(offered()).toEqual([undefined, undefined]);
   });
 });
 
