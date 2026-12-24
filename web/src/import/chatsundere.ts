@@ -140,7 +140,10 @@ const by = <T extends Row>(all: readonly T[], field: string): Map<string, T[]> =
 };
 const inOrder = (a: Row, b: Row) => (time(a.createdAt) ?? 0) - (time(b.createdAt) ?? 0) || (text(a.id) < text(b.id) ? -1 : 1);
 
-function stepFrom(pill: Row, at: number): Step | null {
+/** Its tools that are here too, under another name. */
+const renamed: Record<string, string> = { web_search: "search_web", web_fetch: "open_page" };
+
+export function stepFrom(pill: Row, at: number): Step | null {
   const p = row(pill.payload);
   const tool = text(p.name);
   // Servers refuse a chat with a tool's name they couldn't have given.
@@ -151,8 +154,9 @@ function stepFrom(pill: Row, at: number): Step | null {
   } catch {
     // Cut off while it was written: that it was asked is still true.
   }
+  if (tool === "web_fetch") input = { address: input.url ?? "" };
   const failed = text(p.error);
-  return { id: stepId(), tool, input, result: failed || (typeof p.result === "string" ? p.result : JSON.stringify(p.result ?? "")), ok: pill.status === "completed" && !failed, note: null, at };
+  return { id: stepId(), tool: Object.hasOwn(renamed, tool) ? renamed[tool]! : tool, input, result: failed || (typeof p.result === "string" ? p.result : JSON.stringify(p.result ?? "")), ok: pill.status === "completed" && !failed, note: null, at };
 }
 
 function saidFrom(m: Row, pills: ReadonlyMap<string, Row>, attached: readonly Row[], parcel: Parcel): Said | null {

@@ -26,9 +26,9 @@ const loadSettings = async () => useWeb.setState({ searcher: (await storage.get(
 
 export async function startWeb(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadKeys(), loadSettings()]);
   storage.watch(webKeyType.collection, () => void loadKeys());
   storage.watch(webSettingsType.collection, () => void loadSettings());
+  await Promise.all([loadKeys(), loadSettings()]);
 }
 
 /** The key given for a model server or a voice at the same service: it is the same account. */

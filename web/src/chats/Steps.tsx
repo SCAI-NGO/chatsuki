@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Calculator, ChevronDown, FilePenLine, FileText, Globe, Search } from "lucide-react";
+import { Calculator, ChevronDown, FilePenLine, FileText, Globe, Search, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -42,14 +42,15 @@ function OpenStep({ step, label, icon: Icon }: { step: Step; label: string; icon
 
 function StepRow({ step }: { step: Step }) {
   const { t } = useTranslation();
-  const kind = kinds[step.tool as keyof typeof kinds] ?? "other";
+  const kind = step.by !== undefined ? "used" : (kinds[step.tool as keyof typeof kinds] ?? "other");
   const note = useNotes((d) => (step.note === null ? undefined : d.notes.find((n) => n.id === step.note && d.vaults.some((v) => v.id === n.vault))));
-  const what = note ? titleOf(note) : kind === "search" ? step.input.words : kind === "web" ? step.input.query : kind === "page" ? step.input.address?.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "") : kind === "list" ? [step.input.vault, step.input.folder].filter(Boolean).join("/") : (step.input.path ?? step.tool);
+  const what = kind === "used" ? step.by : note ? titleOf(note) : kind === "search" ? step.input.words : kind === "web" ? step.input.query : kind === "page" ? step.input.address?.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "") : kind === "list" ? [step.input.vault, step.input.folder].filter(Boolean).join("/") : (step.input.path ?? step.tool);
   const label = t(`talk.steps.${kind}`, { what: what ?? "" });
   const writes = kind === "create" || kind === "append" || kind === "change";
   const before = note && writes ? beforeStep(step, note.text) : undefined;
   const Icon = writes ? FilePenLine : kind === "read" ? FileText : Search;
   if (kind === "calculate") return <OpenStep step={step} label={label} icon={Calculator} />;
+  if (kind === "used") return <OpenStep step={step} label={label} icon={Wrench} />;
   if (kind === "web" || kind === "page") return <OpenStep step={step} label={label} icon={Globe} />;
   const undo = () => {
     if (!note || before === undefined) return;

@@ -6,6 +6,8 @@ import { vaultType, withAccess } from "../notes/note";
 import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
+import { dropMcp, startMcp } from "../tools/mcp/services";
+import { withTool } from "../tools/toolbox";
 import { startWeb } from "../tools/web/services";
 import { startSpeech } from "../voice/services";
 import { startBookmarks } from "./bookmarks";
@@ -73,13 +75,14 @@ export async function sayAdult(): Promise<void> {
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
-  await takeDraft();
+  // First: what another tab writes while this one still reads would go unnoticed.
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => {
     void loadGeneral();
     void loadAdult();
   });
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startWeb(from), startMcp(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
+  await takeDraft();
 }
 
 async function writeWaiting(): Promise<void> {
@@ -173,6 +176,13 @@ export async function deleteVault(id: string): Promise<void> {
   for (const p of allPersonas()) if (p.vaults.some((g) => g.vault === id)) changePersona(p.id, { vaults: withAccess(p.vaults, id, null) });
   await saveNow();
   await dropVault(id);
+}
+
+/** A server with tools; nobody keeps a way to it. */
+export async function deleteMcp(id: string): Promise<void> {
+  for (const p of allPersonas()) if (p.tools.includes(id)) changePersona(p.id, { tools: withTool(p.tools, id, false) });
+  await saveNow();
+  await dropMcp(id);
 }
 
 /**

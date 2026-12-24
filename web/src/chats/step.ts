@@ -6,6 +6,10 @@ export interface Step {
   id: string;
   tool: string;
   input: Record<string, string>;
+  /** The whole input as JSON, where not all of it is text. */
+  args?: string;
+  /** What it is called for people, where the tool isn't one of ours. */
+  by?: string;
   /** What the model was told. */
   result: string;
   ok: boolean;
@@ -27,11 +31,22 @@ export const isSteps = (v: unknown): v is Step[] =>
       typeof s.input === "object" &&
       s.input !== null &&
       Object.values(s.input).every((i) => typeof i === "string") &&
+      (s.args === undefined || typeof s.args === "string") &&
+      (s.by === undefined || typeof s.by === "string") &&
       typeof s.result === "string" &&
       typeof s.ok === "boolean" &&
       (s.note === null || typeof s.note === "string") &&
       typeof s.at === "number",
   );
+
+/** What the model gave the tool, to show it its own call again. */
+export function argsOf({ input, args }: Pick<Step, "input" | "args">): Record<string, unknown> {
+  try {
+    return args === undefined ? input : JSON.parse(args);
+  } catch {
+    return input;
+  }
+}
 
 /** An answer's text in the pieces its steps cut it into, each with the steps that followed it. */
 export function piecesOf(text: string, steps: readonly Step[]): { text: string; steps: Step[] }[] {
