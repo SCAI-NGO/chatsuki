@@ -17,6 +17,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **Hands-free.** For the car or the kitchen: the car sign in a chat opens a dark screen on which you just talk. Your words decide when it is the persona's turn: soon after a finished sentence, later after "and" or "um". Go on talking and you have the word again, and the question is asked anew with everything in it. A tap anywhere hands over the word, soft sounds say what is happening, and talking over the persona is off until you want it.
 - **Files and notes in a chat.** Give a text file, code, a table as CSV or one of your notes along with a message: with the plus sign, by pasting or by dropping it. A tap shows what was in it.
 - **Code and formulas.** Code has colours and is copied or saved as a file with one tap, and formulas are drawn as in a book.
+- **Previews.** A web page a persona wrote runs in the chat after a tap, and Mermaid diagrams are drawn in your colours. A page like that is shut in: it can't see your data or load anything from the internet.
 - **Bookmarks.** Mark a message, give the mark a name, and find it again from the chat, from Chats or by the search. A list of what you wrote takes you to any place in a long chat.
 - **New chat from here.** Go on from any message in a chat of its own, and the first one stays as it is.
 - **Take it with you.** Save a message as a note in a vault, or a whole chat as a Markdown file.
