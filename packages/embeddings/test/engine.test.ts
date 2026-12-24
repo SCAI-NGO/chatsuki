@@ -45,13 +45,23 @@ describe("the engine", () => {
 
   it("fails what is waiting, and everything after, once closed", async () => {
     const worker = new FakeWorker((r) => (r.type === "start" ? started(r) : undefined));
-    const engine = await start(worker);
+    const stop = new AbortController();
+    const engine = await startEngine({ worker: worker as unknown as Worker, signal: stop.signal });
     const waiting = engine.embed(["x"], "query");
-    engine.close();
+    stop.abort();
     await expect(waiting).rejects.toThrow("closed");
     await expect(engine.embed(["x"], "query")).rejects.toThrow("closed");
     expect(worker.ended).toBe(true);
   });
+});
+
+it("ends the worker when it is closed while the model loads", async () => {
+  const worker = new FakeWorker(() => undefined);
+  const stop = new AbortController();
+  const starting = startEngine({ worker: worker as unknown as Worker, signal: stop.signal });
+  stop.abort();
+  await expect(starting).rejects.toThrow("closed");
+  expect(worker.ended).toBe(true);
 });
 
 it("marks a question for the model and leaves a document as it is", () => {

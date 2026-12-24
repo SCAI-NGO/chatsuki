@@ -48,7 +48,14 @@ jobs:
           node-version: 26
       - run: npm install -g pnpm@10.32.1
       - run: pnpm install --frozen-lockfile
-      - run: docker build --tag chatsuki .
+      # The embedding model, about 310 MB, pinned by commit and SHA-256 in the script. Kept between runs, and given to the
+      # image in place of the stage that would fetch it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/embeddings/public/model
+          key: model-${{ hashFiles('packages/embeddings/scripts/fetch-model.mjs') }}
+      - run: pnpm -C packages/embeddings fetch-model
+      - run: docker build --build-context model=packages/embeddings/public --tag chatsuki .
       - run: docker run --detach --name chatsuki --read-only --tmpfs /tmp --cap-drop ALL --env CHATSUKI_HESTIA=http://localhost:8790 --publish 127.0.0.1:8080:8080 chatsuki
       # The Hestia whose client is in web/vendor.
       - id: hestia

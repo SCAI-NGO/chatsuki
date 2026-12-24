@@ -33,6 +33,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **What the model is told.** All your choices as one text, just as it will be sent.
 - **A gallery** that shows your personas in the slanted panels of a manga page.
 - **Six people who are ready.** Akane and Ren for company, Mirei, Viktor, Ilse and Juno for expertise. One tap fills in a new persona, and you can change everything before you keep it.
+- **Find notes by what they mean.** Ask "When did the ships arrive?" and find the note about three vessels in the harbour, also in another language. Your personas search the vaults you gave them the same way. It runs on your device and sends your notes nowhere; turn it on under Settings, Search, which loads about 310 MB once. The image is larger by as much.
 - **Vaults.** Keep notes, stories or a whole world in vaults: Markdown in folders, with an editor that knows headings, lists, tasks and tables. Ctrl+E (⌘E on a Mac) switches between writing and reading. The format is that of Kumbu² and Obsidian.
 - **Two tabs, one note.** If the same text is changed in two tabs at once, both versions are kept, one as a copy marked "conflict".
 - **Who may use a vault.** Give a persona a vault to read, or to read and write, on the persona's page or on the vault's. A chat can open more of them. In the answer you see what was looked up and written, with a link to the note, and undo it with one tap.

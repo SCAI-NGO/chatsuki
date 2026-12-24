@@ -95,6 +95,9 @@ importers:
       '@chatsuki/crypto':
         specifier: workspace:*
         version: link:../packages/crypto
+      '@chatsuki/embeddings':
+        specifier: workspace:*
+        version: link:../packages/embeddings
       '@chatsuki/models':
         specifier: workspace:*
         version: link:../packages/models
