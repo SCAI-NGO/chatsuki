@@ -2,15 +2,16 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import type { Kdf } from "@chatsuki/crypto";
-import { readRecoveryKey } from "@chatsuki/crypto";
+import { newRecoveryKey, readRecoveryKey, writeRecoveryKey } from "@chatsuki/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newPersona, personaType } from "../personas/persona";
 import { allow, loadWays, useWays, via } from "../net/ways";
-import { openStorage, type Vaulted } from "../storage/sealed";
+import { openStorage, type PasskeyAnswer, type Vaulted } from "../storage/sealed";
 import { type Arrival, codeIn, takeArrival } from "../sync/arrival";
 import { FakeAccount, fakeHestia, recoveryKeys } from "../sync/fakeHestia";
 import type { MakeHestia } from "../sync/hestia";
-import { changeRecovery, connect, connectionType, deviceLink, disconnect, homes, homeTroubleOf, isConnected, linkHome, needsAttention, proceed, removeOthers, sharedRecovery, startConnection, unlinkHome, useConnection } from "./connection";
+import { changeRecovery, connect, connectionType, deviceLink, disconnect, homes, homeTroubleOf, isConnected, linkHome, needsAttention, proceed, removeOthers, sharedRecovery, startConnection, unlinkHome, useConnection, wantsPassphrase } from "./connection";
+import { recoveryId, recoveryType } from "../sync/recovery";
 import { startData } from "./data";
 import { startVault } from "./vault";
 
@@ -37,7 +38,7 @@ class Device {
   private stopVault = () => {};
 
   /** Loads the page: closes what was open, and opens with `typed` if there is a lock. */
-  async load(arrival: Arrival = nothing, typed: string | undefined = passphrase, address: string | undefined = server): Promise<void> {
+  async load(arrival: Arrival = nothing, typed: string | PasskeyAnswer | undefined = passphrase, address: string | undefined = server): Promise<void> {
     await open?.close();
     open = this;
     let storage = await openStorage(this.name, undefined, kdf);
@@ -47,7 +48,7 @@ class Device {
     this.storage = storage;
     await startData(storage);
     this.stopVault = await startVault(storage, () => {});
-    await startConnection(storage, address, arrival, locked && storage.openedBy === "passphrase" ? typed : undefined, make, { request: (async (_: string, __: unknown, work: () => unknown) => work()) as never });
+    await startConnection(storage, address, arrival, locked && storage.openedBy === "passphrase" ? (typed as string) : undefined, make, { request: (async (_: string, __: unknown, work: () => unknown) => work()) as never });
   }
   async close(): Promise<void> {
     open = undefined;
@@ -103,6 +104,49 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await open?.close();
+});
+
+describe("an app that a passkey opened", () => {
+  const giveItAPasskey = async (device: Device, words: string): Promise<PasskeyAnswer> => {
+    const answer = { id: Uint8Array.of(1), secret: new Uint8Array(32).fill(7) };
+    const { salt } = await device.storage.passkeys();
+    expect(await device.storage.addPasskey(words, salt, answer, 1)).toBe(true);
+    return answer;
+  };
+
+  it("needs the passphrase to connect, and a long enough one", async () => {
+    const device = new Device();
+    await device.load();
+    await device.storage.lock("short one", newRecoveryKey());
+    const answer = await giveItAPasskey(device, "short one");
+    expect(await wantsPassphrase(device.storage, nothing)).toBe(false);
+    expect(await wantsPassphrase(device.storage, { ...nothing, signIn: "done" })).toBe(true);
+    await connect();
+    window.history.replaceState(null, "", "/settings/devices?code=c&state=here");
+    await device.load(await takeArrival(server, make), answer);
+    window.history.replaceState(null, "", "/");
+    expect(device.storage.openedBy).toBe("passkey");
+    // Who said "later" is asked for one all the same.
+    await asked({ ask: "passphrase" });
+    expect(await wantsPassphrase(device.storage, nothing)).toBe(true);
+    await proceed({ passphrase });
+    await asked({ ask: "saved" });
+    await proceed({ saved: true });
+    await synced();
+    expect(await device.storage.opens(passphrase)).toBe(true);
+    expect(await wantsPassphrase(device.storage, nothing)).toBe(false);
+  });
+
+  it("needs it as well when the recovery key was changed on another device", async () => {
+    const one = await first();
+    const answer = await giveItAPasskey(one, passphrase);
+    await one.load(nothing, answer);
+    await synced();
+    expect(await wantsPassphrase(one.storage, nothing)).toBe(false);
+    // As it arrives by the sync.
+    await one.storage.put(recoveryType, { id: recoveryId, key: writeRecoveryKey(newRecoveryKey()) });
+    expect(await wantsPassphrase(one.storage, nothing)).toBe(true);
+  });
 });
 
 describe("connecting", () => {

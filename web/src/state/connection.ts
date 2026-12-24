@@ -148,6 +148,17 @@ export async function startConnection(from: Vaulted, address: string | undefined
   if (typed !== undefined) void shareRecovery(typed).catch((e: unknown) => console.warn(e));
 }
 
+/**
+ * Whether an app that a passkey opened needs the passphrase this once: to connect the device, or to let the recovery
+ * key of all devices, changed on another one, open this lock as well.
+ */
+export async function wantsPassphrase(from: Vaulted, arrival: Arrival): Promise<boolean> {
+  const kept = await from.get(connectionType, connectionId);
+  if (!kept?.ready) return kept !== undefined || arrival.signIn === "done";
+  const key = (await from.get(recoveryType, recoveryId))?.key;
+  return Boolean(key) && !(await from.recovers(key!));
+}
+
 /** Takes the access somebody came back with, if it is to the same person's data. */
 async function welcome(server: string, { entries }: Arrival): Promise<void> {
   const memory = new Map(entries);
@@ -196,11 +207,12 @@ export function proceed(more: Answers = {}): Promise<void> {
 
 /** Each step looks at what is there instead of remembering how far it got: the page can be left at any time. */
 async function next(): Promise<Question | undefined> {
-  const { secret, outside, space } = connection!;
+  const { secret, outside, space, ready } = connection!;
   // Known where the app was just opened with it. In an app that is open the lock is there, and takes over the recovery
   // key the next time it is opened.
   const { passphrase } = answers;
-  if (passphrase === undefined ? !storage.locked : [...passphrase].length < shortestConnected) return { ask: "passphrase" };
+  const unknown = !storage.locked || (storage.openedBy === "passkey" && !ready);
+  if (passphrase === undefined ? unknown : [...passphrase].length < shortestConnected) return { ask: "passphrase" };
 
   const state = await hestia.vault.state();
   if (state === "none" || outside) {

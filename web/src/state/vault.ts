@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { RecoveryKey } from "@chatsuki/crypto";
+import type { Bytes, RecoveryKey } from "@chatsuki/crypto";
 import { create } from "zustand";
 import { type Kept, recordType } from "../storage/records";
-import { destroyStorage, type OpenedBackup, type Vaulted } from "../storage/sealed";
+import type { Passkey, Passkeys } from "../storage/database";
+import { forgetPasskey } from "../lock/passkey";
+import { destroyStorage, lockedPasskeys, type OpenedBackup, type PasskeyAnswer, type Vaulted } from "../storage/sealed";
 import { keepAll } from "./data";
 import { forgetModel } from "./meaning";
 
@@ -21,11 +23,13 @@ interface VaultState {
   /** Whether it takes a passphrase to open the app. */
   locked: boolean;
   lockAfter: LockAfter;
+  /** What opens it besides the passphrase and the recovery key; those without a slot have to be confirmed first. */
+  passkeys: readonly Passkey[];
   /** When the last backup was made here, and when the reminder was last put off. 0: never. */
   madeAt: number;
   laterAt: number;
 }
-export const useVault = create<VaultState>(() => ({ locked: false, lockAfter: 15, madeAt: 0, laterAt: 0 }));
+export const useVault = create<VaultState>(() => ({ locked: false, lockAfter: 15, passkeys: [], madeAt: 0, laterAt: 0 }));
 
 let storage: Vaulted;
 let load: () => void;
@@ -76,8 +80,8 @@ export async function startVault(from: Vaulted, loadPage: () => void = () => win
   storage = from;
   load = loadPage;
   leaving = false;
-  const [lock, backup] = await Promise.all([from.get(lockType, lockId), from.get(backupType, backupId)]);
-  useVault.setState({ locked: from.locked, lockAfter: lock?.after ?? 15, madeAt: backup?.madeAt ?? 0, laterAt: backup?.laterAt ?? 0 });
+  const [lock, backup, { all }] = await Promise.all([from.get(lockType, lockId), from.get(backupType, backupId), from.passkeys()]);
+  useVault.setState({ locked: from.locked, lockAfter: lock?.after ?? 15, passkeys: all, madeAt: backup?.madeAt ?? 0, laterAt: backup?.laterAt ?? 0 });
   usedAt = Date.now();
   from.onMessage((message) => {
     if (message === "active") usedAt = Date.now();
@@ -110,12 +114,28 @@ export const opensWith = (passphrase: string): Promise<boolean> => storage.opens
 export async function setLock(passphrase: string, recovery: RecoveryKey): Promise<void> {
   await storage.lock(passphrase, recovery);
   usedAt = Date.now();
-  useVault.setState({ locked: true });
+  useVault.setState({ locked: true, passkeys: (await storage.passkeys()).all });
+}
+
+export const passkeysHere = (): Promise<Passkeys> => storage.passkeys();
+
+/** A passkey that opens the app from now on, or again. */
+export async function addPasskey(passphrase: string, salt: Bytes, answer: PasskeyAnswer): Promise<void> {
+  if (!(await storage.addPasskey(passphrase, salt, answer, Date.now()))) throw new Error("The passphrase was changed in between.");
+  answer.secret.fill(0);
+  useVault.setState({ passkeys: (await storage.passkeys()).all });
+}
+
+export async function dropPasskey(id: Bytes): Promise<void> {
+  await storage.removePasskey(id);
+  forgetPasskey(id);
+  useVault.setState({ passkeys: (await storage.passkeys()).all });
 }
 
 export async function removeLock(): Promise<void> {
   await storage.unlock();
-  useVault.setState({ locked: false });
+  for (const { id } of useVault.getState().passkeys) forgetPasskey(id);
+  useVault.setState({ locked: false, passkeys: [] });
 }
 
 export async function setLockAfter(after: LockAfter): Promise<void> {
@@ -156,7 +176,9 @@ export async function restoreBackup(from: OpenedBackup, go = startOver): Promise
 /** Deletes everything Chatsuki keeps in this browser, whether it is open or locked. */
 export async function deleteEverything(go = startOver): Promise<void> {
   leaving = true;
+  const passkeys = await lockedPasskeys().catch(() => undefined);
   await destroyStorage();
+  for (const { id } of passkeys?.all ?? []) forgetPasskey(id);
   await forgetModel();
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith("chatsuki.")) localStorage.removeItem(key);

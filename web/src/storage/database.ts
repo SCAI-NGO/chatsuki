@@ -1,5 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { SealedRecord, Slot } from "@chatsuki/crypto";
+import type { Bytes, SealedRecord, Slot } from "@chatsuki/crypto";
+
+/** A passkey that opens the vault. Its secret is nowhere: the passkey gives it, for the salt, when somebody allows it. */
+export interface Passkey {
+  /** The browser's name for it. */
+  id: Bytes;
+  /** How it is reached, as the browser said: "internal", "usb" and the like. */
+  transports: string[];
+  addedAt: number;
+  /** Not there after the vault got another key: only the passkey itself can wrap the new one. */
+  slot?: Slot;
+}
+
+/** All of them share one salt, so that the browser can be asked for any of them at once (ADR 0036). */
+export interface Passkeys {
+  salt: Bytes;
+  all: Passkey[];
+}
 
 /**
  * The vault's id and its key's slots. Without a lock, the `device` slot's wrapping key stands beside them, which no
@@ -10,6 +27,7 @@ export interface VaultRow {
   id: string;
   slots: Slot[];
   deviceKey?: CryptoKey;
+  passkeys?: Passkeys;
 }
 
 /** The vault this tab opened isn't the one in the database any more: another tab changed its key or deleted it. */
@@ -119,6 +137,14 @@ export class Database {
     }
     await finished(tx);
     return same;
+  }
+
+  /** Changes how the vault opens, not its key. */
+  async changePasskeys(vaultId: string, next: (kept: Passkeys | undefined) => Passkeys): Promise<void> {
+    const { tx, vault } = await this.change(vaultId);
+    const { passkeys, ...row } = (await done(vault.get("vault"))) as VaultRow;
+    vault.put({ ...row, passkeys: next(passkeys) });
+    await finished(tx);
   }
 
   /** Deletes the vault's key and every record. Whatever still lies about on the disk can't be opened any more. */

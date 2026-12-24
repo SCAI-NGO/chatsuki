@@ -49,6 +49,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **For closed groups.** Several people can share one Chatsuki. The Hestia's admin invites them by link, and each has an account and data of their own that neither the others nor the admin can read.
 - **A device lost?** One button signs out all others and changes the key.
 - **App lock.** With a passphrase set, Chatsuki opens only with it or with your recovery key. It locks when you close it, after a time without use, and at a press. What you were typing is there again afterwards.
+- **Open it with a passkey.** Your fingerprint, your face or a security key opens Chatsuki on a device with an app lock. Add one under Settings, Privacy. The passphrase goes on working, and after a change of the lock you confirm the passkey once.
 - **Trash.** Deleted personas, vaults, notes and chats stay for 30 days and come back with one tap, on every connected device, with everything that belongs to them. Or delete them for good right away.
 - **Bring your chats along.** Settings, Import, reads your file from Chatsundere, Chatsune, ChatGPT or Grok, on your device only. From Chatsundere everything comes in one go: personas, chats, libraries, projects, and what each persona remembers, as notes you can read. Import a newer file later and only what is new is added. Pictures and films stay in the file for now, and the page says so.
 - **Backup.** One encrypted file with everything in it, to keep elsewhere and bring back on any device. Chatsuki reminds you when it is time for one.

@@ -34,3 +34,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0028](0028-an-mcp-tool-asks-first.md) | An MCP server's tools ask first, and change only when looked for |
 | [0029](0029-signing-in-to-an-mcp-server.md) | Signing in to an MCP server happens in another tab, and one device at a time renews it |
 | [0030](0030-the-link-home-is-encrypted-in-a-worker.md) | The link home is encrypted in a worker of its own |
+| [0036](0036-a-passkey-is-one-more-slot.md) | A passkey is one more slot, and every change of the lock asks for it again |
