@@ -311,7 +311,7 @@ test("colours and language apply at once and stay", async ({ page }) => {
 
 test("nothing is wider than the window", async ({ page }) => {
   await make(page, "Maximiliane-Wilhelmina von der Hohenthannerau");
-  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/voice", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
+  for (const path of [new URL(page.url()).pathname, "/personas", "/personas/new", "/chats", "/chats/new", "/chats/bookmarks", "/vaults", "/search", "/settings", "/settings/models", "/settings/voice", "/settings/tools", "/settings/appearance", "/settings/privacy", "/settings/backup", "/settings/about"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);

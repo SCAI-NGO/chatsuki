@@ -22,6 +22,7 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **New chat from here.** Go on from any message in a chat of its own, and the first one stays as it is.
 - **Take it with you.** Save a message as a note in a vault, or a whole chat as a Markdown file.
 - **Sums that are right.** Models that use tools calculate and count with a small script instead of in their heads. It runs shut in on your device, without network or storage, and one tap on “Calculated” shows it with its result.
+- **The web.** Connect Ollama Cloud or nano-gpt under Settings, Tools, and the personas you choose search the web and read pages, or only one chat does. The answer shows each search and each page. Where a service lets no web pages in, a connected Hestia passes the questions on.
 - **Your own models.** Connect Ollama, llama.cpp, vLLM or a service with an OpenAI-style address; an address is enough. One model for everybody, another for one persona or one chat. What you write goes from your browser straight there. The model server has to allow web pages, and Chatsuki says how.
 - **Chatsuki finds out what a model can do**: whether and how much it thinks, whether it uses tools and sees pictures. On your own hardware that happens by itself after the first answer; where tokens cost money it names their number and waits for you.
 - **Personas on one page.** Look, character, chats, memory and model are one page without sub-pages. A name is enough to begin, every change saves itself, and what depends on a choice opens right below it.

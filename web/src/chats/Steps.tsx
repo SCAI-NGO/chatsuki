@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Calculator, ChevronDown, FilePenLine, FileText, Search } from "lucide-react";
+import { Calculator, ChevronDown, FilePenLine, FileText, Globe, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -8,7 +8,7 @@ import { beforeStep } from "../notes/tools";
 import { changeNote, trashNote, useNotes } from "../state/notes";
 import type { Step } from "./step";
 
-const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change", calculate_js: "calculate" } as const;
+const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change", calculate_js: "calculate", search_web: "web", open_page: "page" } as const;
 
 const passage = "max-h-72 overflow-auto font-mono text-[0.8125rem] leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]";
 /** A step that left no note to look at: what was asked and what came back, unfolded below it. */
@@ -25,7 +25,13 @@ function OpenStep({ step, label, icon: Icon }: { step: Step; label: string; icon
       </button>
       {open && (
         <div className="mb-2 grid grid-cols-1 gap-2 border-l-[2.5px] border-line pl-3.5">
-          <pre className={passage}>{Object.values(step.input).join("\n")}</pre>
+          {step.tool === "open_page" && step.ok ? (
+            <a href={/^https?:/i.test(step.input.address!) ? step.input.address : `https://${step.input.address}`} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 [overflow-wrap:anywhere] hover:text-ink">
+              {step.input.address}
+            </a>
+          ) : (
+            <pre className={passage}>{Object.values(step.input).join("\n")}</pre>
+          )}
           <b className="text-[0.8125rem] font-semibold">{t("talk.steps.result")}</b>
           <pre className={passage}>{step.result}</pre>
         </div>
@@ -38,12 +44,13 @@ function StepRow({ step }: { step: Step }) {
   const { t } = useTranslation();
   const kind = kinds[step.tool as keyof typeof kinds] ?? "other";
   const note = useNotes((d) => (step.note === null ? undefined : d.notes.find((n) => n.id === step.note && d.vaults.some((v) => v.id === n.vault))));
-  const what = note ? titleOf(note) : kind === "search" ? step.input.words : kind === "list" ? [step.input.vault, step.input.folder].filter(Boolean).join("/") : (step.input.path ?? step.tool);
+  const what = note ? titleOf(note) : kind === "search" ? step.input.words : kind === "web" ? step.input.query : kind === "page" ? step.input.address?.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "") : kind === "list" ? [step.input.vault, step.input.folder].filter(Boolean).join("/") : (step.input.path ?? step.tool);
   const label = t(`talk.steps.${kind}`, { what: what ?? "" });
   const writes = kind === "create" || kind === "append" || kind === "change";
   const before = note && writes ? beforeStep(step, note.text) : undefined;
   const Icon = writes ? FilePenLine : kind === "read" ? FileText : Search;
   if (kind === "calculate") return <OpenStep step={step} label={label} icon={Calculator} />;
+  if (kind === "web" || kind === "page") return <OpenStep step={step} label={label} icon={Globe} />;
   const undo = () => {
     if (!note || before === undefined) return;
     if (before === null) void trashNote(note.id);
