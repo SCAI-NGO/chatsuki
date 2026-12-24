@@ -39,6 +39,7 @@ import { AccessList } from "../notes/AccessList";
 import { openVaults } from "../notes/tools";
 import { finishDictation, useDictation } from "../voice/dictation";
 import { useVoiceHere } from "../voice/here";
+import { Shower, useShowers } from "../shower/Shower";
 import { DictateButton, LiveButton, useAloud, VoiceBar } from "../voice/InChat";
 import { useLive } from "../voice/live";
 import { wakeOutput } from "../voice/output";
@@ -377,6 +378,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
   const busy = coming !== undefined;
   useVoiceHere(chat.id);
   useAloud(coming?.id, chat.id, persona);
+  useShowers(chat.id);
   const last = path.at(-1);
   const shown = all ? path : path.slice(-shownAtFirst);
 
@@ -488,6 +490,7 @@ function ChatView({ chat, persona }: { chat: Chat; persona: Persona }) {
         void given.add([...e.dataTransfer.files]);
       }}
     >
+      <Shower />
       {over && <p className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-spot bg-tint font-display text-xl font-bold text-spot">{t("talk.drop")}</p>}
       <header className="flex min-h-15 flex-none items-center gap-1 border-b border-line py-1.5 pr-3.5 pl-1 md:pl-3">
         <BackLink to="/chats" />

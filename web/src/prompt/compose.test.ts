@@ -11,6 +11,10 @@ const persona = (change: Partial<Persona> = {}): Persona => ({ ...newPersona(), 
 const order = (text: string, ...parts: string[]) => parts.map((p) => text.indexOf(p));
 
 describe("the instructions", () => {
+  it("speaks of the emoji shower only where it can fall", () => {
+    expect(composeInstructions(persona(), general)).not.toContain("emoji-shower");
+    expect(composeInstructions(persona(), general, "", true)).toContain("[sfx:emoji-shower");
+  });
   it("say what a new persona's switches say: tonality and time on, adult and roleplay off", () => {
     const text = composeInstructions(persona(), general);
     expect(text).toBe([texts.tonality, "ANSWER BRIEFLY", TEAL_EXPRESSION_PROMPT, "YOU ARE ILSE", "I KEEP HENS", texts.timeStamps, texts.adultsOnly].join("\n\n"));

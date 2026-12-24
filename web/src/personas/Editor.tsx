@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useLook } from "../theme/look";
 import { VoicePicker } from "../voice/VoicePicker";
 import { useCanSpeak, useSpeech } from "../voice/services";
 import { ChevronDown } from "lucide-react";
@@ -245,6 +246,7 @@ function ToldSection({ persona }: EditorProps) {
   const general = useData((d) => d.general);
   const vaults = useShownVaults();
   const web = useSearchers().now && persona.tools.includes("web");
+  const { shower } = useLook();
   const [shown, setShown] = useState(false);
   return (
     <div>
@@ -254,7 +256,7 @@ function ToldSection({ persona }: EditorProps) {
       </Button>
       {shown && (
         <p lang="en" className="mt-3 rounded-xl bg-side px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb].filter(Boolean).join("\n\n"))}
+          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb].filter(Boolean).join("\n\n"), shower)}
         </p>
       )}
     </div>

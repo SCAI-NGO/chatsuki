@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { TEAL_BRACKET_RX, isTealWrapping } from "@chatsuki/voice";
+import { replaceShowers, TEAL_BRACKET_RX, isTealWrapping } from "@chatsuki/voice";
 import { resolveTealInline } from "./renderMap";
 
 const FENCE_RX = /^\s*(```|~~~)/;
@@ -12,7 +12,7 @@ const WRAP_TAG_RX = /<\/?([a-z-]+)>/g;
 
 /** Replaces TEAL tags in one prose segment. */
 function translateProse(segment: string): string {
-  return segment
+  return replaceShowers(segment, (emojis) => emojis.join(""))
     .replace(TEAL_TAG_RX, (m, content: string) => {
       const action = resolveTealInline(content);
       if (action === null) return m;

@@ -5,6 +5,7 @@ import { newPersona, type Persona } from "../personas/persona";
 import { useChats } from "../state/chats";
 import { addPersona, startData } from "../state/data";
 import { type Proxy, setProxy } from "../net/ways";
+import { useRain } from "../shower/rain";
 import { memoryStorage } from "../storage/memory";
 import { changeVoice, chooseSpeechWay, connectSpeech, useSpeech, voiceOf } from "./services";
 import { pauseSpeaking, readAloud, resumeSpeaking, skipPiece, speakAlong, stopSpeaking, tryPieceAgain, useSpeaking } from "./speaking";
@@ -200,5 +201,23 @@ describe("speaking along", () => {
     heard[0]!.end();
     await done;
     expect(useSpeaking.getState().phase).toBe("idle");
+  });
+});
+
+describe("an emoji shower", () => {
+  const falling = () => [...useRain.getState().showers.values()].map((drops) => drops[0]!.emoji);
+  beforeEach(() => useRain.setState({ showers: new Map() }));
+
+  it("falls when its place is heard, and after the last words when nothing follows it", async () => {
+    const done = readAloud(message("First we wait for a good while.\n\nNow it is time, at long last! [sfx:emoji-shower 🔥]\n\n[sfx:emoji-shower 🎉]"), persona);
+    await playing(1);
+    expect(falling()).toEqual([]);
+    heard[0]!.end();
+    await playing(2);
+    expect(texts()[1]).toBe("Now it is time, at long last!");
+    expect(falling()).toEqual(["🔥"]);
+    heard[1]!.end();
+    await done;
+    expect(falling()).toEqual(["🔥", "🎉"]);
   });
 });
