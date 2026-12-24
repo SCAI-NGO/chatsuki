@@ -2,6 +2,7 @@
 import { readRecoveryKey } from "@chatsuki/crypto";
 import type { DeviceCode, Hestia, Home, TokenStore } from "hestia-client";
 import { create } from "zustand";
+import { setSyncFirst } from "../tools/mcp/services";
 import { hestiaProxy, hestiaWays } from "../net/hestia";
 import { loadWays, setProxy } from "../net/ways";
 import { connectionCollections, type Kept, recordType } from "../storage/records";
@@ -121,6 +122,7 @@ export async function startConnection(from: Vaulted, address: string | undefined
   answers = {};
   syncing = undefined;
   setProxy(hestiaWays, undefined);
+  setSyncFirst(syncedNow);
   connection = await storage.get(connectionType, connectionId);
   const server = address ?? connection?.server ?? "";
   useConnection.setState({ server, state: { kind: server ? "off" : "none" }, news: undefined, invited: arrival.code !== undefined });
@@ -296,6 +298,25 @@ function startSyncing(): void {
     },
     locks,
   );
+}
+
+/** Looks for news from the other devices and waits for it, though not for long. */
+export async function syncedNow(ms = 5_000): Promise<void> {
+  const syncs = () => {
+    const { state } = useConnection.getState();
+    return state.kind === "on" && state.sync.kind === "working";
+  };
+  syncAgain();
+  if (!syncs()) return;
+  await new Promise<void>((done) => {
+    const end = () => {
+      clearTimeout(timer);
+      stop();
+      done();
+    };
+    const timer = setTimeout(end, ms);
+    const stop = useConnection.subscribe(() => !syncs() && end());
+  });
 }
 
 /** Tries again at once. */

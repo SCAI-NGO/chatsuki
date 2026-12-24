@@ -31,4 +31,6 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0025](0025-the-search-model-comes-with-the-image.md) | The model for search by meaning comes with the image, and its vectors sync |
 | [0026](0026-an-import-only-adds.md) | An import only adds, and gives the same thing the same id each time |
 | [0027](0027-pages-a-model-opens-stand-in-the-chat.md) | A model opens only pages whose address stands in the chat |
+| [0028](0028-an-mcp-tool-asks-first.md) | An MCP server's tools ask first, and change only when looked for |
+| [0029](0029-signing-in-to-an-mcp-server.md) | Signing in to an MCP server happens in another tab, and one device at a time renews it |
 | [0030](0030-the-link-home-is-encrypted-in-a-worker.md) | The link home is encrypted in a worker of its own |

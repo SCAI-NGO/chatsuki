@@ -13,8 +13,10 @@ import { chooseSearcher, connectWeb, disconnectWeb, useSearchers, useSharedKey, 
 import { Block } from "../ui/Block";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, fieldLook, Labelled, Switch } from "../ui/controls";
+import { McpServers } from "./McpServers";
 
-function WebTrouble({ failure: { trouble, detail }, way }: { failure: Failure; way: Way }) {
+/** Why something with a service didn't work. `closed`: what may be wrong where it gives no answer at all. */
+export function ToolTrouble({ failure: { trouble, detail }, way, closed }: { failure: Failure; way: Way; closed: string }) {
   const { t } = useTranslation();
   const ways = useWays((w) => w.offered.length > 0);
   const lost = trouble === "unreachable";
@@ -23,7 +25,7 @@ function WebTrouble({ failure: { trouble, detail }, way }: { failure: Failure; w
     <div role="alert" className="grid min-w-0 gap-1.5 text-[0.9375rem] leading-snug text-ink2">
       <p>
         <b className="text-danger">{t(trouble === "unsaved" ? "voice.trouble.unsaved" : trouble === "stranger" ? "voice.trouble.stranger" : `trouble.${trouble}`)}</b>{" "}
-        {trouble === "unsaved" ? t("voice.trouble.unsavedWhy") : lost && way.by === "direct" ? t(ways ? "trouble.otherWay" : "tools.noWay") : known && t(`trouble.${trouble}Why`)}
+        {trouble === "unsaved" ? t("voice.trouble.unsavedWhy") : lost && way.by === "direct" ? (ways ? t("trouble.otherWay") : closed) : known && t(`trouble.${trouble}Why`)}
       </p>
       {trouble === "forbidden" && <AllowAt way={way} />}
       {detail && <p className="rounded-lg bg-soft px-3 py-2 text-sm [overflow-wrap:anywhere]">{detail}</p>}
@@ -61,7 +63,7 @@ function WebForm({ service, done }: { service: WebServiceId; done: () => void })
         {t("voice.getKey", { name })}
       </a>
       <WayChoice way={way} change={setChosen} address={address} />
-      {failure && <WebTrouble failure={failure} way={way} />}
+      {failure && <ToolTrouble failure={failure} way={way} closed={t("tools.noWay")} />}
       <div className="grid justify-items-start gap-1.5">
         <Button type="submit" look="main" disabled={busy || !(key.trim() || before?.key || shared)}>
           {busy ? t("models.connecting") : t(before ? "tools.save" : "models.connect")}
@@ -101,7 +103,7 @@ function WebService({ id }: { id: WebServiceId }) {
 }
 
 /** Which personas may always use something. */
-function Who({ tool }: { tool: string }) {
+export function Who({ tool }: { tool: string }) {
   const { t } = useTranslation();
   const personas = useShownPersonas();
   if (personas.length === 0) return <p className="text-ink3">{t("vaults.whoNone")}</p>;
@@ -144,6 +146,7 @@ export function Tools() {
           <Who tool="web" />
         </Block>
       )}
+      <McpServers />
     </>
   );
 }

@@ -32,4 +32,22 @@ Two tools: `search_web` and `open_page`. They are asked of a service, since a br
 
 ## 4. MCP servers
 
-Follow likewise.
+Tools of any server that speaks the Model Context Protocol over Streamable HTTP. Only tools: no prompts, resources, sampling or questions back to the user, as in Chatsundere. A server without an address on the network ("stdio") can't be reached by a page.
+
+- **Protocol:** the version of July 2026, which knows no sessions, is tried first; a server that doesn't know it is greeted the older way (`initialize`, `Mcp-Session-Id`). The client is `packages/tools/src/mcp.ts` and has no dependencies: the official SDK brings far more than a page needs.
+- **Where:** Settings › Tools, below the web. An address is enough; name and key can be given. Connecting asks for the list of tools. Each tool can be switched off.
+- **Who may:** the server's id in the same list, `tools`, as "web": per persona and per chat, off by default.
+- **Asking first:** [ADR 0028](../../adr/0028-an-mcp-tool-asks-first.md). The question stands in the chat where the answer will be, not in a dialog.
+- **Names:** a model sees `harbour_tide` for the tool "tide" of the server "Harbour": letters models may use, 64 at most, never one of ours or another server's.
+- **Kept:** the collection `mcpServers`, synced. Deleted stays deleted, so that a change on another device doesn't bring a key back.
+- **Steps** keep what a tool is called for people (`by`) and, where the input isn't all text, the input as JSON (`args`), so that the model gets its own call back unchanged.
+- **Results:** text and links. Pictures and recordings are named but not shown yet; that comes with pictures in chats.
+
+## 5. Signing in to MCP servers
+
+OAuth 2.1 as the protocol asks for it, in `packages/tools/src/oauth.ts`: finding the place (RFC 9728, RFC 8414, OpenID Connect's address as well), entering the app (RFC 7591, or a metadata document), PKCE, `resource`, `iss`, renewing. How it looks and why: [ADR 0029](../../adr/0029-signing-in-to-an-mcp-server.md).
+
+- **Where it begins:** connecting without a key. If the server answers that it wants to know who is there, the link to its page appears in the same form.
+- **Kept:** `signIn` in the server's record. An access that has ended for good stays as an empty one, so that the settings can say so.
+- **Through somebody:** every address the server names is asked on the way chosen for the server. A Hestia wants each of them allowed once.
+- **Not in it:** asking for more rights in the middle of a chat (the person signs in again instead), taking an access back at the server, apps with a secret of their own.

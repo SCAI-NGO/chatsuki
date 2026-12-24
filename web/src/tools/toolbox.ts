@@ -3,12 +3,14 @@ import type { Tool } from "@chatsuki/models";
 import type { Step } from "../chats/step";
 
 /** What a tool did. */
-export type Done = Pick<Step, "result" | "ok" | "note"> & { /** Where it is kept other than it was asked, so that it can be taken back. */ input?: Record<string, string> };
+export type Done = Pick<Step, "result" | "ok" | "note" | "by"> & { /** Where it is kept other than it was asked, so that it can be taken back. */ input?: Record<string, string> };
 
 export interface Using {
   /** Letters a result may have. */
   room: number;
   signal: AbortSignal;
+  /** The input as the model gave it: `input` has everything as text. */
+  args: Record<string, unknown>;
   /** What was done for this answer before. */
   steps: readonly Step[];
 }
@@ -23,7 +25,7 @@ export interface Toolbox {
   use(tool: string, input: Record<string, string>, using: Using): Promise<Done>;
 }
 
-/** What a persona or a chat may use besides its vaults: "web". */
+/** What a persona or a chat may use besides its vaults: "web", or a server's id. */
 export const isTools = (v: unknown): v is string[] => Array.isArray(v) && v.every((t) => typeof t === "string");
 export const withTool = (tools: readonly string[], tool: string, on: boolean): string[] => [...tools.filter((t) => t !== tool), ...(on ? [tool] : [])];
 

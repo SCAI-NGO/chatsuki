@@ -5,7 +5,7 @@ import { type Grant, isGrants } from "../notes/note";
 import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { knowsTime, type Persona } from "../personas/persona";
 import { type Fields, notDeleted, recordType } from "../storage/records";
-import { isSteps, piecesOf, type Step } from "./step";
+import { argsOf, isSteps, piecesOf, type Step } from "./step";
 import { type Attached, isAttached, withFiles } from "./attached";
 import { displayPlainText } from "../teal/plainText";
 
@@ -199,7 +199,7 @@ export function turnsFor(persona: Persona, instructions: string, path: readonly 
       for (const { text, steps } of piecesOf(m.text, m.steps)) {
         // An answer that was stopped after a step still needs an end.
         if (steps.length === 0) add("assistant", text || "…");
-        else said.push({ role: "assistant", text, calls: steps.map(({ id, tool, input }) => ({ id, name: tool, input })) }, ...steps.map(({ id, tool, result }): Turn => ({ role: "tool", text: result, call: { id, name: tool } })));
+        else said.push({ role: "assistant", text, calls: steps.map((s) => ({ id: s.id, name: s.tool, input: argsOf(s) })) }, ...steps.map(({ id, tool, result }): Turn => ({ role: "tool", text: result, call: { id, name: tool } })));
       }
   }
 
