@@ -12,7 +12,7 @@ import { Face, Picture } from "../personas/Face";
 import { useSpot } from "../personas/looks";
 import type { Persona } from "../personas/persona";
 import { useBookmarks } from "../state/bookmarks";
-import { beginChat, branch, canUseTools, choiceOf, chooseForChat, deleteChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, tryAgain, unsentKey, useChats } from "../state/chats";
+import { beginChat, branch, canUseTools, choiceOf, chooseForChat, loadAllMessages, openByPersona, openChat, renameChat, rewrite, send, setUnsent, setUnsentFiles, showVersion, stopAnswer, trashChat, tryAgain, unsentKey, useChats } from "../state/chats";
 import { changePersona } from "../state/data";
 import { chooseUsual, isFree, loadOffers, useModels } from "../state/models";
 import { useShownPersonas, useShownVaults } from "../state/privacy";
@@ -229,7 +229,7 @@ function DetailsPanel({ chat, persona, path, go }: { chat: Chat; persona: Person
             </Button>
             <p className="text-sm text-ink3">{t("talk.exportText")}</p>
           </div>
-          <Confirmed action={t("talk.remove")} question={t("talk.removeQuestion")} why={t("remove.questionText")} run={() => void deleteChat(chat.id).then(() => navigate("/chats", { replace: true }))} />
+          <Confirmed action={t("talk.remove")} question={t("talk.removeQuestion")} why={t("remove.trashText")} run={() => void trashChat(chat.id).then(() => navigate("/chats", { replace: true }))} />
         </>
       )}
     </>

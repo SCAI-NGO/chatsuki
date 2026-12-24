@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { create } from "zustand";
-import { withAccess } from "../notes/note";
+import { vaultType, withAccess } from "../notes/note";
 import { draftType, type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
 import type { General } from "../prompt/compose";
 import { type Kept, recordType, type Storage } from "../storage/records";
 import { startSpeech } from "../voice/services";
 import { startBookmarks } from "./bookmarks";
 import { Changes } from "./changes";
-import { deleteChatsWith, keepUnsent, quietForCheck, startChats, stopAllAnswers } from "./chats";
+import { deleteChatsWith, emptyDueChats, keepUnsent, quietForCheck, startChats, stopAllAnswers, stopAnswersWith } from "./chats";
 import { setDraft, useDraft } from "./draft";
 import { startModels } from "./models";
-import { dropMemory, dropVault, notesWait, startNotes, writeNotes } from "./notes";
+import { dropMemory, dropVault, emptyDueNotes, notesWait, startNotes, writeNotes } from "./notes";
+import { apart, isDue, useTrash } from "./trash";
 
 /** What holds for every persona (Settings › You); one record, always under the same id. */
 export const generalType = recordType<General & Kept>("settings", {
@@ -42,10 +43,14 @@ const generalChanges = new Changes(generalType);
 const pause = 400;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-async function loadPersonas(): Promise<void> {
-  const kept = await storage.list(personaType);
-  useData.setState({ personas: kept.map((p) => personaChanges.over(p)).sort(byAge) });
+function showPersonas(all: readonly Persona[]): void {
+  const [personas, trashed] = apart(all);
+  useData.setState({ personas: personas.sort(byAge) });
+  useTrash.setState({ personas: trashed });
 }
+const allPersonas = () => [...useData.getState().personas, ...useTrash.getState().personas];
+
+const loadPersonas = async () => showPersonas((await storage.list(personaType)).map((p) => personaChanges.over(p)));
 
 async function loadGeneral(): Promise<void> {
   const kept = (await storage.get(generalType, generalId)) ?? generalType.fresh(generalId);
@@ -65,7 +70,7 @@ export async function sayAdult(): Promise<void> {
 /** Loads everything and follows the app's other tabs. */
 export async function startData(from: Storage): Promise<void> {
   storage = from;
-  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon), startModels(from, quietForCheck), startSpeech(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
+  await Promise.all([loadPersonas(), loadGeneral(), loadAdult(), startNotes(from, saveSoon, saveNow), startModels(from, quietForCheck), startSpeech(from), startChats(from, () => useData.getState().general), startBookmarks(from)]);
   await takeDraft();
   storage.watch(personaType.collection, () => void loadPersonas());
   storage.watch(generalType.collection, () => {
@@ -102,11 +107,11 @@ function saveSoon(): void {
 }
 
 export function changePersona(id: string, change: Partial<Persona>): void {
-  const shown = useData.getState().personas.find((p) => p.id === id);
+  const shown = allPersonas().find((p) => p.id === id);
   if (!shown) return;
   if (shown.portrait && change.portrait !== undefined && change.portrait !== shown.portrait) replaced.add(shown.portrait);
   personaChanges.add(shown, change);
-  useData.setState(({ personas }) => ({ personas: personas.map((p) => (p.id === id ? { ...p, ...change } : p)) }));
+  showPersonas(allPersonas().map((p) => (p.id === id ? { ...p, ...change } : p)));
   saveSoon();
 }
 
@@ -124,6 +129,19 @@ export async function addPersona(persona: Persona): Promise<void> {
   void navigator.storage?.persist?.().catch(() => false);
 }
 
+/** Puts a persona into the trash. Its chats and its memory are out of sight without it, and come back with it. */
+export async function trashPersona(id: string): Promise<void> {
+  // What has come of an answer is kept.
+  await stopAnswersWith(id);
+  changePersona(id, { deletedAt: Date.now() });
+  await saveNow();
+}
+export async function restorePersona(id: string): Promise<void> {
+  changePersona(id, { deletedAt: null });
+  await saveNow();
+}
+
+/** For good, with all that is its own. */
 export async function deletePersona({ id, portrait }: Persona): Promise<void> {
   personaChanges.drop(id);
   await writing;
@@ -131,14 +149,27 @@ export async function deletePersona({ id, portrait }: Persona): Promise<void> {
   if (portrait) await deletePortrait(portrait);
   await dropMemory(id);
   await deleteChatsWith(id);
-  useData.setState(({ personas }) => ({ personas: personas.filter((p) => p.id !== id) }));
+  showPersonas(allPersonas().filter((p) => p.id !== id));
 }
 
-/** A vault with its notes; nobody keeps a way into it. */
+/** A vault with its notes, for good; nobody keeps a way into it. */
 export async function deleteVault(id: string): Promise<void> {
-  for (const p of useData.getState().personas) if (p.vaults.some((g) => g.vault === id)) changePersona(p.id, { vaults: withAccess(p.vaults, id, null) });
+  for (const p of allPersonas()) if (p.vaults.some((g) => g.vault === id)) changePersona(p.id, { vaults: withAccess(p.vaults, id, null) });
   await saveNow();
   await dropVault(id);
+}
+
+/**
+ * Deletes for good what has been in the trash for long enough. Only for who knows the latest: somebody may have brought
+ * something back on another device (trashDuty.ts).
+ */
+export async function emptyDue(now = Date.now()): Promise<void> {
+  // What is kept counts, not what is shown: that may be a moment behind.
+  await saveNow();
+  await emptyDueChats(now);
+  await emptyDueNotes(now);
+  for (const p of await storage.list(personaType)) if (isDue(p, now)) await deletePersona(p);
+  for (const v of await storage.list(vaultType)) if (isDue(v, now)) await deleteVault(v.id);
 }
 
 // A picture is only kept once its persona is: a draft that is dropped leaves nothing behind. The one it replaces goes

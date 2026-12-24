@@ -26,7 +26,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Malware on the device | **Yes**, whatever is read or typed while it runs, the passphrase included. |
 | Another website | No. The browser separates origins; the headers forbid framing and shared processes. |
 | A script brought in through a text (cross-site scripting) | React writes text as text. Notes and answers are read as Markdown without HTML: a tag in one is shown as written, a link leads to web and mail addresses only, and a picture from elsewhere is a link, never fetched. The content security policy forbids foreign and inline scripts, and Trusted Types refuse strings where code is expected; the one exception is the addresses of three workers: the passphrase's, the one that listens for speech, and the calculator's. A script that got in all the same could send data away, since the policy can't know the model servers' addresses. |
-| A script a model writes to calculate, perhaps because a text it read talked it into attacking | No. It runs in a worker of its own, which reaches no address and from which everything but the language itself is taken away first: no storage, no network, no page. Where something can't be taken away it doesn't run ([ADR 0021](adr/0021-scripts-a-model-writes-run-shut-in.md)). |
+| A script a model writes to calculate, perhaps because a text it read talked it into attacking | No. It runs in a worker of its own, which reaches no address and from which everything but the language itself is taken away first: no storage, no network, no page. Where something can't be taken away it doesn't run ([ADR 0022](adr/0022-scripts-a-model-writes-run-shut-in.md)). |
 
 ## 3. Encryption
 
@@ -92,7 +92,7 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 | Bill of materials and provenance per release | Done in the image build |
 | Signed releases | Ready: the repository is public, so the next published image is signed |
 | Disclosure policy, `security.txt` | Done |
-| Deletion by destroying keys | Done: "Delete everything". Deleting one persona deletes its records |
+| Deletion by destroying keys | Done: "Delete everything". A persona, vault, note or chat deleted singly lies sealed in the trash for 30 days, or until somebody deletes it for good; then its records are deleted |
 | App lock and recovery key | Done |
 | Key rotation | Done: the device's key with every change of the lock, the synced key with "Sign out all others" |
 | A second copy | Done: the encrypted backup |

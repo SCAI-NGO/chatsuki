@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { conflictMark } from "../i18n/i18n";
-import { recordType } from "../storage/records";
+import { notDeleted, recordType } from "../storage/records";
 
 /** A collection of notes. (What the storage calls a vault is something else: everything there is, with its key.) */
 export interface NoteVault {
@@ -11,6 +11,8 @@ export interface NoteVault {
   /** Out of sight while private things are hidden. */
   adult: boolean;
   createdAt: number;
+  /** Since when it is in the trash. */
+  deletedAt: number | null;
 }
 
 /** A note: Markdown under a path in its vault, as Kumbu² and Obsidian name files ("Places/Harbour.md"). */
@@ -26,15 +28,17 @@ export interface Note {
   triggeredByPersona: boolean;
   createdAt: number;
   writtenAt: number;
+  /** Since when it is in the trash. */
+  deletedAt: number | null;
 }
 
 const text = (v: unknown) => typeof v === "string";
 const time = (v: unknown) => typeof v === "number";
 
-export const vaultType = recordType<NoteVault>("vaults", { name: ["", text], about: ["", text], adult: [false, (v) => typeof v === "boolean"], createdAt: [0, time] }, {});
+export const vaultType = recordType<NoteVault>("vaults", { name: ["", text], about: ["", text], adult: [false, (v) => typeof v === "boolean"], createdAt: [0, time], deletedAt: notDeleted }, {});
 export const noteType = recordType<Note>(
   "notes",
-  { vault: ["", text], path: ["", text], text: ["", text], triggers: [[], (v) => Array.isArray(v) && v.every(text)], triggeredByPersona: [false, (v) => typeof v === "boolean"], createdAt: [0, time], writtenAt: [0, time] },
+  { vault: ["", text], path: ["", text], text: ["", text], triggers: [[], (v) => Array.isArray(v) && v.every(text)], triggeredByPersona: [false, (v) => typeof v === "boolean"], createdAt: [0, time], writtenAt: [0, time], deletedAt: notDeleted },
   {
     texts: ["text"],
     writtenAt: "writtenAt",

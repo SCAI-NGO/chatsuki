@@ -83,6 +83,37 @@ describe("syncing", () => {
     expect([...server.stored.values()].map((s) => s.rev)).toEqual(before);
   });
 
+  it("puts into the trash everywhere, and brings back everywhere with what was changed meanwhile", async () => {
+    const { a, b } = await pair();
+    await a.storage.change(noteType, "pier", { deletedAt: 5 });
+    await b.storage.change(noteType, "pier", { text: "It burnt down.", writtenAt: 9 });
+    await settle(a, b);
+    for (const d of [a, b]) expect(await notes(d)).toMatchObject([{ text: "It burnt down.", deletedAt: 5 }]);
+    await b.storage.change(noteType, "pier", { deletedAt: null });
+    await settle(a, b);
+    expect(await notes(a)).toMatchObject([{ text: "It burnt down.", deletedAt: null }]);
+  });
+
+  it("brings a chat back from the trash with what was said elsewhere at the same time", async () => {
+    const server = new FakeServer();
+    const [a, b] = [await device(server), await device(server)];
+    const ren = { ...newPersona(), name: "Ren" };
+    await a.storage.put(personaType, ren);
+    await a.storage.put(messageType, { ...messageType.fresh("m1"), chat: "c" });
+    await a.storage.put(chatType, { ...chatType.fresh("c"), persona: ren.id, tip: "m1", usedAt: 1 });
+    await settle(a, b);
+    await a.storage.change(chatType, "c", { deletedAt: 5 });
+    await b.storage.put(messageType, { ...messageType.fresh("m2"), chat: "c", before: "m1" });
+    await b.storage.change(chatType, "c", { tip: "m2", usedAt: 6 });
+    await settle(a, b);
+    await a.storage.change(chatType, "c", { deletedAt: null });
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect(await d.storage.list(chatType)).toMatchObject([{ tip: "m2", deletedAt: null }]);
+      expect(await d.storage.list(messageType)).toHaveLength(2);
+    }
+  });
+
   it("deletes everywhere", async () => {
     const { a, b } = await pair();
     await a.storage.delete(noteType, "pier");

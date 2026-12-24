@@ -1,4 +1,4 @@
-# 0021. Scripts a model writes run shut in, or not at all
+# 0022. Scripts a model writes run shut in, or not at all
 
 - **Date:** 2026-12-24
 - **Status:** Accepted

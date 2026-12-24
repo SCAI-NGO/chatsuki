@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { formatLocale } from "../i18n/i18n";
 import { SaveState } from "../personas/PersonaPage";
-import { changeNote, deleteNote } from "../state/notes";
+import { changeNote, trashNote } from "../state/notes";
 import { Confirmed } from "../ui/Confirmed";
 import { fieldLook, IconButton, Labelled } from "../ui/controls";
 import { BackLink } from "../ui/Page";
@@ -101,8 +101,8 @@ export function NoteView({ note, others }: { note: Note; others: readonly Note[]
           <Confirmed
             action={t("notes.remove")}
             question={t("remove.question", { name: titleOf(note) })}
-            why={t("remove.questionText")}
-            run={() => void deleteNote(note.id).then(() => navigate(`/vaults/${note.vault}`, { replace: true }))}
+            why={t("remove.trashText")}
+            run={() => void trashNote(note.id).then(() => navigate(`/vaults/${note.vault}`, { replace: true }))}
           />
         </div>
       )}

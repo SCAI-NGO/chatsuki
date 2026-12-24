@@ -24,4 +24,5 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0018](0018-words-while-somebody-speaks.md) | Words while somebody speaks come over a connection of their own |
 | [0019](0019-the-words-decide-when-a-turn-ends.md) | The words decide when a turn ends, and a turn can be taken back |
 | [0020](0020-triggered-notes-stand-in-the-message.md) | Notes that a phrase brings in stand in the message |
-| [0021](0021-scripts-a-model-writes-run-shut-in.md) | Scripts a model writes run shut in, or not at all |
+| [0021](0021-deleting-is-a-change-until-30-days-are-over.md) | Deleting is a change like any other until 30 days are over |
+| [0022](0022-scripts-a-model-writes-run-shut-in.md) | Scripts a model writes run shut in, or not at all |
