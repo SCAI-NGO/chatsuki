@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { titleOf } from "../notes/note";
 import { beforeStep } from "../notes/tools";
-import { changeNote, deleteNote, useNotes } from "../state/notes";
+import { changeNote, trashNote, useNotes } from "../state/notes";
 import type { Step } from "./step";
 
 const kinds = { list_notes: "list", search_notes: "search", read_note: "read", create_note: "create", append_to_note: "append", change_note: "change" } as const;
@@ -12,7 +12,7 @@ const kinds = { list_notes: "list", search_notes: "search", read_note: "read", c
 function StepRow({ step }: { step: Step }) {
   const { t } = useTranslation();
   const kind = kinds[step.tool as keyof typeof kinds] ?? "other";
-  const note = useNotes((d) => (step.note === null ? undefined : d.notes.find((n) => n.id === step.note)));
+  const note = useNotes((d) => (step.note === null ? undefined : d.notes.find((n) => n.id === step.note && d.vaults.some((v) => v.id === n.vault))));
   const what = note ? titleOf(note) : kind === "search" ? step.input.words : kind === "list" ? [step.input.vault, step.input.folder].filter(Boolean).join("/") : (step.input.path ?? step.tool);
   const label = t(`talk.steps.${kind}`, { what: what ?? "" });
   const writes = kind === "create" || kind === "append" || kind === "change";
@@ -20,7 +20,7 @@ function StepRow({ step }: { step: Step }) {
   const Icon = writes ? FilePenLine : kind === "read" ? FileText : Search;
   const undo = () => {
     if (!note || before === undefined) return;
-    if (before === null) void deleteNote(note.id);
+    if (before === null) void trashNote(note.id);
     else changeNote(note.id, { text: before });
   };
   return (

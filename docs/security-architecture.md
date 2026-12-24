@@ -91,7 +91,7 @@ C2Zero means that the operator can't read anything and can't change that unnotic
 | Bill of materials and provenance per release | Done in the image build |
 | Signed releases | Ready: the repository is public, so the next published image is signed |
 | Disclosure policy, `security.txt` | Done |
-| Deletion by destroying keys | Done: "Delete everything". Deleting one persona deletes its records |
+| Deletion by destroying keys | Done: "Delete everything". A persona, vault, note or chat deleted singly lies sealed in the trash for 30 days, or until somebody deletes it for good; then its records are deleted |
 | App lock and recovery key | Done |
 | Key rotation | Done: the device's key with every change of the lock, the synced key with "Sign out all others" |
 | A second copy | Done: the encrypted backup |

@@ -7,6 +7,7 @@ import { PassphraseForm } from "../lock/PassphraseForm";
 import { isConnected, useConnection } from "../state/connection";
 import { useData } from "../state/data";
 import { useNotes } from "../state/notes";
+import { useTrash } from "../state/trash";
 import { makeBackup, restoreBackup, useVault } from "../state/vault";
 import { openBackup, type OpenedBackup } from "../storage/sealed";
 import { SealError } from "@chatsuki/crypto";
@@ -73,7 +74,8 @@ function Restore() {
   const input = useRef<HTMLInputElement>(null);
   const nobody = useData((d) => d.personas.length === 0);
   const connected = useConnection(isConnected);
-  const empty = useNotes((d) => d.vaults.length === 0) && nobody;
+  const nothingDeleted = useTrash((d) => d.personas.length + d.vaults.length === 0);
+  const empty = useNotes((d) => d.vaults.length === 0) && nobody && nothingDeleted;
   const [file, setFile] = useState<File>();
   const [opened, setOpened] = useState<OpenedBackup>();
   const [state, setState] = useState<"unreadable" | "busy" | "failed">();

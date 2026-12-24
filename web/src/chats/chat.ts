@@ -3,7 +3,7 @@ import type { Effort, Tool, Turn } from "@chatsuki/models";
 import { type Grant, isGrants } from "../notes/note";
 import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { knowsTime, type Persona } from "../personas/persona";
-import { type Fields, recordType } from "../storage/records";
+import { type Fields, notDeleted, recordType } from "../storage/records";
 import { isSteps, piecesOf, type Step } from "./step";
 import { type Attached, isAttached, withFiles } from "./attached";
 import { displayPlainText } from "../teal/plainText";
@@ -25,6 +25,8 @@ export interface Chat {
   tip: string | null;
   usedAt: number;
   createdAt: number;
+  /** Since when it is in the trash. */
+  deletedAt: number | null;
 }
 
 /**
@@ -68,6 +70,7 @@ const chatFields: Fields<Chat> = {
   tip: [null, textOrNull],
   usedAt: [0, number],
   createdAt: [0, number],
+  deletedAt: notDeleted,
 };
 export const chatType = recordType<Chat>("chats", chatFields, {
   writtenAt: "usedAt",

@@ -63,7 +63,7 @@ describe("making a persona", () => {
     await user.click(button("Create Marek"));
     await user.type(screen.getByLabelText("Instructions"), "Ask first.");
     finish();
-    await screen.findByText(/for good/);
+    await screen.findByText(/goes to the trash/);
     expect(screen.getByLabelText("Instructions")).toHaveValue("Ask first.");
     await saveNow();
     expect(await storage.list(personaType)).toMatchObject([{ name: "Marek", instructions: "Ask first." }]);
@@ -80,7 +80,7 @@ describe("making a persona", () => {
     await user.clear(screen.getByLabelText("Age"));
     await user.type(screen.getByLabelText("Age"), "52");
     await user.click(button("Create Marek"));
-    await screen.findByText(/for good/);
+    await screen.findByText(/goes to the trash/);
     expect(await storage.list(personaType)).toMatchObject([{ age: 52 }]);
   });
 });
@@ -112,14 +112,21 @@ describe("a persona's page", () => {
     expect(screen.getByText(/You are Ren\./, { selector: "p" })).toBeVisible();
   });
 
-  it("deletes only after a second word", async () => {
+  it("goes to the trash only after a second word", async () => {
     await open("/personas/{id}", { name: "Ren" }, { name: "Mirei" });
     await user.click(button("Delete persona"));
     expect(button("Cancel")).toHaveFocus();
     expect(await storage.list(personaType)).toHaveLength(2);
     await user.click(button("Delete"));
     expect(await screen.findByRole("heading", { name: "Personas" })).toBeVisible();
-    expect(await storage.list(personaType)).toMatchObject([{ name: "Mirei" }]);
+    await saveNow();
+    expect((await storage.list(personaType)).filter((p) => p.deletedAt === null)).toMatchObject([{ name: "Mirei" }]);
+  });
+
+  it("says that remembering things comes later", async () => {
+    await open("/personas/{id}", { name: "Ren" });
+    expect(screen.getByText("Remembers things")).toBeVisible();
+    expect(screen.queryByRole("switch", { name: "Remembers things" })).toBeNull();
   });
 });
 
@@ -178,7 +185,7 @@ describe("the people who come with Chatsuki", () => {
     await vi.waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Juno"));
     expect(screen.getByLabelText("Age")).toHaveValue("38");
     await user.click(button("Create Juno"));
-    await screen.findByText(/for good/);
+    await screen.findByText(/goes to the trash/);
     expect(await storage.list(personaType)).toMatchObject([{ name: "Juno", spot: "moss", adult: false, portrait: expect.any(String) }]);
     expect(await storage.list(portraitType)).toHaveLength(1);
   });
