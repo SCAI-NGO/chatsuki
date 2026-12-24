@@ -570,6 +570,8 @@ export default {
     readings: { sans: "Sans", serif: "Serif" },
     textSize: "Text size",
     textSizes: { small: "Small", normal: "Normal", large: "Large" },
+    shower: "Emoji showers",
+    showerHint: "Now and then a persona lets emojis fall over the screen.",
     sample: "This is how a persona's words will look.",
   },
   privacy: {

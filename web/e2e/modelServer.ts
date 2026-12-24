@@ -14,7 +14,12 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
     if (lets) for (const h of ["origin", "headers", "methods"]) response.setHeader(`Access-Control-Allow-${h[0]!.toUpperCase()}${h.slice(1)}`, "*");
     if (request.method === "OPTIONS") return void response.writeHead(204).end();
     let text = "";
-    for await (const piece of request) text += piece;
+    try {
+      for await (const piece of request) text += piece;
+    } catch {
+      // Whoever asked has gone, for example because the page was left.
+      return;
+    }
     const body = text ? JSON.parse(text) : {};
     const answers: Record<string, unknown> = {
       "/v1/models": { data: [{ id: "tiny-moon" }] },

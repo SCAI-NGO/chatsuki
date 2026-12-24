@@ -605,6 +605,8 @@ export default {
       normal: "標準",
       large: "大",
     },
+    shower: "表情符號雨",
+    showerHint: "角色偶爾會讓表情符號從畫面上飄落。",
     sample: "角色說的話看起來會像這樣。",
   },
   privacy: {

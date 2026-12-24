@@ -5,6 +5,8 @@ import type { Message } from "../chats/chat";
 import type { Step } from "../chats/step";
 import type { Persona } from "../personas/persona";
 import { chatOf, useChats } from "../state/chats";
+import { showersIn } from "../shower/find";
+import { rain } from "../shower/rain";
 import { useData } from "../state/data";
 import { VoiceGone, type VoiceFailure, voiceFailure } from "./failure";
 import { pauseOutput, play, resumeOutput, UnreadableSound, wakeOutput } from "./output";
@@ -112,6 +114,13 @@ async function read(mine: Run, persona: Voices & Pick<Persona, "roleplay">, sour
     const who = voiceOf(persona, piece.voice);
     return who ? soundOf(who, piece.spokenText, signal, anew) : Promise.reject(new VoiceGone());
   };
+  let fallen = 0;
+  /** What has been heard up to here lets its emojis fall. */
+  const fall = (text: string, upTo?: number) => {
+    const due = showersIn(text).slice(fallen, upTo);
+    fallen += due.length;
+    due.forEach(rain);
+  };
   for (let at = 0; !signal.aborted; ) {
     const now = source();
     if (!now) return;
@@ -119,7 +128,7 @@ async function read(mine: Run, persona: Voices & Pick<Persona, "roleplay">, sour
     if (now.id) show(mine, { message: now.id });
     const piece = pieces[at];
     if (!piece) {
-      if (now.done) return;
+      if (now.done) return fall(now.text);
       show(mine, { phase: "waiting" });
       await nextChange(signal);
       continue;
@@ -136,6 +145,7 @@ async function read(mine: Run, persona: Voices & Pick<Persona, "roleplay">, sour
       }
       const highpass = voiceOf(persona, piece.voice)?.speaker.highpass;
       show(mine, { phase: "playing" });
+      fall(now.text, piece.showers);
       try {
         await play(sound, { highpass, signal });
       } catch (e) {

@@ -605,6 +605,8 @@ export default {
       normal: "Normal",
       large: "Grande",
     },
+    shower: "Lluvia de emojis",
+    showerHint: "De vez en cuando, una persona hace llover emojis sobre la pantalla.",
     sample: "Así se verán las palabras de una persona.",
   },
   privacy: {

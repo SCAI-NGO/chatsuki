@@ -605,6 +605,8 @@ export default {
       normal: "Kawaida",
       large: "Kubwa",
     },
+    shower: "Mvua ya emoji",
+    showerHint: "Mara kwa mara persona hunyesha emoji kwenye skrini.",
     sample: "Hivi ndivyo maneno ya mhusika yatakavyoonekana.",
   },
   privacy: {

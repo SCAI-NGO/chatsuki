@@ -237,12 +237,41 @@ export function isTealWrapping(name: string): name is TealWrappingTag {
  */
 export const TEAL_BRACKET_RX = /\[([A-Za-z][A-Za-z\- ]{0,38})\]/g;
 
+const SHOWER_RX = /\[sfx:emoji-shower\b([^[\]\n]{0,80})\]/gi;
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const mostEmojis = 5;
+
+/**
+ * Puts something else in the place of every emoji shower, `[sfx:emoji-shower 🔥🦊]`. It gets the one to five emojis, or
+ * none where the model wrote something else. No sound and no part of the vocabulary: whoever speaks leaves it out.
+ */
+export const replaceShowers = (text: string, by: (emojis: string[]) => string): string =>
+  text.replace(SHOWER_RX, (_, inside: string) =>
+    by(
+      [...GRAPHEMES.segment(inside)]
+        .map((g) => g.segment)
+        .filter((g) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g))
+        .slice(0, mostEmojis),
+    ),
+  );
+
+/** What a model is told about the emoji shower. From Chatsundere. */
+export const SHOWER_PROMPT = `## Screen effects
+
+You may emit a small, silent visual flourish inline using:
+
+  [sfx:emoji-shower 🔥🦊💖]
+
+- \`emoji-shower\` rains 1–5 emoji gently down the screen. Pass between one and five emoji, no spaces needed.
+- Use it **sparingly** — at most once per reply, and only when the moment genuinely carries it: a celebration, a flirt, a punchline.
+- The effect is **silent and carries no meaning**. Your words still do the talking; never rely on it to say something.`;
+
 /**
  * Remove known TEAL markup above `maxLevel` from text (0 removes all, 1 keeps
  * the v1 vocabulary, 2 keeps everything). Unknown brackets/tags stay untouched.
  */
 export function stripTeal(text: string, maxLevel: TealLevel = 0): string {
-  return text
+  return replaceShowers(text, () => "")
     .replace(TEAL_BRACKET_RX, (m, content: string) => {
       const r = resolveTealBracket(content);
       return r === null || r.level <= maxLevel ? m : "";

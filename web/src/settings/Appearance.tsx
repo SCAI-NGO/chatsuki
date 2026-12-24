@@ -8,7 +8,7 @@ import type { Persona } from "../personas/persona";
 import { useShownPersonas } from "../state/privacy";
 import { modes, readingFonts, setLook, textSizes, useLook } from "../theme/look";
 import { type Scheme, schemes } from "../theme/schemes";
-import { fieldLook, Labelled, Segmented } from "../ui/controls";
+import { fieldLook, Labelled, Segmented, Switch } from "../ui/controls";
 
 /** A small window in the scheme's own colours. */
 const Preview = ({ colours: c }: Scheme) => (
@@ -100,6 +100,7 @@ export function Appearance() {
         />
         <Sample />
       </div>
+      <Switch label={t("appearance.shower")} hint={t("appearance.showerHint")} on={look.shower} change={(shower) => setLook({ shower })} />
     </>
   );
 }
