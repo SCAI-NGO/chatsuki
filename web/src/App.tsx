@@ -15,6 +15,7 @@ import { SearchPage } from "./search/SearchPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { Welcome } from "./start/Welcome";
 import { useData } from "./state/data";
+import { loadAnew } from "./state/version";
 import { Button } from "./ui/controls";
 import { Logo } from "./ui/Logo";
 import { Shell } from "./ui/Shell";
@@ -28,7 +29,7 @@ export function Notice({ kind }: { kind: "insecure" | "failed" | "broken" }) {
       <h1 className="pt-3 font-display text-2xl font-black">{t(`start.${kind}`)}</h1>
       <p className="max-w-md text-ink2">{t(`start.${kind}Why`)}</p>
       {kind !== "insecure" && (
-        <Button look="main" className="mt-4" onClick={() => window.location.reload()}>
+        <Button look="main" className="mt-4" onClick={loadAnew}>
           {t("start.again")}
         </Button>
       )}

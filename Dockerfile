@@ -19,6 +19,8 @@ RUN pnpm install --frozen-lockfile --filter @chatsuki/web...
 COPY version.txt LICENSE THIRD-PARTY-NOTICES.md ./
 COPY packages packages
 COPY web web
+# The service worker answers with the same headers as the server.
+COPY deploy/nginx.conf deploy/
 ARG VERSION
 ARG GIT_SHA
 RUN CHATSUKI_VERSION="$VERSION" CHATSUKI_GIT_SHA="$GIT_SHA" pnpm -C web build \

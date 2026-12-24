@@ -12,14 +12,17 @@ import { saveNow, startData } from "./state/data";
 import { startMeaning } from "./state/meaning";
 import { startTrashDuty } from "./state/trashDuty";
 import { startVault } from "./state/vault";
+import { startVersion } from "./state/version";
 import { openStorage, type Vaulted } from "./storage/sealed";
 import { takeArrival } from "./sync/arrival";
 import { hestiaAddress } from "./sync/server";
+import { startInstall } from "./state/install";
 import { startLook } from "./theme/look";
 import { SignedIn } from "./tools/mcp/SignedIn";
 import { handOver, signedInPath } from "./tools/mcp/signingIn";
 
 startLook();
+startInstall();
 
 const root = createRoot(document.getElementById("root")!);
 const show = (content: ReactNode) =>
@@ -83,3 +86,5 @@ async function start(): Promise<void> {
 }
 
 void start();
+// After it: what a first visit needs comes before what is kept for the next one.
+window.addEventListener("load", () => void startVersion());

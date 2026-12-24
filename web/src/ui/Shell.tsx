@@ -10,6 +10,7 @@ import { titleOfChat } from "../chats/ChatsPage";
 import { useShownChats, useShownPersonas } from "../state/privacy";
 import { IconButton } from "./controls";
 import { Logo } from "./Logo";
+import { NewVersion } from "./NewVersion";
 import { Attention } from "./Page";
 import { isMac, withMod } from "./shortcut";
 
@@ -121,6 +122,7 @@ export function Shell() {
     <div className="flex h-dvh flex-col md:flex-row">
       <Sidebar search={() => setSearching(true)} />
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <NewVersion />
         <Outlet />
       </main>
       {places.some((p) => p.to === pathname) && <TabBar />}

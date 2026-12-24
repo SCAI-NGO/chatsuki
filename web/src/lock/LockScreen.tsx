@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isConnected, sharedRecovery, useConnection } from "../state/connection";
 import type { Vaulted } from "../storage/sealed";
 import { Logo } from "../ui/Logo";
+import { NewVersion } from "../ui/NewVersion";
 import { useTitle } from "../ui/hooks";
 import { DeleteEverything } from "./DeleteEverything";
 import { PassphraseForm } from "./PassphraseForm";
@@ -21,6 +22,7 @@ export function LockScreen({ open, start, enter }: { open: (typed: string) => Pr
   useTitle("");
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-sm content-center gap-6 px-6 py-10">
+      {!recovered && <NewVersion />}
       <div className="grid justify-items-center gap-3 text-center">
         <Logo size={48} />
         <h1 className="font-display text-2xl font-black">{recovered ? t("lock.recoveredTitle") : t("lock.lockedTitle")}</h1>

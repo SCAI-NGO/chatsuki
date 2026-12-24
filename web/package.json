@@ -6,7 +6,7 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && tsc -p e2e && vite build",
+    "build": "tsc && tsc -p sw && tsc -p e2e && vite build",
     "preview": "vite preview",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "e2e": "playwright test"
