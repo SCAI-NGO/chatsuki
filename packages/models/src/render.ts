@@ -11,11 +11,13 @@ const template = (thinks: boolean): Send => ({ chat_template_kwargs: { enable_th
 const openAiWords = (kind: Server["kind"]) => kind === "openai" || kind === "tensorx" || kind === "nano-gpt";
 /** The fields for an effort, as this kind of server takes them. */
 export const sendFor = {
-  on(kind: Server["kind"]): Send {
+  /** `known`: the levels the service names for the model. */
+  on(kind: Server["kind"], known: readonly Level[] = []): Send {
     if (isOllama(kind)) return { think: true };
     if (kind === "openrouter") return { reasoning: { enabled: true } };
     // These know no plain "on". TensorX ignores a template's word for it that isn't the model's own.
-    if (openAiWords(kind)) return { reasoning_effort: "medium" };
+    // Of several computers behind one model, some refuse a level it doesn't have, and others take it.
+    if (openAiWords(kind)) return { reasoning_effort: known.length === 0 || known.includes("medium") ? "medium" : known.includes("high") ? "high" : known.at(-1)! };
     return template(true);
   },
   /** In the order to try them. */

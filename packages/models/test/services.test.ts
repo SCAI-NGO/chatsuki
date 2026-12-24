@@ -131,12 +131,12 @@ describe("nano-gpt", () => {
     expect(await offers(service("nano-gpt"))).toEqual([{ id: "a/one", elsewhere: false, name: "One", context: 1000, price: { input: 0.08, output: 0.45 }, pictures: false }]);
   });
   it("finds a model that thinks only when it is told to, as DeepSeek V4.1 Flash", async () => {
-    serve(does({ supported_efforts: ["none", "low", "high", "max"], toggleable: true }, (told = "none") => (told === "medium" ? "high" : told)));
-    expect(await probe(service("nano-gpt"), "a/one")).toMatchObject({ sends: { off: effort("none"), default: effort("medium"), low: effort("low"), high: effort("high"), max: effort("max") }, trace: "field", context: { model: 1000, served: 1000 } });
+    serve(does({ supported_efforts: ["none", "low", "high", "max"], toggleable: true }, (told = "none") => (told === "medium" ? error(400, "Invalid request parameters.") : told)));
+    expect(await probe(service("nano-gpt"), "a/one")).toMatchObject({ sends: { off: effort("none"), default: effort("high"), low: effort("low"), high: effort("high"), max: effort("max") }, trace: "field", context: { model: 1000, served: 1000 } });
   });
   it("offers no off where the model has none, though it thinks little by itself, as GLM 5.4", async () => {
-    serve(does({ supported_efforts: ["low", "high", "max"] }, (told = "low") => (told === "medium" ? "high" : ["none", "low"].includes(told) ? "low, silently" : told)));
-    expect((await probe(service("nano-gpt"), "a/one")).sends).toEqual({ default: effort("medium"), low: effort("low"), high: effort("high"), max: effort("max") });
+    serve(does({ supported_efforts: ["low", "high", "max"] }, (told = "low") => (told === "medium" ? error(400, "Invalid request parameters.") : ["none", "low"].includes(told) ? "low, silently" : told)));
+    expect((await probe(service("nano-gpt"), "a/one")).sends).toEqual({ default: effort("high"), low: effort("low"), high: effort("high"), max: effort("max") });
   });
   it("offers on and off where there are no levels, as with Gemma 4", async () => {
     serve(does({ toggleable: true }, (told = "none") => told));

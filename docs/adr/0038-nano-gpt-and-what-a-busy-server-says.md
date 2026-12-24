@@ -16,7 +16,7 @@ The check of [ADR 0012](0012-measure-what-a-model-can-do.md) met a paid service 
 - **A busy server is asked again,** after the time it names, else after 2, 4, 8 and 16 seconds, five times at most. If it wants more than a minute, or stays busy, the check ends with that message and keeps nothing. A web page with 403 from a service we know counts as busy, not as a wrong key.
 - **`nano-gpt` is a kind of its own,** as in [ADR 0024](0024-services-we-know-by-name.md). Names, prices, context, tools, pictures and levels come from its detailed list. Connecting asks for the key's own usage, because the list is open to everybody.
 - **Its levels are asked for once each.** nano-gpt says in a header which level it made of the one it was asked for (`X-NanoGPT-Effective-Reasoning-Effort`). One that turns into another level of the same model isn't offered.
-- "Default" is the model as it is, if it thinks by itself. Otherwise it is "medium", which nano-gpt turns into the nearest level the model has.
+- "Default" is the model as it is, if it thinks by itself. Otherwise it is "medium", or "high" where the list has no "medium". Behind one model stand several providers, and a level that isn't listed goes through or not by chance: GLM 5.4 with "medium" and a tool was refused 13 times out of 20.
 
 ## Why
 

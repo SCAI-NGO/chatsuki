@@ -119,20 +119,21 @@ export async function probe(server: Server, model: string, watch: Watch = {}): P
 
   // How it is by itself. Its thinking may arrive in three ways, or not at all.
   const sends: Sends = { ...(shown?.sends ?? worded) };
+  const on = sendFor.on(server.kind, said.thinking?.levels);
   const plain = await put(riddle(), sends.default);
   const traceOf = (a: Answer): Trace => (a.thinking ? "field" : /^\s*<think>/.test(a.text) ? "tags" : a.text.includes("</think>") ? "open" : "none");
   let trace = traceOf(plain);
   // Some think only when they are told to.
   if (trace === "none" && said.thinks && !shown && !sends.default) {
-    const told = await tried(riddle(), sendFor.on(server.kind));
+    const told = await tried(riddle(), on);
     if (!(told instanceof ServerError) && traceOf(told) !== "none") {
       trace = traceOf(told);
-      sends.default = sendFor.on(server.kind);
+      sends.default = on;
     }
   }
   if (trace !== "none" && !sends.default) sends.default = {};
   // It keeps its thoughts to itself: then only the service knows of its levels.
-  if (worded && !sends.default && effortsOf(sends).length > 0) sends.default = sends.off ? sendFor.on(server.kind) : {};
+  if (worded && !sends.default && effortsOf(sends).length > 0) sends.default = sends.off ? on : {};
   // Without shown prompts, whether it can be told not to think is tried.
   if (trace !== "none" && !shown && !worded) sends.off ??= sendFor.off(server.kind).at(-1)!;
 
