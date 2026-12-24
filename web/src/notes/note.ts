@@ -20,6 +20,10 @@ export interface Note {
   vault: string;
   path: string;
   text: string;
+  /** Where one of these comes up in a chat that may read the note, the note comes along (triggers.ts). */
+  triggers: string[];
+  /** Also where the persona said it. */
+  triggeredByPersona: boolean;
   createdAt: number;
   writtenAt: number;
 }
@@ -30,7 +34,7 @@ const time = (v: unknown) => typeof v === "number";
 export const vaultType = recordType<NoteVault>("vaults", { name: ["", text], about: ["", text], adult: [false, (v) => typeof v === "boolean"], createdAt: [0, time] }, {});
 export const noteType = recordType<Note>(
   "notes",
-  { vault: ["", text], path: ["", text], text: ["", text], createdAt: [0, time], writtenAt: [0, time] },
+  { vault: ["", text], path: ["", text], text: ["", text], triggers: [[], (v) => Array.isArray(v) && v.every(text)], triggeredByPersona: [false, (v) => typeof v === "boolean"], createdAt: [0, time], writtenAt: [0, time] },
   {
     texts: ["text"],
     writtenAt: "writtenAt",

@@ -2,9 +2,22 @@
 import { serviceAt, services } from "@chatsuki/models";
 import { useTranslation } from "react-i18next";
 import { useWays, type Way } from "../net/ways";
+import { useConnection } from "../state/connection";
 import type { Failure } from "../state/models";
+import { hostOf } from "../sync/server";
 
 const code = "mt-1.5 block w-full overflow-x-auto rounded-lg bg-soft px-3 py-2 font-mono text-[0.8125rem] whitespace-pre text-ink select-all";
+
+/** Leads to where somebody lets a way call an address, if that is a page. */
+export function AllowAt({ way }: { way: Way | undefined }) {
+  const server = useConnection((c) => c.server);
+  if (way?.by !== "hestia") return null;
+  return (
+    <a href={server} target="_blank" rel="noreferrer" className="justify-self-start font-semibold underline underline-offset-4">
+      {hostOf(server)}
+    </a>
+  );
+}
 
 /** What went wrong with a server, and what to do about it. */
 export function Trouble({ failure: { trouble, detail }, address, way }: { failure: Failure; address?: string; way?: Way }) {
@@ -21,6 +34,7 @@ export function Trouble({ failure: { trouble, detail }, address, way }: { failur
         <b className="text-danger">{t(`trouble.${trouble}`)}</b> {trouble === "unreachable" && service ? (services[service].closed && isDirect ? t("models.closed", { name: services[service].name }) : t("voice.trouble.unreachableWhy")) : trouble === "unreachable" && !isDirect ? t("trouble.running") : (trouble !== "refused" || detail) && t(`trouble.${trouble}Why`)}
       </p>
       {detail && <p className="rounded-lg bg-soft px-3 py-2 text-sm [overflow-wrap:anywhere]">{detail}</p>}
+      {trouble === "forbidden" && <AllowAt way={way} />}
       {trouble === "unreachable" && isDirect && !service && (
         <>
           <ul className="grid list-disc gap-1.5 pl-5">

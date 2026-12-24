@@ -14,6 +14,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Hands-free**, for the car or the kitchen: a talk without pressing or looking. An orb shows how loud it is, the ribbons around it the spectrum, and a tap anywhere gives the word to the other one.
 - **Any model on Ollama, llama.cpp, vLLM or a service with an OpenAI-style address.** Chatsuki finds out what it can do, without a list and without another AI.
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
+- **Trigger phrases** on notes: where one comes up in a chat, the note comes along by itself, with any model.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
@@ -56,6 +57,8 @@ Settings, Models, or simply start a chat. The browser asks the model server itse
 | Ollama | `OLLAMA_ORIGINS=https://chatsuki.example.org ollama serve` |
 | llama.cpp, vLLM | Allow it by themselves, unless `--cors-origins` or `--allowed-origins` was set to something else |
 
+A service that never allows web pages can be asked through the [Hestia](#several-devices-several-people) instead, chosen for each server where it is connected. The Hestia then reads what passes, keys included; `HESTIA_PROXY=off` there takes the choice away.
+
 A page that came over https can reach a server without a certificate only on the same device, or, in Chrome and once you allow it, in the home network. A model server with https works everywhere.
 
 ### Services
@@ -68,7 +71,7 @@ A key is enough for these; what the others in the style of OpenAI need is their 
 | TensorX | Open models in the EU | yes |
 | Ollama Cloud | Open models | no: through a Hestia, or connect your own Ollama after `ollama signin` |
 
-Whether a browser is let in was measured in Chatsundere. A model at a service is checked only after a tap, because that costs tokens ([ADR 0020](docs/adr/0020-services-we-know-by-name.md)).
+Whether a browser is let in was measured in Chatsundere. A model at a service is checked only after a tap, because that costs tokens ([ADR 0022](docs/adr/0022-services-we-know-by-name.md)).
 
 ## Connect a voice
 

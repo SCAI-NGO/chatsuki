@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from "vitest";
 import { newPersona } from "../personas/persona";
-import { endFrom, type Message, messageType, pathTo, sentStamp, tidyTitle, titleFrom, tokensOf, turnsFor, versions } from "./chat";
+import { endFrom, type Message, messageType, pathTo, sentStamp, stillRead, tidyTitle, titleFrom, tokensOf, turnsFor, versions } from "./chat";
 
 let clock = 0;
 const say = (id: string, before: string | null, by: Message["by"], text = id): Message => ({ ...messageType.fresh(id), chat: "c", before, by, text, createdAt: ++clock });
@@ -87,4 +87,11 @@ describe("a title", () => {
     expect(tidyTitle("Of course! ".repeat(20))).toBe("");
     expect(tidyTitle("")).toBe("");
   });
+});
+
+it("counts on the model reading only the last messages of a long chat", () => {
+  const path = ["a", "b", "c", "d"].map((id, n) => say(id, null, n % 2 ? "persona" : "user", "x".repeat(350)));
+  expect(stillRead(path, null)).toHaveLength(4);
+  expect(stillRead(path, 500).map((m) => m.id)).toEqual(["c", "d"]);
+  expect(stillRead(path, 10)).toEqual([]);
 });

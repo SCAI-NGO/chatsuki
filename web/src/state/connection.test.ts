@@ -5,6 +5,7 @@ import type { Kdf } from "@chatsuki/crypto";
 import { readRecoveryKey } from "@chatsuki/crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newPersona, personaType } from "../personas/persona";
+import { allow, loadWays, useWays, via } from "../net/ways";
 import { openStorage, type Vaulted } from "../storage/sealed";
 import { type Arrival, codeIn, takeArrival } from "../sync/arrival";
 import { FakeAccount, fakeHestia, recoveryKeys } from "../sync/fakeHestia";
@@ -308,4 +309,32 @@ it("a link to join leaves the address at once", async () => {
   window.history.replaceState(null, "", "/join#hestia-device:1:abc:https://hestia.example");
   expect(await takeArrival(server, make)).toMatchObject({ code: "hestia-device:1:abc:https://hestia.example" });
   expect(window.location.pathname + window.location.hash).toBe("/settings/devices");
+});
+
+describe("calls through the server", () => {
+  const address = "https://api.example.com";
+  const way = { by: "hestia" } as const;
+  it("are offered while the device is connected, for addresses somebody has allowed", async () => {
+    const device = new Device();
+    await device.load();
+    await expect(via(way)(address)).rejects.toMatchObject({ trouble: "away" });
+    await device.signIn();
+    await proceed({ passphrase, saved: true });
+    await synced();
+    await loadWays();
+    expect(useWays.getState().offered).toEqual([{ way, name: "hestia.example", online: true, reads: true }]);
+    await expect(via(way)(address)).rejects.toMatchObject({ trouble: "forbidden", detail: address });
+    await expect(allow(way, `${address}/v1`)).rejects.toMatchObject({ trouble: "forbidden", detail: address });
+    expect([...world.signedIn.wanted]).toEqual([address]);
+    world.signedIn.allowed.add(address);
+    await allow(way, address);
+    expect(await (await via(way)(`${address}/v1`)).text()).toBe(`hestia ${address}/v1`);
+
+    world.signedIn.reachable = false;
+    await expect(via(way)(address)).rejects.toMatchObject({ trouble: "unreachable" });
+    world.signedIn.reachable = true;
+    await disconnect();
+    expect(useWays.getState().offered).toEqual([]);
+    await expect(via(way)(address)).rejects.toMatchObject({ trouble: "away" });
+  });
 });

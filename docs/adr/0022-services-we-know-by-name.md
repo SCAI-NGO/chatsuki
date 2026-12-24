@@ -1,4 +1,4 @@
-# 0020. Services we know by name, and what is believed of them
+# 0022. Services we know by name, and what is believed of them
 
 - **Date:** 2026-12-24
 - **Status:** Accepted

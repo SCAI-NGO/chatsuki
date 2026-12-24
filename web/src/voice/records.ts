@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { isService, listeners, type ServiceId, speakers } from "@chatsuki/voice";
+import { direct, isWay, type Way } from "../net/ways";
 import { type Kept, recordType } from "../storage/records";
 import { pause, sensitivities, type Sensitivity } from "./cutter";
 
@@ -19,8 +20,10 @@ export const orNoVoice: [VoiceRef | null, (v: unknown) => boolean] = [null, (v) 
 /** A speech service the user connected; its id is the service's. */
 export interface SpeechKey extends Kept {
   key: string;
+  /** Who asks it. */
+  way: Way;
 }
-export const speechKeyType = recordType<SpeechKey>("speechServices", { key: ["", (v) => typeof v === "string"] }, {});
+export const speechKeyType = recordType<SpeechKey>("speechServices", { key: ["", (v) => typeof v === "string"], way: [direct, isWay] }, {});
 export const isKnownKey = (k: SpeechKey): k is SpeechKey & { id: ServiceId } => isService(k.id) && k.key !== "";
 
 export const readings = ["sentence", "paragraph"] as const;

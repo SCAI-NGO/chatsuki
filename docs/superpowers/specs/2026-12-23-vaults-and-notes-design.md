@@ -27,6 +27,16 @@ Kumbu²'s: CodeMirror, the same bar of formats, lists that go on by themselves, 
 - Editor and reader load when the first note is opened. They are larger than the rest of the app.
 - Pictures from other addresses are shown as links: fetching one would tell its server who reads what.
 
+## 3a. Trigger phrases
+
+Chatsundere's lorebooks ([its design](https://github.com/symphonic-navigator/chatsundere/blob/master/superpowers/specs/2026-06-08-knowledgebase-chunk-c-lorebooks-design.md)), asked for by Chris on 23 December 2026. Eidolon needs nothing new for them.
+
+- A note has phrases, under "About this note". Where one stands in what the user writes, as whole words, the note comes along with that message. "Also when the persona says it" looks at the persona's last answer as well.
+- Only from vaults that are open in the chat. No model decides, so models without tools have them too.
+- At most 8 notes and 8,000 letters a message; the last one is cut, and says so.
+- What came along stands at the message, with the phrase that brought it ([ADR 0020](../../adr/0020-triggered-notes-stand-in-the-message.md)). It doesn't come again while the model still has it unchanged.
+- Other than there: Japanese and Chinese have no spaces and Korean puts endings onto words, so no edge of a word is asked for there.
+
 ## 4. What waits, and for what
 
 | What | Waits for |
