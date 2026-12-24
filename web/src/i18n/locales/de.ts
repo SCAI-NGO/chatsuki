@@ -105,6 +105,7 @@ export default {
       web: "Im Web nach „{{what}}“ gesucht",
       page: "Seite auf {{what}} gelesen",
       used: "{{what}} benutzt",
+      expert: "Expertenmodell gefragt: {{what}}",
     },
     more: "Mehr",
     bookmark: "Lesezeichen setzen",
@@ -522,7 +523,6 @@ export default {
     options: {
       helper: "Helfer im Hintergrund",
       helperGreeting: "Erste Nachricht vom Helfer",
-      expert: "Fachpersona fragen",
     },
     needs: {
       models: "Später",
@@ -576,6 +576,22 @@ export default {
     always: "{{name}} darf das immer.",
     notConnected: "Verbinde zuerst einen Dienst, der sucht.",
     toSettings: "Zu den Werkzeugen",
+  },
+  expert: {
+    title: "Expertenmodell fragen",
+    text: "Weiß eine Persona nicht genug, kann sie ein stärkeres Modell fragen und die Antwort in ihre eigene einarbeiten. Nur ihre Frage geht dorthin. Euer Chat und was du über die Persona und dich geschrieben hast, gehen nicht mit.",
+    choose: "Expertenmodell wählen",
+    none: "Kein Expertenmodell",
+    web: "Das Expertenmodell darf im Web suchen",
+    webText: "Für Fragen zu Aktuellem. Du siehst, was es nachgeschlagen hat.",
+    webNot: "Dafür muss das Modell Werkzeuge benutzen können. Prüfe es zuerst oder wähle ein anderes.",
+    who: "Wer das Expertenmodell fragen darf",
+    allow: "Das Expertenmodell fragen",
+    allowText: "Bei schwierigen Fragen wird {{model}} gefragt. Du siehst jede Frage und jede Antwort.",
+    notChosen: "Wähle zuerst ein Expertenmodell.",
+    thinks: "{{model}} denkt nach",
+    answers: "{{model}} antwortet",
+    searches: "{{model}} sucht im Web",
   },
   mcp: {
     title: "MCP-Server",

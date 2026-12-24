@@ -13,6 +13,7 @@ import { chooseSearcher, connectWeb, disconnectWeb, useSearchers, useSharedKey, 
 import { Block } from "../ui/Block";
 import { Confirmed } from "../ui/Confirmed";
 import { Button, fieldLook, Labelled, Switch } from "../ui/controls";
+import { Expert } from "./Expert";
 import { McpServers } from "./McpServers";
 
 /** Why something with a service didn't work. `closed`: what may be wrong where it gives no answer at all. */
@@ -146,6 +147,7 @@ export function Tools() {
           <Who tool="web" />
         </Block>
       )}
+      <Expert />
       <McpServers />
     </>
   );
