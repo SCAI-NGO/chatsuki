@@ -85,6 +85,12 @@ export class Database {
     return done(this.db.transaction("records").objectStore("records").getAll(IDBKeyRange.bound([collection], [collection, []])));
   }
 
+  /** The sealed ids alone. */
+  async names(collection: string): Promise<string[]> {
+    const keys = await done(this.db.transaction("records").objectStore("records").getAllKeys(IDBKeyRange.bound([collection], [collection, []])));
+    return (keys as [string, string][]).map(([, id]) => id);
+  }
+
   get(collection: string, id: string): Promise<SealedRecord | undefined> {
     return done(this.db.transaction("records").objectStore("records").get([collection, id]));
   }

@@ -39,10 +39,10 @@ describe("connecting a service", () => {
 
 describe("OpenRouter", () => {
   it("offers what the key may use, with names and prices", async () => {
-    serve({ "/api/v1/models/user": () => ({ data: [model("a/one", { endpoints: ["/api/v1/chat/completions", "/api/v1/messages"] }), model("a/paints", { architecture: { output_modalities: ["image"] } }), model("a/one:batch", { endpoints: ["/api/v1/batches"] }), model("openrouter/auto", { pricing: { prompt: "-1", completion: "-1" } })] }) });
+    serve({ "/api/v1/models/user": () => ({ data: [model("a/one", { endpoints: ["/api/v1/chat/completions", "/api/v1/messages"], architecture: { input_modalities: ["text", "image"] } }), model("a/paints", { architecture: { output_modalities: ["image"] } }), model("a/one:batch", { endpoints: ["/api/v1/batches"] }), model("openrouter/auto", { pricing: { prompt: "-1", completion: "-1" } })] }) });
     expect(await offers(service("openrouter"))).toEqual([
-      { id: "a/one", elsewhere: false, name: "The a/one", context: 1000, price: { input: 2.5, output: 10 } },
-      { id: "openrouter/auto", elsewhere: false, name: "The openrouter/auto", context: 1000 },
+      { id: "a/one", elsewhere: false, name: "The a/one", context: 1000, price: { input: 2.5, output: 10 }, pictures: true },
+      { id: "openrouter/auto", elsewhere: false, name: "The openrouter/auto", context: 1000, pictures: false },
     ]);
   });
   it("offers and asks only providers that keep nothing, where that is wanted", async () => {
@@ -106,7 +106,7 @@ describe("TensorX", () => {
   });
   it("offers each chat model once", async () => {
     serve({ "/v1/models": () => ({ data: [{ id: "a/one" }, { id: "A/One" }, { id: "a/vectors" }, { id: "a/new" }] }), "/v1/model/info": () => info({}) });
-    expect(await offers(service("tensorx"))).toEqual([{ id: "a/one", elsewhere: false, context: 5000 }, { id: "a/new", elsewhere: false }]);
+    expect(await offers(service("tensorx"))).toEqual([{ id: "a/one", elsewhere: false, context: 5000, pictures: false }, { id: "a/new", elsewhere: false }]);
   });
   it("finds a model that thinks only when it is told to", async () => {
     serve(thinker((effort) => (effort === "low" ? 10 : 100)));
@@ -121,11 +121,11 @@ describe("TensorX", () => {
 
 it("asks Ollama Cloud in Ollama's language, and never for a prompt to compare", async () => {
   const asked = serve({
-    "/api/tags": () => ({ models: [{ name: "a", remote_host: "x", capabilities: ["completion"] }, { name: "looks", capabilities: ["vision"] }] }),
+    "/api/tags": () => ({ models: [{ name: "a", remote_host: "x", capabilities: ["completion", "vision"] }, { name: "looks", capabilities: ["vision"] }] }),
     "/api/show": () => ({ capabilities: ["completion", "thinking"], thinking: { values: [false, true, "low", "max"], default: true }, model_info: { "a.context_length": 9000 } }),
     "/api/chat": ({ think }) => lines({ message: { ...(think !== false && { thinking: "Hm" }), content: "It is 42." } }, { done: true }),
   });
-  expect(await offers(service("ollamacloud"))).toEqual([{ id: "a", elsewhere: false }]);
+  expect(await offers(service("ollamacloud"))).toEqual([{ id: "a", elsewhere: false, pictures: true }]);
   expect(await probe(service("ollamacloud"), "a")).toMatchObject({ sends: { off: { think: false }, default: { think: true }, low: { think: "low" }, max: { think: "max" } }, context: { room: null } });
   expect(asked.some((a) => a.body._debug_render_only || a.path === "/api/ps")).toBe(false);
 });

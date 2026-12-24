@@ -13,13 +13,13 @@ export const count = (n: number) => new Intl.NumberFormat(formatLocale(), { nota
 /** Services name their prices in dollars. Small ones need a third digit, and none is shown as nothing. */
 const dollars = (n: number) => new Intl.NumberFormat(formatLocale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(n > 0 ? Math.max(n, 0.001) : 0);
 
-function Facts({ profile, offer: { context, price } }: { profile: Profile | null | undefined; offer: Offer }) {
+function Facts({ profile, offer: { context, price, pictures } }: { profile: Profile | null | undefined; offer: Offer }) {
   const { t } = useTranslation();
   const room = profile ? contextOf(profile) : context;
   const facts = [
     profile && effortsOf(profile.sends).length > 0 && t("models.thinks"),
     profile && (usesTools(profile, "default") || usesTools(profile, "off")) && t("models.tools"),
-    profile?.pictures === "yes" && t("models.pictures"),
+    (profile && profile.pictures !== "unknown" ? profile.pictures === "yes" : pictures) && t("models.pictures"),
     room && t("models.context", { n: count(room) }),
     price && (price.input + price.output > 0 ? t("models.price", { input: dollars(price.input), output: dollars(price.output) }) : t("models.free")),
   ].filter(Boolean);
@@ -62,7 +62,7 @@ export function CheckState({ model }: { model: ModelRef }) {
 const few = 12;
 
 /** One connection's models to choose from. */
-export function Offers({ connection, chosen, choose }: { connection: Connection; chosen: ModelRef | null; choose: (model: ModelRef) => void }) {
+export function Offers({ connection, chosen, choose, sees = false }: { connection: Connection; chosen: ModelRef | null; choose: (model: ModelRef) => void; /** It has to see pictures: one that is known not to can't be chosen. */ sees?: boolean }) {
   const { t } = useTranslation();
   const name = useId();
   const offered = useModels((m) => m.offered.get(connection.id));
@@ -88,14 +88,19 @@ export function Offers({ connection, chosen, choose }: { connection: Connection;
   const isChosen = (o: Offer) => sameModel(chosen, { connection: connection.id, model: o.id });
   const found = offered.filter((o) => words.every((w) => `${o.name ?? ""} ${o.id}`.toLowerCase().includes(w)));
   const shown = all || found.length <= few ? found : [...found.filter(isChosen), ...found.filter((o) => !isChosen(o))].slice(0, few);
+  const isBlind = (o: Offer) => {
+    const found = known.get(knownId({ connection: connection.id, model: o.id }))?.profile?.pictures;
+    return sees && (found && found !== "unknown" ? found === "no" : o.pictures === false);
+  };
   const list = (
     <div role="radiogroup" aria-label={nameOf(connection)} className="-mx-2.5">
       {shown.map((o) => (
         <label key={o.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-1.5 hover:bg-soft has-focus-visible:outline-2 has-focus-visible:outline-spot">
-          <input type="radio" name={name} checked={isChosen(o)} onChange={() => pick(o)} className="size-4.5 flex-none accent-spot" />
+          <input type="radio" name={name} checked={isChosen(o)} disabled={isBlind(o)} onChange={() => pick(o)} className="size-4.5 flex-none accent-spot" />
           <span className="min-w-0 leading-snug">
             <b className="block font-semibold [overflow-wrap:anywhere]">{o.name ?? shortModel(o.id)}</b>
             <Facts profile={known.get(knownId({ connection: connection.id, model: o.id }))?.profile} offer={o} />
+            {isBlind(o) && <small className="block text-sm text-ink3">{t("models.blind")}</small>}
             {o.elsewhere && <small className="block text-sm text-ink3">{t("models.elsewhere")}</small>}
           </span>
         </label>
@@ -117,12 +122,12 @@ export function Offers({ connection, chosen, choose }: { connection: Connection;
 }
 
 /** Every model there is, by connection. */
-export function ModelList({ chosen, choose }: { chosen: ModelRef | null; choose: (model: ModelRef) => void }) {
+export function ModelList({ chosen, choose, sees }: { chosen: ModelRef | null; choose: (model: ModelRef) => void; sees?: boolean }) {
   const connections = useModels((m) => m.connections);
   return connections.map((c) => (
     <section key={c.id} aria-label={nameOf(c)}>
       <h3 className="pb-1 text-sm font-semibold text-ink3">{nameOf(c)}</h3>
-      <Offers connection={c} chosen={chosen} choose={choose} />
+      <Offers connection={c} chosen={chosen} choose={choose} sees={sees} />
     </section>
   ));
 }

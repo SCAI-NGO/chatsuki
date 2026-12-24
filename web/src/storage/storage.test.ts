@@ -2,6 +2,7 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pictureType } from "../pictures/picture";
 import { newPersona, personaType, portraitType } from "../personas/persona";
 import { Database, type VaultRow } from "./database";
 import { type Kdf, newRecoveryKey, openRecord, openSlot, writeRecoveryKey } from "@chatsuki/crypto";
@@ -77,6 +78,15 @@ describe("sealed storage", () => {
     await s.put(personaType, p);
     await s.delete(personaType, p.id);
     expect(await s.list(personaType)).toEqual([]);
+  });
+
+  it("says which ids there are, whether it is told them or has to look", async () => {
+    const s = await start(name());
+    for (const id of ["c/1", "c/2", "d/1"]) await s.put(pictureType, { id, type: "image/jpeg", bytes: Uint8Array.of(1) });
+    await s.put(personaType, newPersona());
+    expect((await s.ids("pictures")).sort()).toEqual(["c/1", "c/2", "d/1"]);
+    expect((await s.ids("pictures", ["c/2", "gone/1"])).sort()).toEqual(["c/1", "c/2", "d/1"]);
+    expect(await s.ids("sights")).toEqual([]);
   });
 
   it("keeps the collections apart", async () => {

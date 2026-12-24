@@ -4,7 +4,7 @@ import { chatType, type Message, messageType } from "../chats/chat";
 import { folderOf, type Note, type NoteVault, noteType, pathOf, tidyFolder, titleFor, titleOf, vaultNameProblem, vaultType } from "../notes/note";
 import { i18n } from "../i18n/i18n";
 import { type Persona, personaType, type Portrait, portraitType } from "../personas/persona";
-import { readPicture } from "../personas/picture";
+import { drawPortrait } from "../pictures/draw";
 import type { General } from "../prompt/compose";
 import type { Kept, RecordType, Storage } from "../storage/records";
 import { entryType } from "../sync/entry";
@@ -83,7 +83,7 @@ function renamed({ chat, messages, bookmarks }: Talk, turn: number): Talk {
  * Keeps what a file holds. What is here already stays as it is, whatever the file says: it may have been changed since.
  * A chat that has grown gets what is new. So the same file, or a newer one, can be imported again and again.
  */
-export async function keepParcel(parcel: Parcel, storage: Storage, general: General, changeGeneral: (change: Partial<General>) => void, progress: (share: number) => void = () => {}, draw: Draw = readPicture): Promise<Report> {
+export async function keepParcel(parcel: Parcel, storage: Storage, general: General, changeGeneral: (change: Partial<General>) => void, progress: (share: number) => void = () => {}, draw: Draw = drawPortrait): Promise<Report> {
   const held = countsOf(parcel);
   const all = Object.values(held).reduce((a, b) => a + b, 0) || 1;
   let done = 0;

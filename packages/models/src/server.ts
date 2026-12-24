@@ -196,6 +196,8 @@ export interface Offer {
   context?: number;
   /** In US dollars for a million tokens, if the list says so. */
   price?: { input: number; output: number };
+  /** Whether it takes pictures, if the list says so. */
+  pictures?: boolean;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
@@ -217,8 +219,9 @@ async function openRouterOffers(server: Server, signal?: AbortSignal): Promise<O
     .map((m) => {
       const [input, output] = [perMillion(object(m.pricing).prompt), perMillion(object(m.pricing).completion)];
       const context = count(m.context_length);
+      const takes = object(m.architecture).input_modalities;
       // Below zero: it only passes on to another one, whose price it is.
-      return { id: text(m.id), elsewhere: false, ...(text(m.name) && { name: text(m.name) }), ...(context && { context }), ...(input >= 0 && output >= 0 && { price: { input, output } }) };
+      return { id: text(m.id), elsewhere: false, ...(text(m.name) && { name: text(m.name) }), ...(context && { context }), ...(input >= 0 && output >= 0 && { price: { input, output } }), ...(Array.isArray(takes) && { pictures: takes.includes("image") }) };
     });
 }
 
@@ -239,12 +242,12 @@ async function tensorxOffers(server: Server, signal?: AbortSignal): Promise<Offe
   const seen = new Set<string>();
   return list(data).flatMap((m) => {
     const id = text(m.id);
-    const { mode, max_input_tokens: most } = info.get(id) ?? {};
+    const { mode, max_input_tokens: most, supports_vision: sees } = info.get(id) ?? {};
     // It once had the same model twice, in small and in capital letters.
     if (!id || seen.has(id.toLowerCase()) || (typeof mode === "string" && mode !== "chat")) return [];
     seen.add(id.toLowerCase());
     const context = count(most);
-    return [{ id, elsewhere: false, ...(context && { context }) }];
+    return [{ id, elsewhere: false, ...(context && { context }), ...(typeof sees === "boolean" && { pictures: sees }) }];
   });
 }
 
@@ -258,7 +261,7 @@ export async function offers(server: Server, signal?: AbortSignal): Promise<Offe
   }
   const { models } = await askJson(server, "/api/tags", undefined, signal);
   // The cloud says at once what each can do.
-  const all = list(models).filter((m) => !Array.isArray(m.capabilities) || m.capabilities.includes("completion")).map((m) => ({ id: text(m.name), elsewhere: server.kind === "ollama" && Boolean(m.remote_host) })).filter((m) => m.id);
+  const all = list(models).filter((m) => !Array.isArray(m.capabilities) || m.capabilities.includes("completion")).map((m) => ({ id: text(m.name), elsewhere: server.kind === "ollama" && Boolean(m.remote_host), ...(Array.isArray(m.capabilities) && { pictures: m.capabilities.includes("vision") }) })).filter((m) => m.id);
   // Each question would go over the network.
   if (server.kind === "ollamacloud") return all;
   // The list doesn't say which ones only make vectors. Asking about a model doesn't load it.

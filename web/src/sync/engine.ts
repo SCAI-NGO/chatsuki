@@ -19,7 +19,7 @@ const cursorId = "cursor";
 /** The most items one write may have, and how many bytes: less than Hestia takes, as sealing adds some. */
 const batchItems = 100;
 const batchBytes = 4_000_000;
-/** The largest record, as JSON. Larger things belong into files, which there aren't yet. */
+/** The largest record, as JSON. What could be larger is made to fit (ADR 0032). */
 export const largestRecord = 1_000_000;
 /** What a value takes once it is sealed: padded to the next power of two. */
 const sealedSize = (bytes: number) => 2 ** Math.ceil(Math.log2(Math.max(1024, bytes + 200)));
@@ -33,6 +33,7 @@ export interface Outcome {
 
 const places = (place: Place): [Place, Place] => [place, { collection: entryType.collection, id: entryId(place) }];
 const freshEntry = (place: Place): Entry => ({ ...entryType.fresh(entryId(place)) });
+const wholeById = ({ partOfId }: Pick<SyncRule<Kept>, "partOfId">, id: string): Place | undefined => partOfId && { collection: partOfId.collection, id: partOfId.from(id) };
 /** Everything in it counts as changed here, on top of what the server has (or doesn't). */
 const allOf = (row: Row, base: Partial<Row> = {}) => changed(base, row);
 
@@ -145,7 +146,8 @@ export class SyncEngine {
     }
     // Asked before the step that writes: it has to look through other records.
     const needed = theirs ? false : await this.isNeeded(place);
-    const without = theirs && rule.partOf ? await this.isDeleted(rule.partOf(type.read(theirs) as Row)) : false;
+    const whole = theirs && (wholeById(rule, place.id) ?? rule.partOf?.(type.read(theirs) as Row));
+    const without = whole ? await this.isDeleted(whole) : false;
     const { rev } = record;
     await this.storage.edit(places(place), ([mine, raw]) => {
       const entry = raw && entryType.read(raw);
@@ -226,13 +228,19 @@ export class SyncEngine {
   /** Deletes what is part of a record that is gone. */
   private async dropParts(whole: Place): Promise<void> {
     for (const type of this.types) {
-      const partOf = type.sync?.partOf;
-      if (!partOf) continue;
-      for (const row of await this.storage.rows(type.collection)) {
-        const of = partOf(type.read(row));
-        if (of.collection === whole.collection && of.id === whole.id) await this.drop({ collection: type.collection, id: row.id });
+      const { partOf, partOfId } = type.sync ?? {};
+      if (partOfId ? partOfId.collection !== whole.collection : !partOf) continue;
+      for (const { id, partOf: of } of await this.parts(type)) {
+        if (of?.collection === whole.collection && of.id === whole.id) await this.drop({ collection: type.collection, id });
       }
     }
+  }
+  /** Every record of a kind, with what it is a part of. */
+  private async parts(type: RecordType<Kept>): Promise<{ id: string; partOf?: Place }[]> {
+    const { partOf, partOfId } = type.sync ?? {};
+    if (!partOfId) return (await this.storage.rows(type.collection)).map((row) => ({ id: row.id, partOf: partOf?.(type.read(row)) }));
+    const known = (await this.storage.list(entryType)).map(placeOf).filter((p) => p.collection === type.collection);
+    return (await this.storage.ids(type.collection, known.map((p) => p.id))).map((id) => ({ id, partOf: wholeById({ partOfId }, id) }));
   }
   private drop(place: Place): Promise<void> {
     return this.storage.edit(places(place), ([mine, raw]) =>
@@ -253,14 +261,12 @@ export class SyncEngine {
       if (waits(entry)) this.touched.set(entry.id, placeOf(entry));
     }
     for (const type of this.types) {
-      const partOf = type.sync?.partOf;
       const wholes = new Map<string, boolean>();
-      for (const row of await this.storage.rows(type.collection)) {
-        const place = { collection: type.collection, id: row.id };
+      for (const { id, partOf: whole } of await this.parts(type)) {
+        const place = { collection: type.collection, id };
         if (!this.ruleOf(place)) continue;
-        if (partOf) {
+        if (whole) {
           // Left behind when the page was closed in the middle of it, or written after it was gone.
-          const whole = partOf(type.read(row));
           const key = entryId(whole);
           if (!wholes.has(key)) wholes.set(key, await this.isDeleted(whole));
           if (wholes.get(key)) {

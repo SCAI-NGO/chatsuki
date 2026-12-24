@@ -51,8 +51,9 @@ export const connectionType = recordType<Connection>("connections", {
 export const knownType = recordType<KnownModel>("models", { connection: ["", text], model: ["", text], profile: [null, (v) => v === null || isProfile(v)] }, {});
 
 export const usualId = "model";
-/** The model of every persona and chat without one of its own; one record. */
-export const usualType = recordType<{ id: string; model: ModelRef | null }>("settings", { model: [null, (v) => v === null || isModelRef(v)] }, { only: [usualId] });
+export const eyesId = "pictures";
+/** The model of every persona and chat without one of its own, and the one that describes pictures; one record each. */
+export const usualType = recordType<{ id: string; model: ModelRef | null }>("settings", { model: [null, (v) => v === null || isModelRef(v)] }, { only: [usualId, eyesId] });
 
 export const orNoModel: [ModelRef | null, (v: unknown) => boolean] = [null, (v) => v === null || isModelRef(v)];
 export const orNoEffort: [Effort | null, (v: unknown) => boolean] = [null, (v) => v === null || isEffort(v)];

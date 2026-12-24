@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { about, isService, type Kind, type Offer, offers, probe, recognise, type Server, ServerError, tidyAddress, type Trouble } from "@chatsuki/models";
 import { create } from "zustand";
-import { type Connection, connectionType, type KnownModel, knownId, knownType, type ModelRef, usualId, usualType } from "../models/records";
+import { type Connection, connectionType, type KnownModel, knownId, knownType, type ModelRef, eyesId, usualId, usualType } from "../models/records";
 import { allow, direct, sameWay, via, type Way } from "../net/ways";
 import type { Storage } from "../storage/records";
 
 /** Why something with a server didn't work. */
 export interface Failure {
-  trouble: Trouble | "address" | "silent" | "unsaved";
+  trouble: Trouble | "address" | "silent" | "unsaved" | "undescribed";
   detail: string;
 }
 export const failureOf = (e: unknown): Failure => (e instanceof ServerError ? { trouble: e.trouble, detail: e.detail } : { trouble: "unsaved", detail: "" });
@@ -17,12 +17,14 @@ interface Models {
   known: ReadonlyMap<string, KnownModel>;
   /** The model of whoever has none of its own. */
   usual: ModelRef | null;
+  /** The model that describes pictures for those that can't see. */
+  eyes: ModelRef | null;
   /** What each connection offers, asked once a visit. */
   offered: ReadonlyMap<string, Offer[] | Failure | "asking">;
   /** The checks that run or wait, and how far they are; or why one ended. */
   checks: ReadonlyMap<string, { done: number; of: number } | Failure>;
 }
-export const useModels = create<Models>(() => ({ connections: [], known: new Map(), usual: null, offered: new Map(), checks: new Map() }));
+export const useModels = create<Models>(() => ({ connections: [], known: new Map(), usual: null, eyes: null, offered: new Map(), checks: new Map() }));
 const withValue = <V>(map: ReadonlyMap<string, V>, id: string, value: V | undefined): ReadonlyMap<string, V> => {
   const next = new Map(map);
   if (value === undefined) next.delete(id);
@@ -42,7 +44,8 @@ async function loadKnown(): Promise<void> {
   useModels.setState({ known: new Map((await storage.list(knownType)).map((k) => [k.id, k])) });
 }
 async function loadUsual(): Promise<void> {
-  useModels.setState({ usual: (await storage.get(usualType, usualId))?.model ?? null });
+  const [usual, eyes] = await Promise.all([usualId, eyesId].map((id) => storage.get(usualType, id)));
+  useModels.setState({ usual: usual?.model ?? null, eyes: eyes?.model ?? null });
 }
 
 export async function startModels(from: Storage, whenQuiet: () => Promise<void>): Promise<void> {
@@ -61,6 +64,14 @@ export async function startModels(from: Storage, whenQuiet: () => Promise<void>)
 
 export const connectionOf = (ref: ModelRef | null) => useModels.getState().connections.find((c) => c.id === ref?.connection);
 export const profileOf = (ref: ModelRef | null) => (ref ? (useModels.getState().known.get(knownId(ref))?.profile ?? null) : null);
+
+/** Whether a model takes pictures, as far as anybody knows: by its check, else by what its service says. */
+export const canSee = (ref: ModelRef, { known, offered } = useModels.getState()): boolean => {
+  const found = known.get(knownId(ref))?.profile?.pictures;
+  if (found && found !== "unknown") return found === "yes";
+  const list = offered.get(ref.connection);
+  return Array.isArray(list) && list.some((o) => o.id === ref.model && o.pictures === true);
+};
 
 /** A connection as something to ask, by the way it goes. */
 export const serverOf = ({ address, key, kind, keepsNothing, way }: Connection): Server => ({ address, key, kind, keepsNothing, fetch: via(way) });
@@ -113,13 +124,14 @@ export async function chooseWay(id: string, way: Way): Promise<Failure | undefin
 
 /** The connection with all that was found out about its models. */
 export async function disconnect(id: string): Promise<void> {
-  const { known, usual } = useModels.getState();
+  const { known, usual, eyes } = useModels.getState();
   for (const k of known.values()) {
     if (k.connection !== id) continue;
     running.get(k.id)?.abort();
     await storage.delete(knownType, k.id);
   }
   if (usual?.connection === id) await chooseUsual(null);
+  if (eyes?.connection === id) await chooseEyes(null);
   await storage.delete(connectionType, id);
   useModels.setState((m) => ({
     connections: m.connections.filter((c) => c.id !== id),
@@ -147,6 +159,11 @@ export async function loadOffers(id: string, anew = false): Promise<void> {
 export async function chooseUsual(model: ModelRef | null): Promise<void> {
   await storage.put(usualType, { id: usualId, model });
   useModels.setState({ usual: model });
+}
+
+export async function chooseEyes(model: ModelRef | null): Promise<void> {
+  await storage.put(usualType, { id: eyesId, model });
+  useModels.setState({ eyes: model });
 }
 
 /** Whether a question to this model costs nothing. A model that a server at home only passes on may cost. */
