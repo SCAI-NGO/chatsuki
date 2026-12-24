@@ -10,7 +10,7 @@ import { openStorage, type Vaulted } from "../storage/sealed";
 import { type Arrival, codeIn, takeArrival } from "../sync/arrival";
 import { FakeAccount, fakeHestia, recoveryKeys } from "../sync/fakeHestia";
 import type { MakeHestia } from "../sync/hestia";
-import { changeRecovery, connect, connectionType, deviceLink, disconnect, isConnected, needsAttention, proceed, removeOthers, sharedRecovery, startConnection, useConnection } from "./connection";
+import { changeRecovery, connect, connectionType, deviceLink, disconnect, homes, homeTroubleOf, isConnected, linkHome, needsAttention, proceed, removeOthers, sharedRecovery, startConnection, unlinkHome, useConnection } from "./connection";
 import { startData } from "./data";
 import { startVault } from "./vault";
 
@@ -336,5 +336,51 @@ describe("calls through the server", () => {
     await disconnect();
     expect(useWays.getState().offered).toEqual([]);
     await expect(via(way)(address)).rejects.toMatchObject({ trouble: "away" });
+  });
+
+  it("go through a computer at home once it is linked, and nowhere else when it is off", async () => {
+    const device = new Device();
+    await device.load();
+    await device.signIn();
+    await proceed({ passphrase, saved: true });
+    await synced();
+    const attic = { name: "Attic", online: false, linked: false };
+    world.signedIn.homes.set("k3", attic);
+    world.signedIn.allowed.add(address);
+    const home = { by: "home", id: "k3" } as const;
+    const why = (work: Promise<unknown>) => work.then(() => undefined, homeTroubleOf);
+    expect(await why(linkHome("hestia-link:other"))).toBe("wrong");
+    expect(await why(linkHome("hestia-link:k3"))).toBe("offline");
+    await expect(via(home)(address)).rejects.toMatchObject({ trouble: "away" });
+    attic.online = true;
+
+    // After the page was loaded the vault is locked, and opens for this.
+    await device.load();
+    await linkHome("hestia-link:k3");
+    expect(await homes()).toMatchObject([{ id: "k3", linked: true }]);
+    expect(useWays.getState().offered).toContainEqual({ way: home, name: "Attic", online: true, reads: false });
+    expect(await (await via(home)(address)).text()).toBe(`k3 ${address}`);
+
+    attic.online = false;
+    await expect(via(home)(address)).rejects.toMatchObject({ trouble: "away" });
+    attic.online = true;
+    await unlinkHome("k3");
+    expect(useWays.getState().offered.map((o) => o.way)).toEqual([way]);
+    await expect(via(home)(address)).rejects.toMatchObject({ trouble: "away" });
+  });
+
+  it.each([
+    [403, "right"],
+    [404, "off"],
+  ] as const)("still go through the server where computers at home are left out (%i)", async (status, trouble) => {
+    const device = new Device();
+    await device.load();
+    await device.signIn();
+    await proceed({ passphrase, saved: true });
+    await synced();
+    world.signedIn.noHomes = status;
+    await loadWays();
+    expect(useWays.getState().offered.map((o) => o.way)).toEqual([way]);
+    expect(await homes().catch(homeTroubleOf)).toBe(trouble);
   });
 });

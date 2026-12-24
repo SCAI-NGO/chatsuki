@@ -6,7 +6,10 @@ import type { RemoteRecord, RemoteWrite } from "./remote";
 
 class HestiaError extends Error {
   override name = "HestiaError";
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly status?: number,
+  ) {
     super(code);
   }
 }
@@ -25,6 +28,10 @@ export class FakeAccount {
   /** Addresses its proxy may call, and those somebody has asked for. */
   allowed = new Set<string>();
   wanted = new Set<string>();
+  /** Its computers at home, and which of them Chatsuki is linked with. The code for one is "hestia-link:" and its id. */
+  homes = new Map<string, { name: string; online: boolean; linked: boolean }>();
+  /** What it says about computers at home if it has none: 403 without the right, 404 where they are off. */
+  noHomes: 403 | 404 | undefined;
   private made = 0;
   constructor(readonly space: string) {}
 
@@ -59,6 +66,11 @@ export function fakeHestia(world: { signedIn: FakeAccount }): MakeHestia {
       if ((await kept())?.key !== a.key) throw new HestiaError("key_changed");
       return a;
     };
+    const homes = async () => {
+      const a = await current();
+      if (a.noHomes) throw new HestiaError("refused", a.noHomes);
+      return [...a.homes].map(([id, home]) => ({ id, ...home }));
+    };
     const receive = async (good: (a: FakeAccount) => boolean, secret: string) => {
       const a = await account();
       if (!good(a)) throw new HestiaError("bad_code");
@@ -83,8 +95,11 @@ export function fakeHestia(world: { signedIn: FakeAccount }): MakeHestia {
       signOut: async () => store.delete("tokens"),
       onChange: () => () => {},
       proxy: {
-        routes: async () => [{ id: "hestia", name: "Hestia", readsTraffic: true, online: true }],
-        via: () => ({
+        routes: async () => [
+          ...(await homes()).filter((h) => h.linked).map(({ id, name, online }) => ({ id, name, online, readsTraffic: false })),
+          { id: "hestia", name: "Hestia", readsTraffic: true, online: true },
+        ],
+        via: (id: string) => ({
           ask: async (origin: string) => {
             const a = await account();
             a.wanted.add(origin);
@@ -92,13 +107,30 @@ export function fakeHestia(world: { signedIn: FakeAccount }): MakeHestia {
           },
           fetch: async (url: string) => {
             try {
+              if (id !== "hestia") {
+                const home = (await homes()).find((h) => h.id === id && h.linked);
+                if (!home?.online) throw new HestiaError(home ? "home_offline" : "not_linked");
+              }
               if (!(await account()).allowed.has(new URL(url).origin)) throw new HestiaError("target_not_approved");
             } catch (cause) {
               throw new TypeError("no answer", { cause });
             }
-            return new Response(`hestia ${url}`);
+            return new Response(`${id} ${url}`);
           },
         }),
+      },
+      link: {
+        homes,
+        add: async (code: string) => {
+          const id = code.replace("hestia-link:", "");
+          if (!(await homes()).some((h) => h.id === id)) throw new HestiaError("bad_code");
+          const home = (await account()).homes.get(id)!;
+          if (!home.online) throw new HestiaError("home_offline");
+          home.linked = true;
+        },
+        remove: async (id: string) => {
+          (await account()).homes.get(id)!.linked = false;
+        },
       },
       records: {
         changes: async ({ since }: { since: number }) => {

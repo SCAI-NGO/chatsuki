@@ -1278,7 +1278,7 @@ packages:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
   hestia-client@file:web/vendor/hestia-client.tgz:
-    resolution: {integrity: sha512-iB+hGOFt14HDxq670ARytd0xIU+/M1AGiKpIEeih9X6knHNVaMYjVWq2B6Xl0Rt9RAiBcQtBRGBM/rnZD8CzRg==, tarball: file:web/vendor/hestia-client.tgz}
+    resolution: {integrity: sha512-jfKqpZQfbZkc7n62daxvbp30aRkwemPJx9tVfphnmV9yQSapvSTRWli0bQK3tX8KWom1GeRs+JvKpgsCVuAnGw==, tarball: file:web/vendor/hestia-client.tgz}
     version: 0.1.0-source
 
   highlight.js@11.11.2:

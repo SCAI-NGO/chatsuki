@@ -43,7 +43,8 @@ Chats with people you make up, on models you connect, encrypted in your browser.
 - **29 colour schemes** for day and night, with Chatsuki's own as the default. Each persona has a colour that reads on all of them.
 - **Twelve languages.** The app follows the browser's, or the one you choose.
 - **Hide private things** takes adult personas and private vaults out of sight on a device.
-- **Services that let no web pages in.** If your Chatsuki is connected to a Hestia, choose for each model server and each speech service whether your browser asks it directly or the Hestia does. Beside each way stands who can read along, and you allow each address once. Nothing ever goes another way than the one you chose.
+- **Services that let no web pages in.** If your Chatsuki is connected to a Hestia, choose for each model server and each speech service whether your browser asks it directly, the Hestia does, or a computer of yours at home. Beside each way stands who can read along, and you allow each address once. Nothing ever goes another way than the one you chose.
+- **Computers at home.** Link one under Settings, Devices, with the code Hestia's program shows there. It then makes calls for all your devices, and the server in between can't read them.
 - **All your devices.** If your Chatsuki is connected to a Hestia server, sign in under Settings, Devices. A QR code lets the next device in, and personas, chats, vaults, notes and model servers are on all of them. What you change on one appears on the others by itself, and offline you go on as usual. Text changed on two devices at once is kept twice, never lost.
 - **For closed groups.** Several people can share one Chatsuki. The Hestia's admin invites them by link, and each has an account and data of their own that neither the others nor the admin can read.
 - **A device lost?** One button signs out all others and changes the key.
