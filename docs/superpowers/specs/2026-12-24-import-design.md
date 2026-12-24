@@ -17,7 +17,7 @@ Afterwards the page says how much was new, how much was here already, and whethe
 | ChatGPT | the zip by mail, or `conversations.json`, also in several parts | all chats |
 | Grok | the zip, or `prod-grok-backend.json` | all chats |
 
-An archive is read as a stream, and pictures and films in it pass by unread, so its size matters little. A file whose own count of its rows doesn't match is refused: half of somebody's chats must not pass for all of them. Every value is taken only for what it is found to be; times, addresses, names and colours are checked, and a record passes through the same checks as every other in the storage.
+An archive is read as a stream, and films in it pass by unread. Pictures are set aside as Blobs, which a browser needn't hold in memory, and drawn one by one; from a zip each is read only when it is its turn. A file whose own count of its rows doesn't match is refused: half of somebody's chats must not pass for all of them. Every value is taken only for what it is found to be; times, addresses, names and colours are checked, and a record passes through the same checks as every other in the storage.
 
 The formats of ChatGPT and Grok aren't documented and change. The import follows the shapes known from public descriptions and code; none was tried with a real file.
 
@@ -29,7 +29,8 @@ The formats of ChatGPT and Grok aren't documented and change. The import follows
 | Chat, messages, thoughts, bookmarks | the same |
 | Tool calls | steps in the answer |
 | Text files at a message | files at the message |
-| Pictures at a message | an entry with the description a vision model once wrote, or a note that the picture stayed in the export |
+| Pictures at a message (Chatsundere, ChatGPT) | pictures of the chat, drawn anew like every other ([ADR 0032](../../adr/0032-a-picture-fits-into-one-sealed-record.md)), with the description a vision model once wrote. One that isn't in the file or can't be read is an entry with that description, or a note that it stayed in the export |
+| Pictures a persona drew | pictures at the answer. No model gets them: servers take none in an answer |
 | Library, project | vault; trigger phrases come along |
 | Templates | a vault with one note each |
 | Text artefacts | notes in the persona's vault |
@@ -37,17 +38,19 @@ The formats of ChatGPT and Grok aren't documented and change. The import follows
 | Instructions and text about the person | the same, where these are empty here |
 | Voice | only Grok's five; any other is chosen anew |
 
-**Stays in the file, counted and named on the page:** pictures, sound and films; model services and tool servers (their keys were never in the export); summaries of long chats; Mindspaces; drafts. From ChatGPT, what it hides or was told about the person beside the chat is left out.
+**Stays in the file, counted and named on the page:** sound and films, pictures of projects, of Chatsune and of no message; model services and tool servers (their keys were never in the export); summaries of long chats; Mindspaces; drafts. From ChatGPT, what it hides or was told about the person beside the chat is left out.
 
 **Claude's calls**
 
 - *Memory as an ordinary vault.* Memory waits for the maintainer's own design, so nothing here anticipates it: `__<persona>-memory` isn't used. Notes are readable today and can be moved later. *Changed the same day by [ADR 0038](../../adr/0038-memory-made-by-itself-is-notes-in-the-hidden-vault.md): the newest text and the open facts also become the persona's memory.*
 - *Other voices are chosen anew,* because whether a voice is an adult's is checked where voices are listed.
+- *Pictures of ChatGPT are found by the start of their file's name,* in whatever folder and with whatever ending, as tools that read these exports do. Where one was drawn without a word after it, it gets a message of its own.
+- *Chatsune's pictures stay in the file:* how it stores them couldn't be looked up.
 - *What the person sees last in ChatGPT and Grok is what comes,* not every discarded answer.
 
 ## 4. Again, and again
 
-An import only adds ([ADR 0026](../../adr/0026-an-import-only-adds.md)). The same file changes nothing the second time; a newer one brings what is new. Things in the trash that the file holds come back. A name or a place that is taken gets a number.
+An import only adds ([ADR 0026](../../adr/0026-an-import-only-adds.md)). The same file changes nothing the second time; a newer one brings what is new. A message that came in before pictures were imported gets them, and loses what stood in their place. Things in the trash that the file holds come back. A name or a place that is taken gets a number.
 
 ## 5. Privacy
 
@@ -64,4 +67,4 @@ While private things are hidden, the page says that adult personas came in witho
 
 ## 7. Not tried
 
-Real files of ChatGPT and Grok in today's form, Firefox, Safari, a real phone, very large accounts, and syncing a large import. An encrypted file has to fit into memory whole.
+Real files of ChatGPT and Grok in today's form, Firefox, Safari, a real phone, very large accounts, syncing a large import, and thousands of pictures. An encrypted file has to fit into memory whole.

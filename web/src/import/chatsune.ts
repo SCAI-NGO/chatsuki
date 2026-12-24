@@ -19,7 +19,7 @@ const picturesOf = (m: Row): number => Math.max(rows(m.image_refs).length, rows(
 const filesOf = (m: Row) => rows(m.attachments).map((a) => ({ name: text(a.display_name) || text(a.file_name) || text(a.name) || "file", text: i18n.t("import.picture") }));
 
 /** A persona or a library of Chatsune, which came before Chatsundere. */
-export function readChatsune(files: Files, manifest: Row): Parcel {
+export function readChatsune(files: Files, blobs: ReadonlyMap<string, Blob>, manifest: Row): Parcel {
   if (manifest.version !== 1) throw new UnreadableFile("A newer version of Chatsune made this file.");
   const parcel = emptyParcel("Chatsune");
   const t = i18n.t;
@@ -36,8 +36,8 @@ export function readChatsune(files: Files, manifest: Row): Parcel {
   const id = idFrom("chatsune", text(p.name));
   parcel.guessed = true;
   const persona = { ...personaType.fresh(id), name: text(p.name), tagline: text(p.tagline), instructions: text(p.system_prompt), adult: p.nsfw === true, memory: p.use_memory !== false, spot: nearestSpot(text(p.colour_scheme)) };
-  const picture = [...files].find(([name]) => name.startsWith("profile_image."));
-  if (picture) parcel.pictures.set(id, new Blob([picture[1]]));
+  const picture = [...blobs].find(([name]) => name.startsWith("profile_image."));
+  if (picture) parcel.pictures.set(id, picture[1]);
 
   for (const s of rows(jsonOf(files, "sessions.json").sessions)) {
     const about = row(s.session_fields);

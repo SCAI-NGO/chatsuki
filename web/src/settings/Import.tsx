@@ -76,11 +76,11 @@ function Numbers({ of }: { of: readonly [label: string, n: number][] }) {
 }
 
 /** What the file keeps to itself: said before the import, so that nobody deletes the file too early. */
-function Stays({ parcel, portraits = 0 }: { parcel: Parcel; portraits?: number }) {
+function Stays({ parcel, unread = 0 }: { parcel: Parcel; unread?: number }) {
   const { t } = useTranslation();
   const hide = useHidePrivate();
   const left = leftKinds.flatMap((kind): [string, number][] => (parcel.left[kind] ? [[t(`import.left.${kind}`), parcel.left[kind]]] : []));
-  if (portraits > 0) left.push([t("import.noPortrait"), portraits]);
+  if (unread > 0) left.push([t("import.noPicture"), unread]);
   if (parcel.missing.length > 0) left.push([t("import.missing"), parcel.missing.length]);
   if (left.length === 0) return null;
   return (
@@ -196,7 +196,7 @@ function Choose({ foreign, back }: { foreign: Foreign; back: () => void }) {
   );
 }
 
-function Done({ parcel, report: { held, added, whole, pictures, general } }: { parcel: Parcel; report: Report }) {
+function Done({ parcel, report: { held, added, whole, unread, general } }: { parcel: Parcel; report: Report }) {
   const { t } = useTranslation();
   const hide = useHidePrivate();
   const remembers = parcel.notes.length > 0 && parcel.personas.some((p) => parcel.vaults.some((v) => p.vaults.some((g) => g.vault === v.id) && v.about === t("import.vaultAbout")));
@@ -235,7 +235,7 @@ function Done({ parcel, report: { held, added, whole, pictures, general } }: { p
       {added.personas > 0 && <p>{t("import.aboutModel")}</p>}
       {remembers && <p>{t("import.aboutMemory")}</p>}
       {general === "kept" && <p>{t("import.generalKept")}</p>}
-      <Stays parcel={parcel} portraits={pictures} />
+      <Stays parcel={parcel} unread={unread} />
     </div>
   );
 }

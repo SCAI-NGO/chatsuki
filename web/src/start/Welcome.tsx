@@ -6,6 +6,7 @@ import akane from "../personas/starters/akane.webp";
 import ilse from "../personas/starters/ilse.webp";
 import juno from "../personas/starters/juno.webp";
 import { sayAdult } from "../state/data";
+import { placeOf } from "../state/install";
 import { Button } from "../ui/controls";
 import { useTitle } from "../ui/hooks";
 
@@ -36,6 +37,11 @@ export function Welcome() {
       </div>
       <h1 className="pt-6 pb-3 font-display text-[clamp(1.75rem,8vw,2.25rem)] leading-tight font-black">{t("welcome.title")}</h1>
       <p className="pb-6 text-ink2">{t("welcome.text")}</p>
+      {placeOf() === "iphone" && (
+        <p className="mb-6 rounded-xl bg-soft px-4 py-3 text-sm text-ink2">
+          {t("install.first")} {t("install.iphone")}
+        </p>
+      )}
       <div className="grid gap-2.5">
         <Button look="main" className="min-h-13 py-2" onClick={() => void sayAdult()}>
           {t("welcome.adult")}

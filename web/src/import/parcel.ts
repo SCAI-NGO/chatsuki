@@ -25,11 +25,22 @@ export interface Memory {
   facts: { text: string; at: number }[];
 }
 
+/** A picture at a message as the file has it. It is opened and drawn anew only when it is kept. */
+export interface LoosePicture {
+  id: string;
+  name: string;
+  open: () => Promise<Blob>;
+  /** What a model once said it shows. */
+  sight?: { text: string; model: string };
+}
+
 /** A chat with what is shown of it, from the first message to the last. */
 export interface Talk {
   chat: Chat;
   messages: Message[];
   bookmarks: Bookmark[];
+  /** By message. */
+  pictures: Map<string, LoosePicture[]>;
 }
 
 /** What somebody's file holds, as Chatsuki's own records. Nothing of it is kept yet. */
@@ -51,10 +62,10 @@ export interface Parcel {
   guessed?: boolean;
 }
 
-export const countedKinds = ["personas", "chats", "messages", "vaults", "notes"] as const;
+export const countedKinds = ["personas", "chats", "messages", "pictures", "vaults", "notes"] as const;
 export type Counts = Record<(typeof countedKinds)[number], number>;
 
-export const countsOf = (p: Parcel): Counts => ({ personas: p.personas.length, chats: p.talks.length, messages: p.talks.reduce((n, k) => n + k.messages.length, 0), vaults: p.vaults.length, notes: p.notes.length });
+export const countsOf = (p: Parcel): Counts => ({ personas: p.personas.length, chats: p.talks.length, messages: p.talks.reduce((n, k) => n + k.messages.length, 0), pictures: p.talks.reduce((n, k) => n + [...k.pictures.values()].flat().length, 0), vaults: p.vaults.length, notes: p.notes.length });
 
 export const emptyParcel = (from: Source): Parcel => ({ from, general: null, personas: [], pictures: new Map(), talks: [], vaults: [], notes: [], memories: [], left: {}, missing: [] });
 export const leave = (parcel: Parcel, kind: keyof Left, n = 1): void => {
@@ -71,14 +82,14 @@ export function addNote(parcel: Parcel, note: Partial<LooseNote> & { id: string;
 }
 
 /** One message as it was said, before it has its place in a chat. */
-export type Said = Pick<Message, "id" | "by" | "text"> & Partial<Omit<Message, "id" | "by" | "text" | "chat" | "before">>;
+export type Said = Pick<Message, "id" | "by" | "text"> & Partial<Omit<Message, "id" | "by" | "text" | "chat" | "before" | "pictures">> & { pictures?: LoosePicture[] };
 
 const longestResult = 12_000;
 const longestThoughts = 200_000;
 const mostSteps = 200_000;
 
 /** A message has to fit into one record that can be synced. What was said stays whole; what was beside it is shortened. */
-function fitting(said: Said): Said {
+function fitting({ pictures: _, ...said }: Said): Omit<Said, "pictures"> {
   const files: Message["files"] = [];
   for (const f of said.files ?? []) files.push(bytesOf([...files, f]) > mostBytes ? { name: f.name, text: i18n.t("import.tooLong") } : f);
   let room = mostSteps;
@@ -96,7 +107,7 @@ export function addTalk(parcel: Parcel, chat: Partial<Chat> & { id: string; pers
   let before: string | null = null;
   let at = chat.createdAt ?? 0;
   const messages = said
-    .filter((s) => s.text.trim() || s.steps?.length || s.files?.length || s.thinking?.trim())
+    .filter((s) => s.text.trim() || s.steps?.length || s.files?.length || s.pictures?.length || s.thinking?.trim())
     .map((s): Message => {
       // One without a time stands where it stood.
       at = s.createdAt ?? at + 1;
@@ -106,19 +117,21 @@ export function addTalk(parcel: Parcel, chat: Partial<Chat> & { id: string; pers
     });
   const last = messages.at(-1);
   if (!last) return;
+  const pictures = new Map(said.flatMap((s) => (s.pictures?.length ? [[s.id, s.pictures] as const] : [])));
   const title = chat.title?.trim();
   const first = messages.find((m) => m.by === "user" && m.text.trim()) ?? messages.find((m) => m.text.trim());
   parcel.talks.push({
     chat: chatType.read({
       ...chatType.fresh(chat.id),
       ...chat,
-      title: title || titleFrom(first ? plainText(first) : (last.files[0]?.name ?? "")) || "…",
+      title: title || titleFrom(first ? plainText(first) : (last.files[0]?.name ?? pictures.get(last.id)?.[0]?.name ?? "")) || "…",
       named: title ? "user" : "start",
       tip: last.id,
       createdAt: chat.createdAt || messages[0]!.createdAt,
       usedAt: Math.max(chat.usedAt ?? 0, last.createdAt),
     }),
     messages,
+    pictures,
     bookmarks: marks.filter((m) => messages.some((o) => o.id === m.message)).map((m) => ({ ...bookmarkType.fresh(m.message), chat: chat.id, name: m.name, createdAt: messages.find((o) => o.id === m.message)!.createdAt })),
   });
 }

@@ -17,7 +17,10 @@ export const test = base.extend<{ quiet: void; models: ModelServer }>({
   quiet: [
     async ({ page, baseURL }, use) => {
       const wrong: string[] = [];
-      page.on("console", (m) => m.type() === "error" && !(/ 401 /.test(m.text()) && guarded.has(new URL(m.location().url).host)) && wrong.push(m.text()));
+      // Only a test that takes the connection or the server away hears these.
+      const away = (text: string, url: string) => text.includes("ERR_INTERNET_DISCONNECTED") || (text.includes("ERR_CONNECTION_REFUSED") && url.endsWith("/server.json"));
+      const expected = (text: string, url: string) => away(text, url) || (/ 401 /.test(text) && guarded.has(new URL(url).host));
+      page.on("console", (m) => m.type() === "error" && !expected(m.text(), m.location().url) && wrong.push(`${m.text()} ${m.location().url}`));
       page.on("pageerror", (e) => wrong.push(String(e)));
       page.on("request", (r) => {
         if (!r.url().startsWith(baseURL!) && !connected.has(new URL(r.url()).host) && !/^(blob|data):/.test(r.url())) wrong.push(`asked ${r.url()}`);

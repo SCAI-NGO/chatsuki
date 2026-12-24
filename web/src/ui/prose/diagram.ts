@@ -59,7 +59,7 @@ async function openDrawer(): Promise<Drawer> {
   frame.tabIndex = -1;
   // It has to have a size, or nothing in it can be measured.
   frame.className = "drawing-frame";
-  frame.src = "/frames/diagram.html";
+  frame.src = `/frames/diagram.html?${__FRAMES__}`;
   const waiting = new Map<number, (picture: Picture | null) => void>();
   const heard = ({ source, data }: MessageEvent) => {
     if (source !== frame.contentWindow) return;

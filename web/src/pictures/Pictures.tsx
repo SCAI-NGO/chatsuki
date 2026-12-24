@@ -96,7 +96,7 @@ function Large({ picture, close }: { picture: Pictured; close: () => void }) {
 }
 
 /** Pictures that were given along, small; a tap opens one below, as large as there is room. */
-export function Pictures({ pictures, remove }: { pictures: readonly Pictured[]; remove?: (id: string) => void }) {
+export function Pictures({ pictures, remove, theirs }: { pictures: readonly Pictured[]; remove?: (id: string) => void; /** At an answer, on the other side. */ theirs?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<string>();
   if (pictures.length === 0) return null;
@@ -107,9 +107,9 @@ export function Pictures({ pictures, remove }: { pictures: readonly Pictured[]; 
   if (alone && shown) return <Large picture={shown} close={close} />;
   return (
     <div className="grid w-full min-w-0 grid-cols-1 gap-2">
-      <ul className={`flex flex-wrap gap-2 ${remove ? "" : "justify-end"}`}>
+      <ul className={`flex flex-wrap gap-2 ${remove || theirs ? "" : "justify-end"}`}>
         {pictures.map((p) => (
-          <li key={p.id} className={`relative ${alone ? "flex w-full justify-end" : ""}`}>
+          <li key={p.id} className={`relative ${alone ? `flex w-full ${theirs ? "" : "justify-end"}` : ""}`}>
             <Small picture={p} open={open === p.id} turn={() => setOpen(open === p.id ? undefined : p.id)} alone={alone} />
             {remove && (
               <button type="button" aria-label={t("talk.detach", { name: p.name })} title={t("talk.detach", { name: p.name })} onClick={() => remove(p.id)} className="absolute top-0 right-0 grid size-11 place-items-start justify-items-end p-1.5">

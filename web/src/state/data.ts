@@ -13,7 +13,7 @@ import { startWeb } from "../tools/web/services";
 import { startSpeech } from "../voice/services";
 import { startBookmarks } from "./bookmarks";
 import { Changes } from "./changes";
-import { deleteChatsWith, emptyDueChats, keepUnsent, lookAtChats, quietForCheck, startChats, stopAllAnswers, stopAnswersWith } from "./chats";
+import { deleteChatsWith, emptyDueChats, keepUnsent, lookAtChats, quietForCheck, rereadMessages, startChats, stopAllAnswers, stopAnswersWith } from "./chats";
 import { setDraft, useDraft } from "./draft";
 import { learnFrom, stopLearning } from "./memory";
 import { startModels } from "./models";
@@ -137,6 +137,7 @@ export async function keepImport(parcel: Parcel, progress: (share: number) => vo
   await saveNow();
   // Changes to what was here already come from this tab, which isn't told of its own.
   await Promise.all([loadPersonas(), lookAtNotes(), lookAtChats()]);
+  await rereadMessages(parcel.talks.flatMap((k) => [...k.pictures.keys()]));
   // As for a persona: perhaps this browser has the only copy.
   void navigator.storage?.persist?.().catch(() => false);
   return report;

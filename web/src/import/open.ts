@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Kdf } from "@chatsuki/crypto";
 import { argon2id } from "../storage/argon2";
-import { type Files, parseJson, readTarGz, readZip, UnreadableFile } from "./archive";
+import { type Files, listZip, parseJson, readTarGz, UnreadableFile } from "./archive";
 import { readChatsundere, wantedOfChatsundere } from "./chatsundere";
 import { readChatsune, wantedOfChatsune } from "./chatsune";
 import { openEncrypted } from "./encrypted";
@@ -20,17 +20,24 @@ export type Opened =
 const payload = "payload.bin";
 const wanted = (name: string) => name === payload || wantedOfChatsundere(name) || wantedOfChatsune(name);
 
-async function filesOf(file: Blob): Promise<{ files: Files; manifest: Row }> {
-  const files = await readTarGz(file, wanted);
-  const manifest = files.get("manifest.json");
-  if (!manifest) throw new UnreadableFile("There is no manifest in it.");
-  return { files, manifest: row(parseJson(manifest)) };
+interface Contents {
+  files: Files;
+  blobs: ReadonlyMap<string, Blob>;
+  manifest: Row;
 }
 
-function parcelOf({ files, manifest }: { files: Files; manifest: Row }): Parcel {
+async function filesOf(file: Blob): Promise<Contents> {
+  // Whatever else is wanted is a picture.
+  const { files, blobs } = await readTarGz(file, wanted, (name) => name !== payload && !name.endsWith(".json"));
+  const manifest = files.get("manifest.json");
+  if (!manifest) throw new UnreadableFile("There is no manifest in it.");
+  return { files, blobs, manifest: row(parseJson(manifest)) };
+}
+
+function parcelOf({ files, blobs, manifest }: Contents): Parcel {
   const format = text(manifest.format);
-  if (["chatsundere/account", "chatsundere/persona", "chatsundere/knowledge"].includes(format)) return readChatsundere(files, manifest);
-  if (["chatsune/persona", "chatsune/knowledge"].includes(format)) return readChatsune(files, manifest);
+  if (["chatsundere/account", "chatsundere/persona", "chatsundere/knowledge"].includes(format)) return readChatsundere(files, blobs, manifest);
+  if (["chatsune/persona", "chatsune/knowledge"].includes(format)) return readChatsune(files, blobs, manifest);
   throw new UnreadableFile("Nobody we know wrote this.");
 }
 
@@ -43,13 +50,19 @@ function together(found: readonly Foreign[]): Foreign {
   return { from: first.from, chats: [...chats.values()].sort((a, b) => b.usedAt - a.usedAt), broken: same.reduce((n, f) => n + f.broken, 0) };
 }
 
+/** Files of ChatGPT begin with their id, in whatever folder and with whatever ending: "file-Abc-boat.png", "file_00ab.dat". */
+const idOfFile = (name: string) => /(?:^|\/)(file[-_][0-9A-Za-z]+)[^/]*$/.exec(name)?.[1];
+
 async function fromZip(file: Blob): Promise<Foreign> {
+  const all = await listZip(file);
+  const pictures = new Map(all.flatMap(({ name, read }) => (idOfFile(name) ? [[idOfFile(name)!, async () => new Blob([await read()])] as const] : [])));
+  const pictureOf = (pointer: string) => pictures.get(idOfFile(pointer.replace(/#.*$/, "")) ?? "");
   // Where the names they have today don't fit any more, every JSON file is looked into.
   for (const names of [/(^|\/)(conversations(-\d+)?|prod-grok-backend)\.json$/i, /\.json$/i]) {
     const found: Foreign[] = [];
-    for await (const { bytes } of readZip(file, (name) => names.test(name))) {
-      const read = readForeign(parseJson(bytes));
-      if (read) found.push(read);
+    for (const { name, read } of all) {
+      const foreign = names.test(name) ? readForeign(parseJson(await read()), pictureOf) : null;
+      if (foreign) found.push(foreign);
     }
     if (found.length > 0) return together(found);
   }
@@ -64,8 +77,9 @@ export async function openExport(file: Blob, kdf: Kdf = argon2id): Promise<Opene
     const foreign = readForeign(parseJson(new Uint8Array(await file.arrayBuffer())));
     return { kind: "foreign", foreign: together(foreign ? [foreign] : []) };
   }
-  const { files, manifest } = await filesOf(file);
-  if (manifest.format !== "chatsundere/encrypted") return { kind: "parcel", parcel: parcelOf({ files, manifest }) };
+  const contents = await filesOf(file);
+  const { files, manifest } = contents;
+  if (manifest.format !== "chatsundere/encrypted") return { kind: "parcel", parcel: parcelOf(contents) };
   return {
     kind: "locked",
     async unlock(password) {
