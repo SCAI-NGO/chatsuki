@@ -247,8 +247,8 @@ test("two people, two devices each, on one server that can read nothing", async 
   await through.check();
   await laptop.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(laptop.getByRole("alert")).toContainText("This address isn't allowed yet.");
-  await laptop.getByRole("link", { name: new URL(HESTIA_URL).host }).click();
-  const allowing = await laptop.context().waitForEvent("page");
+  // Listened for before the click: the new page may be faster than what follows it.
+  const [allowing] = await Promise.all([laptop.context().waitForEvent("page"), laptop.getByRole("link", { name: new URL(HESTIA_URL).host }).click()]);
   await allowing.getByRole("button", { name: `Allow ${service}` }).click();
   await expect(allowing.getByRole("button", { name: `Remove ${service}` })).toBeVisible();
   await allowing.close();
