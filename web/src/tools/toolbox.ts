@@ -9,6 +9,8 @@ export interface Using {
   /** Letters a result may have. */
   room: number;
   signal: AbortSignal;
+  /** What was done for this answer before. */
+  steps: readonly Step[];
 }
 
 /** Tools that belong together. A chat is written with several of them (state/chats.ts). */
@@ -20,6 +22,10 @@ export interface Toolbox {
   wanted: boolean;
   use(tool: string, input: Record<string, string>, using: Using): Promise<Done>;
 }
+
+/** What a persona or a chat may use besides its vaults: "web". */
+export const isTools = (v: unknown): v is string[] => Array.isArray(v) && v.every((t) => typeof t === "string");
+export const withTool = (tools: readonly string[], tool: string, on: boolean): string[] => [...tools.filter((t) => t !== tool), ...(on ? [tool] : [])];
 
 export const no = (result: string): Done => ({ result, ok: false, note: null });
 

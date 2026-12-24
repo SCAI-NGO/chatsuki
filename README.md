@@ -16,6 +16,7 @@ A self-hosted client for AI companions and experts. Your personas, chats and not
 - **Vaults** of Markdown notes in folders, with an editor. Each persona gets none, some or all of them, to read or to write as well.
 - **Trigger phrases** on notes: where one comes up in a chat, the note comes along by itself, with any model.
 - **A calculator** for models that use tools: a small script, shut in on the device, instead of sums in the head.
+- **The web**: personas you choose search it and read pages, through Ollama Cloud or nano-gpt.
 - **Search** over personas, notes, settings and commands, with Ctrl+P or ⌘P.
 - **29 colour schemes**, one for the day and one for the night, and a colour for each persona that stays readable on all of them.
 - **Twelve languages**: English, Deutsch, Français, Español, Italiano, Українська, Български, 日本語, Português (Brasil), 한국어, 中文（台灣）, Kiswahili.
@@ -117,6 +118,7 @@ pnpm -C packages/embeddings smoke             # the embedding engine with the re
 | `packages/crypto` | Vault key and its slots, sealed records, recovery key, the backup's format |
 | `packages/embeddings` | Text to vectors in the browser, 8 bits each, and search over them. The app doesn't use it yet |
 | `packages/models` | Speaks with Ollama, llama.cpp, vLLM, OpenRouter, TensorX, Ollama Cloud and servers like OpenAI's, and finds out what a model can do |
+| `packages/tools` | What a model can use outside: services that search the web and read pages |
 | `packages/voice` | TEAL, the language for how a persona speaks, and the services that speak and listen |
 | `web/vendor` | Hestia's client library, until it is on npm |
 | `deploy/` | The web server's configuration |

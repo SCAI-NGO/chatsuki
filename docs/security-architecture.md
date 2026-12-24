@@ -5,7 +5,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 ## 1. Principles
 
 - **Whoever runs a server for Chatsuki learns nothing from it.** Encryption happens in the browser, before anything is stored, and later before anything is sent.
-- **No other address but the model servers and speech services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). For a server or service that somebody sends another way, the Hestia makes the call instead ([ADR 0017](adr/0017-every-call-names-its-way.md)). An end-to-end test fails on any other request.
+- **No other address but the model servers, speech services and search services you connect, and the Hestia this Chatsuki is connected to.** Fonts, code and, later, the embedding model come from the server the app came from. A chat goes from the browser straight to the model server its user connected ([ADR 0013](adr/0013-the-browser-asks-the-model-server-itself.md)), and what is spoken straight to the speech service ([ADR 0016](adr/0016-speech-is-found-on-the-device.md)). For a server or service that somebody sends another way, the Hestia makes the call instead ([ADR 0017](adr/0017-every-call-names-its-way.md)). An end-to-end test fails on any other request.
 - **A promise is made when it is kept.** What is missing stands in §5 and in the app itself (Settings, Privacy).
 
 ## 2. Threats
@@ -19,6 +19,8 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 | Another person on the same Hestia | No. Each has a space of their own under a key of their own. |
 | Whoever runs a model server you connected | **They read what is sent there**: the persona's instructions, what you say about yourself, the chat, and the notes a persona opens in vaults you gave it or that come along by a trigger phrase. A model can't answer what it can't read. On your own hardware that is you. OpenRouter reads it and passes it on to the provider of the model, by default only to those that say they keep nothing; that is a promise nobody here can check. |
 | A speech service you connected | **It reads what it reads aloud**, piece by piece, and hears what you say while a microphone is on that you turned on. Whether somebody speaks is found out on the device; silence and noise aren't sent. With ElevenLabs' Scribe it hears a sentence while it is still being spoken, over a connection opened with a token for that one time ([ADR 0018](adr/0018-words-while-somebody-speaks.md)). |
+| A service that searches the web, if you connected one | **It reads what is searched for and which pages are opened**, for the personas and chats you allowed it to. nano-gpt passes a search on to Linkup, Brave or Exa. The owner of a page sees the service, not you. |
+| Whoever writes a web page a persona reads | They can try to give the model orders. It can open only pages whose address stands in the chat already, so it can't pack what it knows into one ([ADR 0027](adr/0027-pages-a-model-opens-stand-in-the-chat.md)). It could still be talked into a wrong change in a vault it may write to; each step is shown and can be taken back. |
 | Somebody on the way to a model server | Over https, no. Over plain http, which servers at home use, whoever is in the same network can. |
 | Whoever takes over the web server **and changes the app** | Yes, at the next visit. The app that encrypts is the app the server sends. See §5, client integrity. |
 | Somebody with a copy of a backup, or of the disk of a device with an app lock | They see what §4 lists, no content, unless they guess the passphrase. |
@@ -61,7 +63,7 @@ What Chatsuki protects, how, and what it doesn't. It describes version 0.1.0; ev
 - **What the server can try:** an older record than one already seen, or one that doesn't open, is never taken over. The device keeps its own.
 - On the way to Hestia's page and back, for a few minutes at most, the tab's session storage holds the proof that this page asked, and the device code. Both are removed on return.
 
-The keys of model servers and speech services are fields of such records: sealed on the disk, part of a backup, and on all of a person's connected devices.
+The keys of model servers, speech services and web searches are fields of such records: sealed on the disk, part of a backup, and on all of a person's connected devices.
 
 Portraits are drawn anew in the browser before they are kept, which drops the camera's data and the place.
 
@@ -69,12 +71,13 @@ Portraits are drawn anew in the browser before they are kept, which drops the ca
 
 | Where | What |
 |---|---|
-| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `speechServices`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
+| The browser's database, and a backup file | The vault's random id, which kinds of slots there are, the names of the collections (`personas`, `portraits`, `vaults`, `notes`, `connections`, `models`, `speechServices`, `webServices`, `chats`, `messages`, `bookmarks`, `settings`, for a moment `drafts` and `unsent`, and with a connection `sync`, `device`, `recovery`), how many records each has, their revisions and their padded sizes |
 | The browser's local storage | Colours, language, text size, reading font, and whether private things are hidden |
 | The browser's history and session files | The app's addresses, with the random ids of personas, chats, vaults and notes, and the pages' titles, which name none of them. Text fields are kept out of the session files by `autocomplete="off"` |
 | A file you save from a chat: the chat as Markdown, or code | Everything in it. The app says so beside the button that saves a chat |
 | A model server you connected | What is sent to it, files and notes given along included, your network address, and the address Chatsuki runs at. What it keeps is up to it |
 | A speech service you connected | The pieces of text or speech, your network address, and the address Chatsuki runs at. What it keeps is up to it |
+| A service that searches the web | The searches and the addresses of the pages, your network address unless you chose another way, and the address Chatsuki runs at. What it keeps is up to it |
 | The Hestia for several devices | The account's name; how many records there are, which of them are of the same kind, and their padded sizes; to whoever watches it run also when something is written and by which device, and network addresses. For calls you send through it, the addresses you allowed and, while they pass, everything in them. For calls through a computer at home, its name, when, and roughly how much. Of what it keeps for your devices no names of kinds, no ids of Chatsuki's, no content: [what Hestia sees](https://github.com/SCAI-NGO/hestia/blob/master/docs/plaintext-declaration.md) |
 | The web server | The addresses the app's files are fetched by, while it answers. The image keeps no access log; a reverse proxy in front may. |
 

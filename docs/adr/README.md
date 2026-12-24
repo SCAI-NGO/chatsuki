@@ -30,3 +30,4 @@ Decisions that shape the architecture, the security model, the data format or a 
 | [0024](0024-services-we-know-by-name.md) | Services we know by name, and what is believed of them |
 | [0025](0025-the-link-home-is-encrypted-in-a-worker.md) | The link home is encrypted in a worker of its own |
 | [0026](0026-an-import-only-adds.md) | An import only adds, and gives the same thing the same id each time |
+| [0027](0027-pages-a-model-opens-stand-in-the-chat.md) | A model opens only pages whose address stands in the chat |

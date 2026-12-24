@@ -39,7 +39,7 @@ export async function modelServer({ lets = true }: { /** Whether it lets web pag
       return void response.end(JSON.stringify({ message: { content: "It is 42." }, done: true, done_reason: "stop" }));
     }
     asked.push(body);
-    if (use && last.role === "user") {
+    if (use && last.role === "user" && body.tools?.some((t: { function: { name: string } }) => t.function.name === use!.name)) {
       const { name, input } = use;
       use = undefined;
       return call(name, input);

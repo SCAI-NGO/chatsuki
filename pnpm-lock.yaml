@@ -62,6 +62,22 @@ importers:
         specifier: ^5.1.1
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/tools:
+    dependencies:
+      '@chatsuki/models':
+        specifier: workspace:*
+        version: link:../models
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.12
+      typescript:
+        specifier: ^7.0.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/voice:
     devDependencies:
       '@types/node':
@@ -82,6 +98,9 @@ importers:
       '@chatsuki/models':
         specifier: workspace:*
         version: link:../packages/models
+      '@chatsuki/tools':
+        specifier: workspace:*
+        version: link:../packages/tools
       '@chatsuki/voice':
         specifier: workspace:*
         version: link:../packages/voice

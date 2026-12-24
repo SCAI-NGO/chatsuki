@@ -14,6 +14,8 @@ import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
 import { calculator } from "../tools/calculator/toolbox";
 import { type Toolbox, useFrom } from "../tools/toolbox";
+import { searcherNow } from "../tools/web/services";
+import { webTools } from "../tools/web/toolbox";
 import { dropBookmarks } from "./bookmarks";
 import { connectionOf, type Failure, failureOf, freshen, learn, profileOf, serverOf, useModels } from "./models";
 import { addNote, changeNote, useNotes, writeNotes } from "./notes";
@@ -218,6 +220,9 @@ const hands: Hands = {
   },
 };
 
+/** Whether a persona may use something here: always, or in this chat. */
+export const mayUse = (chat: Pick<Chat, "tools">, persona: Pick<Persona, "tools">, tool: string) => persona.tools.includes(tool) || chat.tools.includes(tool);
+
 /** Whether a model uses tools when it thinks this long, or a little longer where it can only then. */
 export const canUseTools = (profile: Profile, effort: Effort): boolean => usesTools(profile, effortFor(profile, effort, true));
 
@@ -259,7 +264,14 @@ async function write(chatId: string, persona: Persona, before: string | null, si
   let why: Failure | undefined;
   try {
     await openChat(chatId);
-    const all: Toolbox[] = [...vaultTools(vaultsIn(chat, persona), hands), calculator];
+    const path = pathTo(useChats.getState().messages, before);
+    const { instructions, aboutMe } = general();
+    const web = mayUse(chat, persona, "web") && searcherNow();
+    const all: Toolbox[] = [
+      ...vaultTools(vaultsIn(chat, persona), hands),
+      ...(web ? [webTools(web, path, [persona.instructions, instructions, persona.aboutMe, aboutMe].join("\n"))] : []),
+      calculator,
+    ];
     const wanted = all.some((b) => b.wanted);
     if (wanted && !profileOf(model)) {
       const mine = answers.get(chatId);
@@ -278,7 +290,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
     const boxes = usable ? all : [];
     const tools = boxes.flatMap((b) => b.tools);
     const room = profile && contextOf(profile);
-    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n"), lookNow().shower), pathTo(useChats.getState().messages, before), room, tools);
+    const turns = turnsFor(persona, composeInstructions(persona, general(), boxes.map((b) => b.about).filter(Boolean).join("\n\n"), lookNow().shower), path, room, tools);
     for (let round = 1; ; round++) {
       const calls: Call[] = [];
       let sealed: unknown[] | undefined;
@@ -301,7 +313,7 @@ async function write(chatId: string, persona: Persona, before: string | null, si
       for (const { name, input } of calls) {
         signal.throwIfAborted();
         const asked = Object.fromEntries(Object.entries(input).flatMap(([k, v]) => (v === null || v === undefined ? [] : [[k, typeof v === "string" ? v : JSON.stringify(v)]])));
-        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useFrom(boxes, name, asked, { room: Math.min(12_000, room ?? 12_000), signal });
+        const done = round > mostRounds ? { result: "That was the last look for this answer. Answer now with what you have.", ok: false, note: null } : await useFrom(boxes, name, asked, { room: Math.min(12_000, room ?? 12_000), signal, steps: now.steps });
         made.push({ id: stepId(), tool: name, input: asked, at: now.text.length, ...done });
         now.steps = [...now.steps, made.at(-1)!];
         show();
@@ -452,7 +464,7 @@ export async function stopAllAnswers(): Promise<void> {
 }
 
 export const renameChat = (id: string, title: string): Promise<void> => changeChat(id, { title: title.trim(), named: "user" });
-export const chooseForChat = (id: string, change: Partial<Pick<Chat, "model" | "effort" | "vaults">>): Promise<void> => changeChat(id, change);
+export const chooseForChat = (id: string, change: Partial<Pick<Chat, "model" | "effort" | "vaults" | "tools">>): Promise<void> => changeChat(id, change);
 
 /** Ends an answer and keeps what has come of it. */
 async function endAnswer(id: string): Promise<void> {

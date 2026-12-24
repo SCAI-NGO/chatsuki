@@ -9,6 +9,10 @@ import { Link } from "react-router-dom";
 import { AccessList } from "../notes/AccessList";
 import { aboutVaults, openVaults } from "../notes/tools";
 import { withAccess } from "../notes/note";
+import { withTool } from "../tools/toolbox";
+import { aboutWeb } from "../tools/web/toolbox";
+import { useSearchers } from "../tools/web/services";
+import { WebSwitch } from "../tools/WebSwitch";
 import { composeInstructions } from "../prompt/compose";
 import { EffortChoice, ModelList } from "../models/ModelList";
 import { knownId, shortModel } from "../models/records";
@@ -143,6 +147,10 @@ function VaultsSection({ persona, change }: EditorProps) {
   );
 }
 
+function ToolsSection({ persona, change }: EditorProps) {
+  return <WebSwitch on={persona.tools.includes("web")} change={(on) => change({ tools: withTool(persona.tools, "web", on) })} />;
+}
+
 /** What a persona will be able to have, and what it waits for. */
 const later = [
   ["helper", "models"],
@@ -237,6 +245,7 @@ function ToldSection({ persona }: EditorProps) {
   const { t } = useTranslation();
   const general = useData((d) => d.general);
   const vaults = useShownVaults();
+  const web = useSearchers().now && persona.tools.includes("web");
   const { shower } = useLook();
   const [shown, setShown] = useState(false);
   return (
@@ -247,7 +256,7 @@ function ToldSection({ persona }: EditorProps) {
       </Button>
       {shown && (
         <p lang="en" className="mt-3 rounded-xl bg-side px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {composeInstructions(persona, general, aboutVaults(openVaults(vaults, persona.vaults)), shower)}
+          {composeInstructions(persona, general, [aboutVaults(openVaults(vaults, persona.vaults)), web && aboutWeb].filter(Boolean).join("\n\n"), shower)}
         </p>
       )}
     </div>
@@ -260,6 +269,7 @@ const sections = [
   ["chats", ChatsSection],
   ["memory", MemorySection],
   ["vaults", VaultsSection],
+  ["tools", ToolsSection],
   ["voice", VoiceSection],
   ["model", ModelSection],
   ["told", ToldSection],

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Grant, isGrants } from "../notes/note";
+import { isTools } from "../tools/toolbox";
 import type { Effort } from "@chatsuki/models";
 import { type ModelRef, orNoEffort, orNoModel } from "../models/records";
 import { conflictMark } from "../i18n/i18n";
@@ -46,6 +47,8 @@ export interface Persona {
   effort: Effort | null;
   /** The vaults it may always use, besides its own memory. A chat may add some for itself. */
   vaults: Grant[];
+  /** What else it may always use (tools/toolbox.ts). */
+  tools: string[];
   /** Its own voice, in place of the usual one. */
   voice: VoiceRef | null;
   /** Who reads what isn't spoken, in roleplay. Null: the persona itself. */
@@ -87,6 +90,7 @@ const fields: Fields<Persona> = {
   model: orNoModel,
   effort: orNoEffort,
   vaults: [[], isGrants],
+  tools: [[], isTools],
   voice: orNoVoice,
   narratorVoice: orNoVoice,
   createdAt: [0, (v) => typeof v === "number"],
