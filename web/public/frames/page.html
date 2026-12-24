@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Shows a page that somebody else wrote, a model mostly (docs/adr/0022). The server sends the same policy, and with
+     it the sandbox; here it holds also where another server hands out the files. -->
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'" />
+<title>-</title>
+<script>
+  // The one way out that no policy closes yet.
+  delete window.RTCPeerConnection;
+  delete window.webkitRTCPeerConnection;
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent || typeof data?.html !== "string") return;
+    document.open();
+    document.write(data.html);
+    document.close();
+  });
+</script>
