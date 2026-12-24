@@ -58,8 +58,9 @@ export const usualType = recordType<{ id: string; model: ModelRef | null }>("set
 export const orNoModel: [ModelRef | null, (v: unknown) => boolean] = [null, (v) => v === null || isModelRef(v)];
 export const orNoEffort: [Effort | null, (v: unknown) => boolean] = [null, (v) => v === null || isEffort(v)];
 
-/** How a connection is called: people know a service by its name and their servers by address. */
-export function nameOf({ address }: Pick<Connection, "address">): string {
+/** How a connection is called: people know a service by its name and their servers by address, or by what they called one at home. */
+export function nameOf({ address, way }: Pick<Connection, "address" | "way">): string {
+  if (way.by === "service") return `${way.name} · ${way.at}`;
   const service = serviceAt(address);
   return service ? services[service].name : address.replace(/^https?:\/\//, "");
 }

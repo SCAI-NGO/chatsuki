@@ -29,7 +29,7 @@ export class FakeAccount {
   allowed = new Set<string>();
   wanted = new Set<string>();
   /** Its computers at home, and which of them Chatsuki is linked with. The code for one is "hestia-link:" and its id. */
-  homes = new Map<string, { name: string; online: boolean; linked: boolean }>();
+  homes = new Map<string, { name: string; online: boolean; linked: boolean; /** What it lets Chatsuki use. */ services?: { id: string; name: string; classes: string[] }[] }>();
   /** What it says about computers at home if it has none: 403 without the right, 404 where they are off. */
   noHomes: 403 | 404 | undefined;
   private made = 0;
@@ -118,6 +118,24 @@ export function fakeHestia(world: { signedIn: FakeAccount }): MakeHestia {
             return new Response(`${id} ${url}`);
           },
         }),
+      },
+      services: async () => {
+        const linked = (await homes()).filter((h) => h.linked);
+        if (linked.length > 0 && linked.every((h) => !h.online)) throw new HestiaError("home_offline");
+        return linked.filter((h) => h.online).flatMap((home) =>
+          (home.services ?? []).map((service) => ({
+            ...service,
+            home,
+            // The same for services of the same id on two computers, as Hestia's are.
+            url: `https://${service.id}.home.invalid`,
+            fetch: async (url: string) => {
+              const now = (await homes()).find((h) => h.id === home.id);
+              const code = !now?.linked || !now.services?.some((s) => s.id === service.id) ? "not_linked" : !now.online ? "home_offline" : undefined;
+              if (code) throw new TypeError("no answer", { cause: new HestiaError(code) });
+              return new Response(`${home.name}: ${service.name} ${new URL(url).pathname}`);
+            },
+          })),
+        );
       },
       link: {
         homes,

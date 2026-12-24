@@ -292,6 +292,29 @@ test("two people, two devices each, on one server that can read nothing", async 
   expect(line.length).toBeGreaterThan(0);
   for (const text of ["lighthouse", "synthetic.example", "/api/chat"]) expect(line.includes(text), text).toBe(false);
 
+  // It also reaches what runs there without https and lets no web pages in, once Chatsuki may use it. No address is typed for it.
+  const inner = await modelServer({ lets: false });
+  await program("/api/services", { name: "Fogbank", address: `http://${inner.address}`, classes: ["llm::ollama"] });
+  const { services: known } = await program("/api/overview");
+  await program("/api/links/services", { id: wanted.id, services: known.map((s: { id: string }) => s.id) });
+  await unlock(laptop, "/settings/devices");
+  await expect(laptop.getByRole("listitem").filter({ hasText: "Attic" })).toContainText("Offers: Fogbank");
+  await unlock(laptop, "/settings/models");
+  await laptop.getByRole("button", { name: "Connect a server" }).click();
+  await laptop.getByText("Fogbank · Attic").click();
+  passed.length = 0;
+  await laptop.getByRole("button", { name: "Connect", exact: true }).click();
+  const model = laptop.getByRole("region", { name: "Fogbank · Attic" }).getByRole("radio", { name: /tiny-moon/ });
+  await model.click();
+  await expect(model).toBeChecked();
+  const outside = shut.asked.length;
+  await ask(laptop, "Who lit the brazier?");
+  expect(inner.asked.length).toBeGreaterThan(0);
+  expect(shut.asked.length).toBe(outside);
+  const second = Buffer.concat(passed);
+  expect(second.length).toBeGreaterThan(0);
+  for (const text of ["brazier", "Fogbank", inner.address, "/api/chat"]) expect(second.includes(text), text).toBe(false);
+
   // The second person is invited, has an account of their own, and sees nothing of the first.
   await laptop.goto(HESTIA_URL);
   await laptop.getByRole("link", { name: "People" }).click();
@@ -372,4 +395,5 @@ test("two people, two devices each, on one server that can read nothing", async 
   expect(problems).toEqual([]);
   // Not before: the laptop asks it again whenever it opens.
   shut.close();
+  inner.close();
 });
