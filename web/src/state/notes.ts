@@ -91,7 +91,7 @@ export async function addNote(vault: string, path: string, text = ""): Promise<N
   return note;
 }
 
-export function changeNote(id: string, change: Partial<Pick<Note, "path" | "text">>): void {
+export function changeNote(id: string, change: Partial<Pick<Note, "path" | "text" | "triggers" | "triggeredByPersona">>): void {
   const whole = { ...change, writtenAt: Date.now() };
   const shown = useNotes.getState().notes.find((n) => n.id === id);
   if (!shown) return;

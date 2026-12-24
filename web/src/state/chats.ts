@@ -2,11 +2,12 @@
 import { answer, type Call, chat as ask, contextOf, type Effort, effortFor, type Profile, type Turn, usesTools } from "@chatsuki/models";
 import { stripTeal } from "@chatsuki/voice";
 import { create } from "zustand";
-import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
-import type { Attached } from "../chats/attached";
+import { type Chat, chatType, endFrom, type Message, type Messages, messageType, opens, pathTo, plainText, stillRead, tidyTitle, titleFrom, titleRequest, turnsFor, unsentType } from "../chats/chat";
+import { type Attached, givenBy } from "../chats/attached";
 import { type Step, stepId } from "../chats/step";
 import { type ModelRef, shortModel } from "../models/records";
 import { aboutVaults, type Hands, type OpenVault, openVaults, toolsFor, useTool } from "../notes/tools";
+import { broughtIn } from "../notes/triggers";
 import type { Persona } from "../personas/persona";
 import { composeInstructions, type General } from "../prompt/compose";
 import type { Storage } from "../storage/records";
@@ -341,6 +342,7 @@ export async function send(chatId: string, persona: Persona, text: string, files
 async function say(chat: Chat, persona: Persona, before: string | null, text: string, files: readonly Attached[]): Promise<void> {
   const message = { ...newMessage(chat.id, before, "user"), text: text.trim(), files: [...files] };
   try {
+    message.files.push(...(await notesFor(chat, persona, before, message)));
     await add(message, chat.title ? {} : { title: titleFrom(text.trim() || files[0]!.name) });
   } catch {
     fail(chat.id, { trouble: "unsaved", detail: "" });
@@ -349,11 +351,31 @@ async function say(chat: Chat, persona: Persona, before: string | null, text: st
   await respond(chat.id, persona, message.id);
 }
 
+/** The notes a message brings along by itself, because one of their phrases came up in it or right before it. */
+async function notesFor(chat: Chat, persona: Persona, before: string | null, { text, files }: Pick<Message, "text" | "files">): Promise<Attached[]> {
+  const vaults = vaultsIn(chat, persona).map((o) => o.vault);
+  if (vaults.length === 0) return [];
+  await openChat(chat.id);
+  const profile = profileOf(chosen(chat, persona).model);
+  const room = profile && contextOf(profile);
+  const path = pathTo(useChats.getState().messages, before);
+  const last = path.at(-1);
+  return broughtIn({
+    words: text,
+    before: last?.by === "persona" ? plainText(last) : "",
+    vaults,
+    notes: useNotes.getState().notes,
+    given: [...files, ...stillRead(path, room).flatMap((m) => m.files)],
+    // Two thousand tokens or so, and never more than about a quarter of what the model can read.
+    most: Math.min(8_000, room ?? 8_000),
+  });
+}
+
 /** Another version of something the user wrote, and an answer to it. The first one stays. */
 export async function rewrite(id: string, persona: Persona, text: string, files?: readonly Attached[]): Promise<void> {
   const old = useChats.getState().messages.get(id);
   const chat = old && chatOf(old.chat);
-  const along = files ?? old?.files ?? [];
+  const along = givenBy(files ?? old?.files ?? []);
   if (!old || !chat || !(text.trim() || along.length > 0) || answers.has(chat.id)) return;
   await say(chat, persona, old.before, text, along);
 }
