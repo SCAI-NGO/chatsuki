@@ -2,6 +2,7 @@
 import type { Home } from "hestia-client";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { loadServices, useWays } from "../net/ways";
 import { homes, type HomeTrouble, homeTroubleOf, linkHome, unlinkHome, useConnection } from "../state/connection";
 import { hostOf } from "../sync/server";
 import { Confirmed } from "../ui/Confirmed";
@@ -12,6 +13,7 @@ import { SignIn } from "./SignIn";
 export function Homes() {
   const { t } = useTranslation();
   const server = hostOf(useConnection((c) => c.server));
+  const services = useWays((w) => w.services);
   const [all, setAll] = useState<readonly Home[]>([]);
   const [closed, setClosed] = useState<HomeTrouble>();
   const [code, setCode] = useState("");
@@ -22,6 +24,7 @@ export function Homes() {
         (found) => {
           setAll(found);
           setClosed(undefined);
+          return loadServices();
         },
         (e: unknown) => setClosed(homeTroubleOf(e)),
       ),
@@ -64,17 +67,22 @@ export function Homes() {
   return (
     <>
       <p>{t("devices.homeText", { server })}</p>
+      <p>{t("devices.homeServicesText")}</p>
       {all.length > 0 && (
         <ul className="grid gap-3">
-          {all.map((home) => (
-            <li key={home.id} className="grid gap-2 rounded-xl p-4 ring-[1.5px] ring-inset ring-line">
-              <span className="leading-snug">
-                <span className="font-semibold text-ink [overflow-wrap:anywhere]">{home.name}</span>
-                <small className="block text-sm">{!home.linked ? t("devices.homeUnlinked") : home.online ? t("devices.homeReady") : t("models.wayOffline")}</small>
-              </span>
-              {home.linked && <Confirmed action={t("devices.homeRemove", { name: home.name })} question={t("devices.homeQuestion", { name: home.name })} why={t("devices.homeWhy")} confirm={t("devices.homeConfirm")} run={() => void run(() => unlinkHome(home.id))} />}
-            </li>
-          ))}
+          {all.map((home) => {
+            const here = services.filter((s) => s.way.home === home.id).map((s) => s.way.name);
+            return (
+              <li key={home.id} className="grid gap-2 rounded-xl p-4 ring-[1.5px] ring-inset ring-line">
+                <span className="leading-snug">
+                  <span className="font-semibold text-ink [overflow-wrap:anywhere]">{home.name}</span>
+                  <small className="block text-sm">{!home.linked ? t("devices.homeUnlinked") : home.online ? t("devices.homeReady") : t("models.wayOffline")}</small>
+                  {here.length > 0 && <small className="block text-sm [overflow-wrap:anywhere]">{t("devices.homeServices", { names: here.join(", ") })}</small>}
+                </span>
+                {home.linked && <Confirmed action={t("devices.homeRemove", { name: home.name })} question={t("devices.homeQuestion", { name: home.name })} why={t("devices.homeWhy")} confirm={t("devices.homeConfirm")} run={() => void run(() => unlinkHome(home.id))} />}
+              </li>
+            );
+          })}
         </ul>
       )}
       <form onSubmit={send} className="grid gap-3">
