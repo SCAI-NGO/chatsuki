@@ -123,8 +123,8 @@ importers:
         specifier: 6.44.2
         version: 6.44.2
       '@fontsource-variable/caveat':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/hanken-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
@@ -309,8 +309,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/caveat@5.3.1':
-    resolution: {integrity: sha512-8fgFbsdZ9haWtTiHyBpojgjfTp+fKiy6zJYS7dLCFS9eY5gm+qbmBk/+u4V0OhfXHR3mokwuyOq5NLqG88rVHA==}
+  '@fontsource-variable/caveat@6.0.0':
+    resolution: {integrity: sha512-W4DkoHIs12+2Vr2AioWXn334ko2MZn5JAVHT4QBB54ib5vw+F4nAooT6uaJtYzTOdCAStM7Jwh2zzSdSUZAESw==}
 
   '@fontsource-variable/hanken-grotesk@5.3.1':
     resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
@@ -2128,7 +2128,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.1
 
-  '@fontsource-variable/caveat@5.3.1': {}
+  '@fontsource-variable/caveat@6.0.0': {}
 
   '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
