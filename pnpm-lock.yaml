@@ -126,8 +126,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/hanken-grotesk':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/source-serif-4':
         specifier: ^5.3.2
         version: 5.3.2
@@ -312,8 +312,8 @@ packages:
   '@fontsource-variable/caveat@5.3.1':
     resolution: {integrity: sha512-8fgFbsdZ9haWtTiHyBpojgjfTp+fKiy6zJYS7dLCFS9eY5gm+qbmBk/+u4V0OhfXHR3mokwuyOq5NLqG88rVHA==}
 
-  '@fontsource-variable/hanken-grotesk@5.3.1':
-    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
+  '@fontsource-variable/hanken-grotesk@6.0.0':
+    resolution: {integrity: sha512-sVO95FnG5UXGia0PJbsV6Gcu5UDbvlSMWw9kBfS2QLZinXQUIdTikhVhK9xZMR7yU61C+nTSFd62bDMJvKbYQg==}
 
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
@@ -2130,7 +2130,7 @@ snapshots:
 
   '@fontsource-variable/caveat@5.3.1': {}
 
-  '@fontsource-variable/hanken-grotesk@5.3.1': {}
+  '@fontsource-variable/hanken-grotesk@6.0.0': {}
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
