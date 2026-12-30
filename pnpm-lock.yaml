@@ -132,8 +132,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@fontsource/zen-kaku-gothic-new':
-        specifier: ^5.3.2
-        version: 5.3.2
+        specifier: ^6.0.0
+        version: 6.0.0
       '@lezer/highlight':
         specifier: 1.2.5
         version: 1.2.5
@@ -318,8 +318,8 @@ packages:
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
 
-  '@fontsource/zen-kaku-gothic-new@5.3.2':
-    resolution: {integrity: sha512-D4UUDvElaDcuuMmVooVkwfYOOsEl56T/W2DG7hj0YhM8telEXJVULVIzAg3ZEMkTHfN4QOVEvfrn47GOeSsmpQ==}
+  '@fontsource/zen-kaku-gothic-new@6.0.0':
+    resolution: {integrity: sha512-roFcuKiA5TS4jVYlshj+I9TiaMm6M8hHqcBKfUN94OpLI/PhLKoDQmSfbjkW643s0rLyVWFayQaXkJvOrzfNkA==}
 
   '@huggingface/jinja@0.5.13':
     resolution: {integrity: sha512-jM17MqFily1iyT/1LD3r5w8/CZiyapVB0+7vOw48PfVtzyKsXStmHE4jVTyDAD05Tqv3un1xrS9ILUU1ugQAYQ==}
@@ -2134,7 +2134,7 @@ snapshots:
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
-  '@fontsource/zen-kaku-gothic-new@5.3.2': {}
+  '@fontsource/zen-kaku-gothic-new@6.0.0': {}
 
   '@huggingface/jinja@0.5.13': {}
 
